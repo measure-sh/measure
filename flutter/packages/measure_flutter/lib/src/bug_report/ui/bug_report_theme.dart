@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// Text configuration for customizing the bug report UI labels and messages.
 /// 
