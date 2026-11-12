@@ -20,7 +20,7 @@ on:
 
 env:
   JAVA_VERSION: '21'
-  FLUTTER_VERSION: '3.44.7'
+  FLUTTER_VERSION: '3.50.0'
   YARN_VERSION: '3.6.1'
 
 concurrency:
