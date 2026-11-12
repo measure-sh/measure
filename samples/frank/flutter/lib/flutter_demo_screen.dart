@@ -9,6 +9,7 @@ import 'package:measure_flutter/measure_flutter.dart';
 import 'package:stack_trace/stack_trace.dart';
 
 import 'bottom_nav_demo.dart';
+import 'click_matrix_page.dart';
 import 'layout_snapshot_page.dart';
 import 'log_screen.dart';
 import 'masking_demo_page.dart';
@@ -318,6 +319,16 @@ class _FlutterDemoScreenState extends State<FlutterDemoScreen>
     );
   }
 
+  void _launchClickMatrix() {
+    Navigator.push(
+      context,
+      MaterialPageRoute<Widget>(
+        builder: (context) => const ClickMatrixPage(),
+        settings: const RouteSettings(name: '/click_matrix'),
+      ),
+    );
+  }
+
   void _launchMaskingDemo() {
     Navigator.push(
       context,
@@ -496,6 +507,12 @@ class _FlutterDemoScreenState extends State<FlutterDemoScreen>
           description: 'Grid with 5000 items for performance',
           category: _DemoCategory.misc,
           action: _launchLayoutSnapshot,
+        ),
+        _DemoItem(
+          title: 'Click Matrix',
+          description: 'One of every clickable widget type',
+          category: _DemoCategory.misc,
+          action: _launchClickMatrix,
         ),
         _DemoItem(
           title: 'Set User ID',
