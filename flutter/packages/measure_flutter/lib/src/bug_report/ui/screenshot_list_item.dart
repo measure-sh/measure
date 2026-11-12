@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/src/bug_report/ui/delete_screenshot_button.dart';
 import 'package:measure_flutter/src/bug_report/ui/raw_rgba_image_provider.dart';
 import 'package:measure_flutter/src/events/msr_attachment.dart';
@@ -27,7 +27,7 @@ class _ScreenshotListItemState extends State<ScreenshotListItem> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: Colors.grey.shade400,
+          color: const Color(0xFFBDBDBD),
           width: 1,
         ),
       ),
