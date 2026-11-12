@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 import 'package:measure_flutter/src/screenshot/screenshot_collector.dart';
 
