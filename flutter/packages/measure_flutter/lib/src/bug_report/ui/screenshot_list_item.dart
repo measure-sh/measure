@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:measure_flutter/src/bug_report/ui/bug_report_palette.dart';
 import 'package:measure_flutter/src/bug_report/ui/delete_screenshot_button.dart';
 import 'package:measure_flutter/src/bug_report/ui/raw_rgba_image_provider.dart';
 import 'package:measure_flutter/src/events/msr_attachment.dart';
@@ -8,11 +9,13 @@ import 'package:measure_flutter/src/events/msr_attachment.dart';
 class ScreenshotListItem extends StatefulWidget {
   final MsrAttachment screenshot;
   final VoidCallback onDelete;
+  final BugReportPalette palette;
 
   const ScreenshotListItem({
     super.key,
     required this.screenshot,
     required this.onDelete,
+    required this.palette,
   });
 
   @override
@@ -27,7 +30,7 @@ class _ScreenshotListItemState extends State<ScreenshotListItem> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: const Color(0xFFBDBDBD),
+          color: widget.palette.divider,
           width: 1,
         ),
       ),
@@ -107,7 +110,10 @@ class _ScreenshotListItemState extends State<ScreenshotListItem> {
             opacity: _isImageLoaded ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
-            child: DeleteScreenshotButton(onDelete: widget.onDelete),
+            child: DeleteScreenshotButton(
+              onDelete: widget.onDelete,
+              palette: widget.palette,
+            ),
           ),
         ),
       ],
