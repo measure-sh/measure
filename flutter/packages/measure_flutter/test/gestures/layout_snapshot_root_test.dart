@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/msr_gesture_detector.dart';
 
 import '../utils/measure_test_app.dart';
+import '../utils/widgets_app_host.dart';
 
 void main() {
   group('layoutSnapshotRootElement', () {
@@ -16,7 +17,7 @@ void main() {
     testWidgets('is null once the detector leaves the tree', (tester) async {
       await tester.pumpWidget(measureApp());
 
-      await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+      await tester.pumpWidget(widgetsAppHost(const SizedBox()));
 
       expect(layoutSnapshotRootElement, isNull);
     });
