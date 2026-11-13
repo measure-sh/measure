@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 
 import '../utils/fake_measure.dart';
+import '../utils/widgets_app_host.dart';
 
 void main() {
   late FakeMeasure fakeMeasure;
@@ -18,9 +19,9 @@ void main() {
 
   // Routes built outside a Navigator are never installed, so they have no
   // transition to wait on and are tracked as soon as the callback fires.
-  Route<void> route(String? name) => MaterialPageRoute<void>(
+  Route<void> route(String? name) => PageRouteBuilder<void>(
         settings: RouteSettings(name: name),
-        builder: (_) => const SizedBox(),
+        pageBuilder: (_, __, ___) => const SizedBox(),
       );
 
   group('the screen a navigation lands on', () {
@@ -53,19 +54,17 @@ void main() {
 
   group('route transitions', () {
     Future<void> pumpApp(WidgetTester tester) {
-      return tester.pumpWidget(MaterialApp(
+      return tester.pumpWidget(widgetsAppHost(
         navigatorObservers: [observer],
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  settings: const RouteSettings(name: '/details'),
-                  builder: (_) => const Scaffold(body: Text('Details')),
-                ),
+        Builder(
+          builder: (context) => GestureDetector(
+            onTap: () => Navigator.of(context).push(
+              PageRouteBuilder<void>(
+                settings: const RouteSettings(name: '/details'),
+                pageBuilder: (_, __, ___) => const Text('Details'),
               ),
-              child: const Text('Push'),
             ),
+            child: const Text('Push'),
           ),
         ),
       ));
@@ -124,7 +123,9 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator)).removeRoute(
             ModalRoute.of(tester.element(find.text('Details')))!,
           );
-      await tester.pumpAndSettle();
+      // The removed route never settles, so the observer gives up waiting
+      // after the transition time plus a margin.
+      await tester.pump(const Duration(seconds: 1));
 
       expect(trackedNames(), equals(['/details']));
     });
