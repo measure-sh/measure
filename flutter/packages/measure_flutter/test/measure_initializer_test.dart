@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/config/measure_config.dart';
 import 'package:measure_flutter/src/measure_initializer.dart';
@@ -12,7 +12,7 @@ void main() {
         enableLogging: true,
         autoStart: false,
         enableDiagnosticMode: true,
-        widgetFilter: {ElevatedButton: 'CheckoutButton'},
+        widgetFilter: {_CheckoutButton: 'CheckoutButton'},
       ),
     );
 
@@ -20,6 +20,13 @@ void main() {
     expect(provider.enableLogging, true);
     expect(provider.autoStart, false);
     expect(provider.enableDiagnosticMode, true);
-    expect(provider.widgetFilter, {ElevatedButton: 'CheckoutButton'});
+    expect(provider.widgetFilter, {_CheckoutButton: 'CheckoutButton'});
   });
+}
+
+class _CheckoutButton extends StatelessWidget {
+  const _CheckoutButton();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }
