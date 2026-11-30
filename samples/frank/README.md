@@ -205,14 +205,10 @@ under `ios/Sources`, so unchanged builds add no overhead.
 
 ### iOS
 
-The Podfile uses a local path to the `measure-sh` podspec at the repo root:
-
-```ruby
-pod 'measure-sh', :path => '../../..'
-```
-
-CocoaPods resolves source files relative to this path, so changes to the iOS
-SDK are picked up on the next Xcode build without needing to `pod update`.
+The Xcode project references the repo root as a local Swift package, so
+changes to the iOS SDK are picked up on the next Xcode build. It overrides the
+remote `measure-sh` package that `measure_flutter` and `MeasureReactNative`
+declare.
 
 ## CI/CD
 

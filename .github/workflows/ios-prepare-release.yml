@@ -78,13 +78,6 @@ jobs:
           sed -i '' "s/static let version = \".*\"/static let version = \"$VERSION\"/" \
             ios/Sources/MeasureSDK/Swift/FrameworkInfo.swift
 
-      - name: Update version in measure-sh.podspec
-        env:
-          VERSION: ${{ inputs.version }}
-        run: |
-          sed -E -i '' "s/(spec\.version[[:space:]]*=[[:space:]]*\")[^\"]*/\1$VERSION/" \
-            measure-sh.podspec
-
       - name: Update version in docs
         env:
           VERSION: ${{ inputs.version }}
@@ -113,7 +106,6 @@ jobs:
 
             Changes:
             - Updated version to ${{ inputs.version }} in FrameworkInfo.swift
-            - Updated version to ${{ inputs.version }} in measure-sh.podspec
             - Updated version in frontend/dashboard/content/docs/getting-started/ios.mdx
             - Generated changelog for version ${{ inputs.version }}
           base: main

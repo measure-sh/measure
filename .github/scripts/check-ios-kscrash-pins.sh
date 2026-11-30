@@ -2,9 +2,9 @@
 # Usage: check-ios-kscrash-pins.sh
 #
 # Fails unless every file that names a KSCrash version pins the same exact
-# version. Apps resolve KSCrash from Package.swift and measure-sh.podspec,
-# while CI and local builds use the SDK project pin and the DemoApp lockfile,
-# so a mismatch means the SDK is tested against a version apps don't get.
+# version. Apps resolve KSCrash from Package.swift, while CI and local builds
+# use the SDK project pin, so a mismatch means the SDK is tested against a
+# version apps don't get.
 # Run from the repository root.
 
 set -euo pipefail
@@ -32,16 +32,6 @@ else
   record "$file" "$version"
 fi
 
-# measure-sh.podspec: spec.dependency "KSCrash", "x.y.z"
-file=measure-sh.podspec
-line=$(grep -E 'dependency[[:space:]]+"KSCrash"' "$file" || true)
-version=$(sed -nE 's/^[[:space:]]*spec\.dependency[[:space:]]+"KSCrash",[[:space:]]*"([0-9][^" ]*)"[[:space:]]*$/\1/p' <<<"$line")
-if [[ -z $version ]]; then
-  fail "$file" "KSCrash must be pinned to a single exact version like \"x.y.z\", found: ${line:-nothing}"
-else
-  record "$file" "$version"
-fi
-
 # SDK project: the KSCrash package reference must be exactVersion.
 file=ios/MeasureSDK.xcodeproj/project.pbxproj
 block=$(awk 'index($0, "XCRemoteSwiftPackageReference \"KSCrash\" */ = {") { found = 1 } found { print } found && $0 == "\t\t};" { exit }' "$file")
@@ -49,15 +39,6 @@ kind=$(sed -nE 's/^[[:space:]]*kind = ([^;]+);/\1/p' <<<"$block")
 version=$(sed -nE 's/^[[:space:]]*version = "?([^";]+)"?;/\1/p' <<<"$block")
 if [[ $kind != exactVersion || -z $version ]]; then
   fail "$file" "KSCrash package reference must use exactVersion, found kind: ${kind:-nothing}"
-else
-  record "$file" "$version"
-fi
-
-# DemoApp lockfile: the KSCrash version CocoaPods resolved.
-file=ios/DemoApp/Podfile.lock
-version=$(sed -nE 's/^  - KSCrash \(([^)]+)\):?$/\1/p' "$file")
-if [[ -z $version ]]; then
-  fail "$file" "no resolved KSCrash version found"
 else
   record "$file" "$version"
 fi

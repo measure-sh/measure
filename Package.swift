@@ -9,7 +9,7 @@ let package = Package(
     products: [
         .library(
             name: "Measure",
-            targets: ["Measure"]
+            targets: ["Measure", "MeasureObjC"]
         ),
     ],
     dependencies: [

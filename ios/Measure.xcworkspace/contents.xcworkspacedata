@@ -7,7 +7,4 @@
    <FileRef
       location = "group:DemoApp/DemoApp.xcodeproj">
    </FileRef>
-   <FileRef
-      location = "group:DemoApp/Pods/Pods.xcodeproj">
-   </FileRef>
 </Workspace>
