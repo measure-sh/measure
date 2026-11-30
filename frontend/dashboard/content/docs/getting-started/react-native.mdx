@@ -11,7 +11,7 @@ native Android and iOS SDKs, so their minimum requirements apply here too.
 
 | Name            | Version  |
 | --------------- | -------- |
-| React Native    | `0.73.0` |
+| React Native    | `0.75.0` |
 | React           | `18.2.0` |
 | Measure Android | `0.24.0` |
 | Measure iOS     | `0.18.0` |
@@ -155,9 +155,11 @@ override fun onCreate() {
 
 **iOS**
 
-From the `ios` directory, run `pod install`.
+From the `ios` directory, run `pod install`. The native iOS SDK is pulled in through Swift Package Manager, which needs React Native 0.75 or later.
 
-Initialize the native SDK in your `AppDelegate`'s `application(_:didFinishLaunchingWithOptions:)`:
+Initialize the native SDK in your `AppDelegate`'s `application(_:didFinishLaunchingWithOptions:)`.
+
+With `AppDelegate.swift`:
 
 ```swift
 import Measure
@@ -166,22 +168,15 @@ let clientInfo = ClientInfo(apiKey: "<ios-api-key>", apiUrl: "<ios-api-url>")
 Measure.initialize(with: clientInfo, config: BaseMeasureConfig())
 ```
 
-By default, the `measure-sh` iOS framework is integrated via Swift Package Manager (SPM) on React Native 0.75 and above. On older React Native versions it is integrated as a CocoaPods dependency automatically. If you'd prefer to integrate it as a CocoaPods dependency instead, add the following to the top of your `Podfile`:
+With `AppDelegate.mm`:
 
-```ruby
-$MeasureDisableSPM = true
+```objc
+#import <measure-sh/MeasureSDK.h>
+
+[MeasureSDK initializeWithApiKey:@"<ios-api-key>" apiUrl:@"<ios-api-url>" config:nil];
 ```
 
-`measure-sh` links statically only. If your Podfile uses `use_frameworks!`, install the [`cocoapods-pod-linkage`](https://github.com/microsoft/cocoapods-pod-linkage) plugin (`gem install cocoapods-pod-linkage`) and link `measure-sh` statically:
-
-```ruby
-plugin 'cocoapods-pod-linkage'
-
-target '<YourAppTarget>' do
-  use_frameworks!
-  pod 'measure-sh', :linkage => :static
-end
-```
+If your `Podfile` uses `use_frameworks!`, import `<MeasureReactNative/MeasureSDK.h>` instead.
 
 With Android and iOS configured, continue with [Initialize the SDK](#4-initialize-the-sdk).
 

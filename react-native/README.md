@@ -149,7 +149,9 @@ Add the pod to your `Podfile`:
 pod 'MeasureReactNative', :path => '../node_modules/@measuresh/react-native'
 ```
 
-Initialize the native SDK in `AppDelegate.swift`:
+Initialize the native SDK in your `AppDelegate`.
+
+With `AppDelegate.swift`:
 
 ```swift
 import Measure
@@ -158,6 +160,17 @@ import Measure
 let clientInfo = ClientInfo(apiKey: "YOUR_API_KEY", apiUrl: "YOUR_API_URL")
 Measure.initialize(with: clientInfo, config: BaseMeasureConfig())
 ```
+
+With `AppDelegate.mm`:
+
+```objc
+#import <measure-sh/MeasureSDK.h>
+
+// inside application:didFinishLaunchingWithOptions:
+[MeasureSDK initializeWithApiKey:@"YOUR_API_KEY" apiUrl:@"YOUR_API_URL" config:nil];
+```
+
+If your `Podfile` uses `use_frameworks!`, import `<MeasureReactNative/MeasureSDK.h>` instead.
 
 To upload symbol files after each Release build, add a Run Script phase in Xcode after the
 "Bundle React Native code and images" phase:
