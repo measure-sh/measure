@@ -2,11 +2,13 @@ on:
   pull_request:
     paths:
       - 'react-native/**'
+      - 'ios/Sources/MeasureSDK/ObjC/include/**'
   push:
     branches:
       - 'main'
     paths:
       - 'react-native/**'
+      - 'ios/Sources/MeasureSDK/ObjC/include/**'
     tags:
       - 'rn-*'
 
@@ -24,6 +26,9 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
+
+      - name: Check Objective-C headers match the iOS SDK
+        run: diff -r ../ios/Sources/MeasureSDK/ObjC/include ios/MeasureHeaders
 
       - name: Set up Node.js
         uses: actions/setup-node@v7

@@ -15,21 +15,18 @@ Pod::Spec.new do |s|
     s.platform     = :ios, "13.0"
     s.swift_version = "5.0"
     s.static_framework = true
-    s.source_files = "ios/Swift/**/*.swift", "ios/ObjC/**/*.{h,m}"
+    s.source_files = "ios/Swift/**/*.swift", "ios/ObjC/**/*.{h,m}", "ios/MeasureHeaders/*.h"
     s.dependency "React-Core"
+    s.header_dir = "measure-sh"
+    s.module_name = "MeasureReactNative"
 
-    measure_sdk_version  = measure_ios_sdk['version']
-    measure_spm_url      = measure_ios_sdk['spmUrl']
-    measure_spm_revision = measure_ios_sdk['revision']
-    measure_spm_disabled = defined?($MeasureDisableSPM) && $MeasureDisableSPM == true
-
-    if defined?(spm_dependency) && !measure_spm_disabled
-      spm_dependency(s,
-        url: measure_spm_url,
-        requirement: { kind: 'revision', revision: measure_spm_revision },
-        products: ['Measure']
-      )
-    else
-      s.dependency 'measure-sh', measure_sdk_version
+    unless defined?(spm_dependency)
+      raise "MeasureReactNative requires React Native 0.75 or later, which adds Swift Package Manager support to CocoaPods"
     end
+
+    spm_dependency(s,
+      url: measure_ios_sdk['spmUrl'],
+      requirement: { kind: 'revision', revision: measure_ios_sdk['revision'] },
+      products: ['Measure']
+    )
   end

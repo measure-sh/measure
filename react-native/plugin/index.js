@@ -183,10 +183,18 @@ function withMeasureAppDelegate(config, { iosApiKey, iosApiUrl, sdkConfig }) {
 }
 
 function injectMeasureObjC(contents, apiKey, apiUrl, sdkConfig) {
-  // Inject imports after the last #import block
+  const imports = [
+    '#if __has_include(<measure-sh/MeasureSDK.h>)',
+    '#import <measure-sh/MSRConfig.h>',
+    '#import <measure-sh/MeasureSDK.h>',
+    '#else',
+    '#import <MeasureReactNative/MSRConfig.h>',
+    '#import <MeasureReactNative/MeasureSDK.h>',
+    '#endif',
+  ].join('\n');
   contents = mergeContents({
     src: contents,
-    newSrc: `#import <measure-sh/MSRConfig.h>\n#import <measure-sh/MeasureSDK.h>`,
+    newSrc: imports,
     tag: 'measure-imports',
     anchor: /#import\s+["<][^\n]+/,
     offset: 1,
@@ -269,7 +277,7 @@ function withMeasureSpmSwiftIncludePaths(config) {
     const [, appTarget] = appEntry;
 
     // Directory where the pod's SPM build emits Measure.swiftmodule.
-    const searchPath = '"${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/"';
+    const searchPath = '${SYMROOT}/${CONFIGURATION}${EFFECTIVE_PLATFORM_NAME}/';
 
     const configList = project.pbxXCConfigurationList()[appTarget.buildConfigurationList];
     if (!configList) return config;
@@ -278,10 +286,22 @@ function withMeasureSpmSwiftIncludePaths(config) {
     configList.buildConfigurations.forEach(({ value }) => {
       const settings = buildConfigs[value] && buildConfigs[value].buildSettings;
       if (!settings) return;
-      let paths = settings.SWIFT_INCLUDE_PATHS;
-      paths = Array.isArray(paths) ? paths : paths ? [paths] : ['"$(inherited)"'];
-      if (!paths.includes(searchPath)) paths.push(searchPath);
-      settings.SWIFT_INCLUDE_PATHS = paths;
+      const withoutSearchPath = (entry) => {
+        const value = String(entry).replace(/^"|"$/g, '');
+        if (!value.includes(searchPath)) return value;
+        return value
+          .split(/\s+/)
+          .filter((part) => part && part !== searchPath)
+          .join(' ');
+      };
+      const existing = settings.SWIFT_INCLUDE_PATHS;
+      if (Array.isArray(existing)) {
+        const others = existing.map(withoutSearchPath).filter(Boolean);
+        settings.SWIFT_INCLUDE_PATHS = [...others, searchPath].map((path) => `"${path}"`);
+      } else {
+        const others = withoutSearchPath(existing || '$(inherited)');
+        settings.SWIFT_INCLUDE_PATHS = `"${[others, searchPath].filter(Boolean).join(' ')}"`;
+      }
     });
 
     return config;
