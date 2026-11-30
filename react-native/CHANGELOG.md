@@ -5,12 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [rn-v0.6.0] - 2026-11-30
+
+### :hammer: Misc
+
+
+- (**rn**): Relay upload headers as-is in patch upload by @adwinross in #5060
+- (**rn**): Accept hyphenated mapping headers in patch upload by @detj in #5045
+
+### :sparkles: New features
+
+
+- (**rn**): Add option to upload symbols only for chosen variants by @adwinross in #5034
+- (**rn**): Read layout snapshot settings from sdk config (#5050) by @abhaysood in #5055
+
 ## [rn-v0.5.1] - 2026-11-18
 
-### :bug: Bug fixes
+### :hammer: Misc
 
 
-- (**rn**): Update Measure iOS SDK to 0.17.0, fixing an HTTP dedupe crash on iOS (#5002) by @adwinross in #5006
+- (**rn**): Prepare release 0.5.1 by @adwinross in #5006
 
 ## [rn-v0.5.0] - 2026-11-13
 
@@ -179,6 +193,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (**rn**): Add exception tracking (#2628) by @adwinross in #2628
 - (**rn**): Add sdk initialization api (#2505) by @adwinross in #2505
 
+[rn-v0.6.0]: https://github.com/measure-sh/measure/compare/rn-v0.5.1..rn-v0.6.0
 [rn-v0.5.1]: https://github.com/measure-sh/measure/compare/rn-v0.5.0..rn-v0.5.1
 [rn-v0.5.0]: https://github.com/measure-sh/measure/compare/rn-v0.4.2..rn-v0.5.0
 [rn-v0.4.2]: https://github.com/measure-sh/measure/compare/rn-v0.4.1..rn-v0.4.2
