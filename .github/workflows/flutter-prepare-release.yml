@@ -93,10 +93,8 @@ jobs:
           IOS_SDK_VERSION: ${{ inputs.ios_sdk_version }}
         run: |
           sed -i "s/^version: .*/version: $VERSION/" flutter/packages/measure_flutter/pubspec.yaml
-          sed -i "s/\(s.version *= *\).*/\1'$VERSION'/" flutter/packages/measure_flutter/ios/measure_flutter.podspec
           sed -i "s/api(\"sh.measure:measure-android:.*\")/api(\"sh.measure:measure-android:$ANDROID_SDK_VERSION\")/" flutter/packages/measure_flutter/android/build.gradle
           sed -i "s|branch: \"ios-v[0-9.]*\"|branch: \"ios-v$IOS_SDK_VERSION\"|" flutter/packages/measure_flutter/ios/measure_flutter/Package.swift
-          sed -i "s/s.dependency 'measure-sh', '~> [0-9.]*'/s.dependency 'measure-sh', '~> $IOS_SDK_VERSION'/" flutter/packages/measure_flutter/ios/measure_flutter.podspec
           sed -i "s/measure_flutter: ^.*/measure_flutter: ^$VERSION/" flutter/packages/measure_flutter/README.md
           sed -i "s/measure_flutter: ^.*/measure_flutter: ^$VERSION/" frontend/dashboard/content/docs/getting-started/flutter.mdx
           sed -i "/^| Measure Android/ s/[0-9]*\.[0-9]*\.[0-9]*/$ANDROID_SDK_VERSION/" frontend/dashboard/content/docs/getting-started/flutter.mdx
