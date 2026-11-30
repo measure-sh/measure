@@ -29,39 +29,14 @@ Create a new app in the _Apps_ section on the dashboard and copy its `API URL` a
 
 ## 2. Install the SDK
 
-<Tabs items={["Swift Package Manager", "CocoaPods"]}>
-
-<Tab value="Swift Package Manager">
+Add the SDK with Swift Package Manager:
 
 ```swift
 // In Package.swift
 .package(url: "https://github.com/measure-sh/measure.git", branch: "ios-v0.18.0")
 ```
 
-</Tab>
-
-<Tab value="CocoaPods">
-
-```ruby
-# In your Podfile
-pod 'measure-sh'
-```
-
-MeasureSDK supports static linking only. If your Podfile uses `use_frameworks!`, install the [`cocoapods-pod-linkage`](https://github.com/microsoft/cocoapods-pod-linkage) plugin (`gem install cocoapods-pod-linkage`) and link `measure-sh` statically:
-
-```ruby
-# In your Podfile
-plugin 'cocoapods-pod-linkage'
-
-target 'YourApp' do
-  use_frameworks!
-  pod 'measure-sh', :linkage => :static
-end
-```
-
-</Tab>
-
-</Tabs>
+The SDK is no longer published to CocoaPods. Version `0.18.0` is the last release available there.
 
 ## 3. Initialize the SDK
 
@@ -86,7 +61,7 @@ Measure.initialize(with: clientInfo, config: config)
 
 ```objc
 // In your AppDelegate's application:didFinishLaunchingWithOptions:
-#import <Measure/Measure.h>
+@import Measure;
 
 ClientInfo *clientInfo = [[ClientInfo alloc] initWithApiKey:@"<apiKey>" apiUrl:@"<apiUrl>"];
 BaseMeasureConfig *config = [[BaseMeasureConfig alloc]

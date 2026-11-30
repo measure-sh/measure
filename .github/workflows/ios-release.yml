@@ -28,10 +28,6 @@ jobs:
             echo "::error::Version in FrameworkInfo.swift does not match tag $TAG"
             exit 1
           fi
-          if ! grep -Eq "spec\.version[[:space:]]*=[[:space:]]*\"$VERSION\"" measure-sh.podspec; then
-            echo "::error::Version in measure-sh.podspec does not match tag $TAG"
-            exit 1
-          fi
 
       - name: Generate release notes
         uses: orhun/git-cliff-action@v4
