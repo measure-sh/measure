@@ -423,7 +423,7 @@ function withMeasureAppBuildGradle(config, { uploadSymbolsForVariants }) {
     // Add measure-android dependency
     mod.modResults.contents = mergeContents({
       src: mod.modResults.contents,
-      newSrc: '    implementation("sh.measure:measure-android:0.23.1")',
+      newSrc: '    implementation("sh.measure:measure-android:0.24.0")',
       tag: 'measure-dependency',
       anchor: /dependencies\s*\{/,
       offset: 1,
