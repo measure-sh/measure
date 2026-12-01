@@ -14,10 +14,6 @@ protocol UserPermissionManager {
 final class BaseUserPermissionManager: UserPermissionManager {
     func isPhotoLibraryUsagePermissionAvailable() -> Bool {
         let status = PHPhotoLibrary.authorizationStatus()
-        if #available(iOS 14, *) {
-            return status == .authorized || status == .limited
-        } else {
-            return status == .authorized
-        }
+        return status == .authorized || status == .limited
     }
 }

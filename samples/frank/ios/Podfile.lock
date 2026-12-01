@@ -14,7 +14,7 @@ PODS:
   - hermes-engine (250829098.0.17):
     - hermes-engine/Pre-built (= 250829098.0.17)
   - hermes-engine/Pre-built (250829098.0.17)
-  - MeasureReactNative (0.4.2):
+  - MeasureReactNative (0.6.0):
     - React-Core
   - RCT-Folly (2024.11.18.00):
     - RCT-Folly/Default (= 2024.11.18.00)
@@ -1883,7 +1883,7 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 6258421e0c68930437bbb26955ef6b4ddf135e97
-  MeasureReactNative: 20728e463d387c85c025f2f6559f85a4b3458ce9
+  MeasureReactNative: 8982b12bf035d443c2860f84a4efad2095db6fae
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: 5cc865306ce4974b7a57ddbc575fd1f3fef41957
   RCTRequired: ea6f2c41f2670961ce9a48a4bf17a190dd53e493

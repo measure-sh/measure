@@ -596,7 +596,10 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
             logger.internalLog(level: .error, message: "MeasureInternal: KSCrash enable failed.", error: error, data: nil)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            if let window = UIApplication.shared.windows.first {
+            if let window = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .flatMap({ $0.windows })
+                .first {
                 self.gestureCollector.enable(for: window)
             }
         }
