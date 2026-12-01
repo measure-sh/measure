@@ -1,8 +1,8 @@
 services:
   dashboard:
     build:
-      dockerfile: dockerfile.prod
       args:
+        - TARGETTYPE=${TARGETTYPE:-production}
         - NEXT_TELEMETRY_DISABLED=${NEXT_TELEMETRY_DISABLED:-1}
         - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
         - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL}

@@ -1,7 +1,6 @@
 node_modules
 npm-debug.log
 dockerfile
-dockerfile.prod
 .dockerignore
 .next
 .swc

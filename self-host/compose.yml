@@ -31,6 +31,8 @@ services:
     build:
       dockerfile: dockerfile
       context: ../frontend/dashboard
+      args:
+        TARGETTYPE: debug
     ports:
       - "3000:3000"
     secrets:

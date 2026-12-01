@@ -16,7 +16,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  NODE_VERSION: 24
+  NODE_VERSION: 26
   IMAGE_NAME: measure-sh/dashboard
 
 permissions:
@@ -131,6 +131,7 @@ jobs:
           context: frontend/dashboard
           file: frontend/dashboard/dockerfile
           push: true
+          build-args: TARGETTYPE=debug
           tags: ${{ steps.meta.outputs.tags }}
           labels: |
             org.opencontainers.image.source=https://github.com/measure-sh/measure/tree/${{ github.ref_name }}/frontend/dashboard/dockerfile
