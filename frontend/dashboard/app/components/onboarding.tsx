@@ -214,25 +214,25 @@ Future.delayed(const Duration(seconds: 2), () {
   };
 }
 
-// Shared between cross-platform SDKs (Flutter, React Native) — the iOS side
-// always needs `measure-sh` linked statically. Only the user-visible project
-// name (in the intro) and Podfile target name differ per cross-platform.
-function iosPodfileSnippet(projectName: string, targetName: string): Snippet {
+// measure_flutter supports iOS through Swift Package Manager only, which
+// Flutter turns on by default from 3.44.
+function flutterIosSpmSnippet(): Snippet {
   return {
-    testId: "snippet-ios-podfile",
-    language: "ruby",
-    code: `# ${projectName} projects default to use_frameworks! but measure-sh must be
-# linked statically. First install the cocoapods-pod-linkage plugin:
-#   gem install cocoapods-pod-linkage
-#
-# Then in ios/Podfile:
-plugin 'cocoapods-pod-linkage'
+    testId: "snippet-ios-spm",
+    language: "shellscript",
+    code: `# It is on by default from Flutter 3.44. On Flutter 3.41 to 3.43, run:
+flutter config --enable-swift-package-manager`,
+  };
+}
 
-target '${targetName}' do
-  use_frameworks!
-  pod 'measure-sh', :linkage => :static
-  # ... your existing pods stay as-is
-end`,
+// React Native pulls the iOS SDK in through Swift Package Manager during
+// pod install.
+function reactNativeIosSetupSnippet(): Snippet {
+  return {
+    testId: "snippet-ios-setup",
+    language: "shellscript",
+    code: `# The Measure iOS SDK is installed via Swift Package Manager.
+cd ios && pod install`,
   };
 }
 
@@ -423,8 +423,8 @@ function flutterSteps(
     iOS: [
       dep,
       {
-        title: "Configure iOS Podfile for static linkage",
-        snippet: iosPodfileSnippet("Flutter", "Runner"),
+        title: "Turn on Swift Package Manager",
+        snippet: flutterIosSpmSnippet(),
       },
       {
         title: "Initialize the iOS native SDK",
@@ -473,8 +473,8 @@ function reactNativeSteps(
     iOS: [
       dep,
       {
-        title: "Configure iOS Podfile for static linkage",
-        snippet: iosPodfileSnippet("React Native", "<YourAppTarget>"),
+        title: "Install iOS pods",
+        snippet: reactNativeIosSetupSnippet(),
       },
       {
         title: "Initialize the iOS native SDK",
