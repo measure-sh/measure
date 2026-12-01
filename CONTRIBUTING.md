@@ -429,30 +429,28 @@ Typically, there are 2 kinds of environment variables in the dashboard nextjs ap
 
     To manage public variables:
 
-    1. Define them in the `dashboard/compose.prod.yml` file under `dashboard.build.args` section.
-    2. Define them in the `dashboard/dockerfile.prod` file as `ARG` & pass them as environment variables in the `RUN` directive.
+    1. Define them in the `self-host/compose.prod.yml` file under `dashboard.build.args` section.
+    2. Define them in the `frontend/dashboard/dockerfile` file as `ARG` & pass them as environment variables in the `ENV` directive of the `builder` stage.
     3. Make sure to keep the variables in sync in both step **1** & **2**.
 
-    Example for `dashboard/compose.prod.yml`
+    Example for `self-host/compose.prod.yml`
 
     ```yaml
     dashboard:
       build:
-        dockerfile: dockerfile.prod
         args:
           - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
           - NEXT_PUBLIC_YOUR_VARIABLE=${NEXT_PUBLIC_YOUR_VARIABLE}
     ```
 
-    Example for `dashboard/dockerfile.prod`
+    Example for `frontend/dashboard/dockerfile`
 
     ```dockerfile
     ARG NEXT_PUBLIC_SITE_URL
     ARG NEXT_PUBLIC_YOUR_VARIABLE
 
-    RUN NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
-        NEXT_PUBLIC_YOUR_VARIABLE=${NEXT_PUBLIC_YOUR_VARIABLE} \
-        npm run build
+    ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+        NEXT_PUBLIC_YOUR_VARIABLE=$NEXT_PUBLIC_YOUR_VARIABLE
     ```
 
 2. **Private**. Variables without the `NEXT_PUBLIC_...` prefix
@@ -559,7 +557,7 @@ Dependabot is configured in [.github/dependabot.yml](.github/dependabot.yml). Co
 These versions are not updated by Dependabot. Change them by hand and keep the listed locations in sync.
 
 - Go toolchain: `go` in every `go.mod`, `go.work`, `go-version: ["1.27.x"]` in the Go workflows under `.github/workflows` & the `golang` builder image in the backend dockerfiles
-- Workflow tool versions: Node, Java, Flutter, Xcode, Ruby & Yarn in `.github/workflows`
+- Workflow tool versions: Node, Java, Flutter, Xcode, Ruby & Yarn in `.github/workflows`. Node is also in `.node-version` & the `node:NN-slim` & `distroless/nodejsNN` bases of `frontend/dashboard/dockerfile`, which must share one major
 - Compose & test pairs: Postgres, ClickHouse, Valkey & MinIO in [self-host/compose.yml](self-host/compose.yml) and [backend/testinfra](backend/testinfra), MinIO also in `backend/ingest-worker/symbolicator/symbolicator_test.go`
 - Symbolicator in [self-host/compose.yml](self-host/compose.yml) & `backend/ingest-worker/symbolicator/symbolicator_test.go` with the golden files in `backend/ingest-worker/symbolicator/testdata`
 - Iggy server in [self-host/compose.yml](self-host/compose.yml) & the backend Go client (`github.com/apache/iggy/foreign/go` in the backend `go.mod` files) are bumped together. Client & server must be the same version. A server upgrade may need a fresh data volume

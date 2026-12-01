@@ -1,14 +1,117 @@
-FROM node:24-slim
+ARG TARGETTYPE=production
+
+FROM node:26-slim AS deps
 WORKDIR /app
 
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
+
+FROM node:26-slim AS builder
+WORKDIR /app
+
+# posthog-cli verifies TLS against the system trust store, absent in slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates wget \
+    && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY package.json package-lock.json ./
-RUN npm install
+# Copy dependencies
+COPY --from=deps /app/node_modules ./node_modules
 
+# Copy source code
 COPY . .
+
+# Build arguments (Next.js public env vars)
+ARG NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_API_BASE_URL
+ARG NEXT_PUBLIC_AGENT_BASE_URL
+ARG NEXT_PUBLIC_INGEST_BASE_URL
+ARG NEXT_PUBLIC_IS_CLOUD
+ARG NEXT_PUBLIC_BILLING_ENABLED
+ARG NEXT_PUBLIC_OAUTH_GOOGLE_KEY
+ARG NEXT_PUBLIC_OAUTH_GITHUB_KEY
+ARG NEXT_PUBLIC_POSTHOG_HOST
+ARG NEXT_PUBLIC_POSTHOG_API_KEY
+ARG NEXT_PUBLIC_GTM_ID
+ARG NEXT_PUBLIC_C15T_BACKEND_URL
+
+# PostHog sourcemap upload (opt-in). UPLOAD_SOURCEMAPS gates whether the upload
+# runs at all; POSTHOG_PROJECT_ID targets the project. The personal API key is a
+# secret and is mounted into the build step below, not passed as a build arg.
+ARG UPLOAD_SOURCEMAPS
+ARG POSTHOG_PROJECT_ID
+
+# Make build args available as environment variables during build
+ENV NEXT_TELEMETRY_DISABLED=$NEXT_TELEMETRY_DISABLED \
+    NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL \
+    NEXT_PUBLIC_AGENT_BASE_URL=$NEXT_PUBLIC_AGENT_BASE_URL \
+    NEXT_PUBLIC_INGEST_BASE_URL=$NEXT_PUBLIC_INGEST_BASE_URL \
+    NEXT_PUBLIC_IS_CLOUD=$NEXT_PUBLIC_IS_CLOUD \
+    NEXT_PUBLIC_BILLING_ENABLED=$NEXT_PUBLIC_BILLING_ENABLED \
+    NEXT_PUBLIC_OAUTH_GOOGLE_KEY=$NEXT_PUBLIC_OAUTH_GOOGLE_KEY \
+    NEXT_PUBLIC_OAUTH_GITHUB_KEY=$NEXT_PUBLIC_OAUTH_GITHUB_KEY \
+    NEXT_PUBLIC_POSTHOG_HOST=$NEXT_PUBLIC_POSTHOG_HOST \
+    NEXT_PUBLIC_POSTHOG_API_KEY=$NEXT_PUBLIC_POSTHOG_API_KEY \
+    NEXT_PUBLIC_GTM_ID=$NEXT_PUBLIC_GTM_ID \
+    NEXT_PUBLIC_C15T_BACKEND_URL=$NEXT_PUBLIC_C15T_BACKEND_URL \
+    UPLOAD_SOURCEMAPS=$UPLOAD_SOURCEMAPS \
+    POSTHOG_PROJECT_ID=$POSTHOG_PROJECT_ID
+
+# The personal API key is mounted as a secret (never baked into image layers).
+# When UPLOAD_SOURCEMAPS is unset, the secret is absent and the cat fails — the
+# `|| true` keeps the var empty so the build still succeeds without uploading.
+RUN --mount=type=secret,id=posthog_sourcemap_personal_key \
+    POSTHOG_SOURCEMAP_PERSONAL_KEY="$(cat /run/secrets/posthog_sourcemap_personal_key 2>/dev/null || true)" \
+    npm run build
+
+# Seeds a writable .next/cache for the shell-less runner
+RUN mkdir -p /empty-cache
+
+# ============================================
+# Production Runner (distroless: no shell or package manager, runs as nonroot)
+# ============================================
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c AS runtime-production
+WORKDIR /app
+
+# Copy standalone output (this is the key for small images)
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
+
+# Next's image & route caches are the only runtime writes; app files stay root-owned
+COPY --from=builder --chown=65532:65532 /empty-cache ./.next/cache
+COPY --from=builder --chown=65532:65532 /empty-cache ./.next/server/route-cache
+
+ENV NODE_ENV=production
+
+# The base image's entrypoint is node
+CMD ["server.js"]
+
+# ============================================
+# Debug runner (next dev, busybox shell available)
+# ============================================
+FROM gcr.io/distroless/nodejs26-debian13:debug-nonroot@sha256:9a4f8edc7ad17de23070f6991b43362b6de4c0c0c586c7f5b3153922462f1b02 AS runtime-debug
+WORKDIR /app
+
+COPY --from=deps --chown=65532:65532 /app/node_modules ./node_modules
+COPY --chown=65532:65532 . .
+
+# npm runs the dev script; the distroless image ships node only
+COPY --from=node:26-slim /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+
+# No /bin/sh in the image; npm scripts need a shell
+ENV PATH=/nodejs/bin:$PATH \
+    npm_config_script_shell=/busybox/sh
+
+# node_modules/.bin shebangs use /usr/bin/env
+USER root
+RUN ["/busybox/sh", "-c", "ln -s /busybox/env /usr/bin/env"]
+USER nonroot
+
 EXPOSE 3000
 
-CMD ["npm", "run", "dev"]
+CMD ["/usr/local/lib/node_modules/npm/bin/npm-cli.js", "run", "dev"]
+
+FROM runtime-${TARGETTYPE}

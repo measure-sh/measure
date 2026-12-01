@@ -87,7 +87,7 @@ target "agent" {
 target "dashboard" {
   inherits = ["docker-metadata-action"]
   context = "frontend/dashboard"
-  dockerfile = "dockerfile.prod"
+  dockerfile = "dockerfile"
   secret = ["id=posthog_sourcemap_personal_key,env=POSTHOG_SOURCEMAP_PERSONAL_KEY"]
   cache-from = ["type=gha"]
   cache-to = ["type=gha,mode=max"]
