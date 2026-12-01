@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [measure_flutter-v0.9.2] - 2026-12-01
+
+### :sparkles: New features
+
+- (**flutter**): Control layout snapshots from sdk config (#5050) by @abhaysood
+
+### :bug: Bug fixes
+
+- (**flutter**): Track dio bodies as json and 4xx/5xx as responses by @abhaysood in #5051
+- (**flutter**): Mask text inside ExcludeSemantics in screenshots by @KuljeetSinghXDA in #4973
+- (**flutter**): Limit bug report attachments to the configured max by @abhaysood in #4822
+
+### :hammer: Misc
+
+- (**flutter**): Prepare measure_flutter release 0.9.2 by @abhaysood
+- (**flutter**): Mask icons only at allTextAndMedia level by @abhaysood in #5052
+- (**flutter**): Rename trackHandledError to trackError by @adwinross in #4795
+- (**flutter**): Remove unused journey sampling rate (#4764) by @abhaysood
+- (**flutter**): Cap exception messages at 8192 characters (#4706) by @abhaysood
+- (**flutter**): Prepare next measure_dio version 0.10.0 (#4626) by @abhaysood in #4626
+- (**flutter**): Prepare next measure_flutter version 0.10.0 (#4624) by @abhaysood in #4624
+
 ## [measure_flutter-v0.9.1] - 2026-10-13
 
 ### :bug: Bug fixes
