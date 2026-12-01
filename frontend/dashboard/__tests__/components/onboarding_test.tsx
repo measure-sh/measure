@@ -725,12 +725,10 @@ describe("Onboarding — Step 2: Integrate", () => {
       expect(screen.getByTestId("snippet-crash")).toHaveTextContent(
         "fatalError",
       );
-      // iOS-only tab uses SPM (no Podfile gotcha) and does not need the
-      // Android manifest. Those snippets are Flutter-only.
+      // iOS-only tab uses SPM and does not need the Android manifest.
+      // Those snippets are Flutter-only.
       expect(screen.queryByTestId("snippet-manifest")).not.toBeInTheDocument();
-      expect(
-        screen.queryByTestId("snippet-ios-podfile"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId("snippet-ios-spm")).not.toBeInTheDocument();
     });
 
     it("switches to Flutter with Android-side snippets by default", () => {
@@ -756,9 +754,7 @@ describe("Onboarding — Step 2: Integrate", () => {
       expect(screen.getByTestId("snippet-crash")).toHaveTextContent(
         "triggerNativeCrash()",
       );
-      expect(
-        screen.queryByTestId("snippet-ios-podfile"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId("snippet-ios-spm")).not.toBeInTheDocument();
       expect(screen.queryByTestId("snippet-ios-init")).not.toBeInTheDocument();
     });
 
@@ -771,8 +767,8 @@ describe("Onboarding — Step 2: Integrate", () => {
       expect(screen.getByTestId("snippet-dependency")).toHaveTextContent(
         "measure_flutter",
       );
-      expect(screen.getByTestId("snippet-ios-podfile")).toHaveTextContent(
-        ":linkage => :static",
+      expect(screen.getByTestId("snippet-ios-spm")).toHaveTextContent(
+        "flutter config --enable-swift-package-manager",
       );
       expect(screen.getByTestId("snippet-ios-init")).toHaveTextContent(
         "BaseMeasureConfig()",
@@ -957,7 +953,7 @@ describe("Onboarding — Step 2: Integrate", () => {
       expect(screen.getByTestId("snippet-crash")).toBeInTheDocument();
     });
 
-    it("iOS sub-platform shows Podfile, native init, and JS init/crash", () => {
+    it("iOS sub-platform shows iOS setup, native init, and JS init/crash", () => {
       mockSelectedApp = makeApp({ api_key: { key: "msr_rn_key" } });
       mockApps = [mockSelectedApp];
       renderOnboarding();
@@ -965,9 +961,10 @@ describe("Onboarding — Step 2: Integrate", () => {
       fireEvent.click(
         screen.getByTestId("onboarding-react-native-native-target-iOS"),
       );
-      expect(screen.getByTestId("snippet-ios-podfile")).toHaveTextContent(
-        "React Native projects",
+      expect(screen.getByTestId("snippet-ios-setup")).toHaveTextContent(
+        "pod install",
       );
+      expect(screen.queryByTestId("snippet-ios-spm")).not.toBeInTheDocument();
       expect(screen.getByTestId("snippet-ios-init")).toHaveTextContent(
         "msr_rn_key",
       );
@@ -1077,13 +1074,14 @@ describe("Onboarding — Step 2: Integrate", () => {
       expect(configPlugin).not.toHaveTextContent("androidApiKey");
     });
 
-    it("replaces the manual manifest/Podfile steps with the config plugin", () => {
+    it("replaces the manual manifest and iOS setup steps with the config plugin", () => {
       renderOnboarding();
       fireEvent.click(screen.getByTestId("tab-React Native (Expo)"));
+      fireEvent.click(
+        screen.getByTestId("onboarding-react-native-expo-native-target-iOS"),
+      );
       expect(screen.queryByTestId("snippet-manifest")).not.toBeInTheDocument();
-      expect(
-        screen.queryByTestId("snippet-ios-podfile"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId("snippet-ios-setup")).not.toBeInTheDocument();
     });
 
     it("keeps bare React Native and Expo sub-selections independent", () => {
@@ -1784,7 +1782,7 @@ describe("Onboarding — Persistence", () => {
         screen.getByTestId("onboarding-flutter-native-target-iOS"),
       ).toHaveAttribute("data-selected", "true");
       // Native target iOS → iOS-side Flutter snippets should be visible.
-      expect(screen.getByTestId("snippet-ios-podfile")).toBeInTheDocument();
+      expect(screen.getByTestId("snippet-ios-spm")).toBeInTheDocument();
       expect(screen.queryByTestId("snippet-manifest")).not.toBeInTheDocument();
     });
 
