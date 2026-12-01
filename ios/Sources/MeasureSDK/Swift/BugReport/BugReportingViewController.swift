@@ -176,15 +176,10 @@ class BugReportingViewController: UIViewController, UINavigationControllerDelega
         // Configure screenshot button
         let screenshotConfig = UIImage.SymbolConfiguration(pointSize: 14, weight: .medium)
         let screenshotImage = UIImage(systemName: "camera.fill", withConfiguration: screenshotConfig)
-        screenshotButton.setImage(screenshotImage, for: .normal)
-        screenshotButton.imageEdgeInsets = UIEdgeInsets(top: 0, left: -8, bottom: 0, right: 0)
-        screenshotButton.titleEdgeInsets = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: -8)
-        screenshotButton.setTitle(bugReportConfig.text.screenshotButton, for: .normal)
-        screenshotButton.setTitleColor(bugReportConfig.colors.text, for: .normal)
-        screenshotButton.tintColor = bugReportConfig.colors.text
+        screenshotButton.configuration = actionButtonConfiguration(title: bugReportConfig.text.screenshotButton,
+                                                                   image: screenshotImage)
         screenshotButton.backgroundColor = bugReportConfig.colors.buttonBackground
         screenshotButton.layer.cornerRadius = 20
-        screenshotButton.titleLabel?.font = bugReportConfig.fonts.button
         screenshotButton.translatesAutoresizingMaskIntoConstraints = false
         screenshotButton.addTarget(self, action: #selector(screenshotButtonTapped), for: .touchUpInside)
         screenshotButton.isEnabled = attachments.count < configProvider.maxAttachmentsInBugReport
@@ -193,20 +188,30 @@ class BugReportingViewController: UIViewController, UINavigationControllerDelega
         // Configure gallery button
         let galleryConfig = UIImage.SymbolConfiguration(pointSize: 14, weight: .medium)
         let galleryImage = UIImage(systemName: "photo.fill", withConfiguration: galleryConfig)
-        galleryButton.setImage(galleryImage, for: .normal)
-        galleryButton.imageEdgeInsets = UIEdgeInsets(top: 0, left: -8, bottom: 0, right: 0)
-        galleryButton.titleEdgeInsets = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: -8)
-        galleryButton.setTitle(bugReportConfig.text.galleryButton, for: .normal)
-        galleryButton.setTitleColor(bugReportConfig.colors.text, for: .normal)
-        galleryButton.tintColor = bugReportConfig.colors.text
+        galleryButton.configuration = actionButtonConfiguration(title: bugReportConfig.text.galleryButton,
+                                                                image: galleryImage)
         galleryButton.backgroundColor = bugReportConfig.colors.buttonBackground
         galleryButton.layer.cornerRadius = 20
-        galleryButton.titleLabel?.font = bugReportConfig.fonts.button
         galleryButton.translatesAutoresizingMaskIntoConstraints = false
         galleryButton.addTarget(self, action: #selector(galleryButtonTapped), for: .touchUpInside)
         galleryButton.isEnabled = attachments.count < configProvider.maxAttachmentsInBugReport
         view.addSubview(galleryButton)
         updateActionButtonsState()
+    }
+
+    private func actionButtonConfiguration(title: String, image: UIImage?) -> UIButton.Configuration {
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = title
+        configuration.image = image
+        configuration.imagePadding = 8
+        configuration.baseForegroundColor = bugReportConfig.colors.text
+        let font = bugReportConfig.fonts.button
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = font
+            return attributes
+        }
+        return configuration
     }
 
     @objc private func screenshotButtonTapped() {
@@ -332,8 +337,8 @@ class BugReportingViewController: UIViewController, UINavigationControllerDelega
         galleryButton.isEnabled = isEnabled
 
         let buttonColor = isEnabled ? bugReportConfig.colors.text : bugReportConfig.colors.placeholder
-        screenshotButton.setTitleColor(buttonColor, for: .normal)
-        galleryButton.setTitleColor(buttonColor, for: .normal)
+        screenshotButton.configuration?.baseForegroundColor = buttonColor
+        galleryButton.configuration?.baseForegroundColor = buttonColor
 
         maxAttachmentsLabel.isHidden = isEnabled
 

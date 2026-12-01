@@ -128,26 +128,15 @@ final class BaseNetworkChangeDetector: NetworkChangeDetector {
             return .unknown
         }
 
-        if #available(iOS 14.1, *) {
-            switch carrierType {
-            case CTRadioAccessTechnologyGPRS, CTRadioAccessTechnologyEdge, CTRadioAccessTechnologyCDMA1x:
-                return .generation2
-            case CTRadioAccessTechnologyLTE:
-                return .generation4
-            case CTRadioAccessTechnologyNRNSA, CTRadioAccessTechnologyNR:
-                return .generation5
-            default:
-                return .generation3
-            }
-        } else {
-            switch carrierType {
-            case CTRadioAccessTechnologyGPRS, CTRadioAccessTechnologyEdge, CTRadioAccessTechnologyCDMA1x:
-                return .generation2
-            case CTRadioAccessTechnologyLTE:
-                return .generation4
-            default:
-                return .generation3
-            }
+        switch carrierType {
+        case CTRadioAccessTechnologyGPRS, CTRadioAccessTechnologyEdge, CTRadioAccessTechnologyCDMA1x:
+            return .generation2
+        case CTRadioAccessTechnologyLTE:
+            return .generation4
+        case CTRadioAccessTechnologyNRNSA, CTRadioAccessTechnologyNR:
+            return .generation5
+        default:
+            return .generation3
         }
     }
 
