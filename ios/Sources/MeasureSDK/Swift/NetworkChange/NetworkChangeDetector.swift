@@ -16,15 +16,17 @@ protocol NetworkChangeDetector {
 }
 
 final class BaseNetworkChangeDetector: NetworkChangeDetector {
-    private let monitor: NWPathMonitor
+    private let monitorFactory: () -> NWPathMonitor
+    private var monitor: NWPathMonitor?
     private let queue: DispatchQueue
     private var previousNetworkChangeData: NetworkChangeData
     private var lastUpdateTime: Date?
     private let networkChangeCallback: NetworkChangeCallback
     private var isFirstUpdate = true
 
-    init(networkChangeCallback: NetworkChangeCallback) {
-        self.monitor = NWPathMonitor()
+    init(networkChangeCallback: NetworkChangeCallback,
+         monitorFactory: @escaping () -> NWPathMonitor = { NWPathMonitor() }) {
+        self.monitorFactory = monitorFactory
         self.queue = DispatchQueue.global(qos: .background)
         self.previousNetworkChangeData = NetworkChangeData(previousNetworkType: .unknown,
                                                            networkType: .unknown,
@@ -35,6 +37,10 @@ final class BaseNetworkChangeDetector: NetworkChangeDetector {
     }
 
     func start() {
+        monitor?.cancel()
+        let monitor = monitorFactory()
+        self.monitor = monitor
+
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self = self else { return }
 
@@ -70,7 +76,8 @@ final class BaseNetworkChangeDetector: NetworkChangeDetector {
     }
 
     func stop() {
-        monitor.cancel()
+        monitor?.cancel()
+        monitor = nil
     }
 
     private func handleNetworkChange(type newNetworkType: NetworkType) {
@@ -141,6 +148,6 @@ final class BaseNetworkChangeDetector: NetworkChangeDetector {
     }
 
     deinit {
-        monitor.cancel()
+        monitor?.cancel()
     }
 }
