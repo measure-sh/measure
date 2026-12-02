@@ -48,6 +48,20 @@ final class MockEventStore: EventStore {
         eventIds.forEach { events.removeValue(forKey: $0) }
     }
 
+    func deleteUnsampledEvents(excludingSessionId sessionId: String) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let deleted = events.values.filter { event in
+            event.sessionId != sessionId &&
+            !event.needsReporting &&
+            !event.pendingResolution &&
+            event.batchId == nil
+        }
+        deleted.forEach { events.removeValue(forKey: $0.id) }
+        return deleted.flatMap { $0.attachments ?? [] }.map { $0.id }
+    }
+
     func deleteEvents(sessionIds: [String]) {
         lock.lock()
         defer { lock.unlock() }

@@ -14,6 +14,7 @@ protocol EventStore {
     func getEventsForSessions(sessions: [String]) -> [EventEntity]?
     func deleteEvents(eventIds: [String])
     func deleteEvents(sessionIds: [String])
+    func deleteUnsampledEvents(excludingSessionId sessionId: String) -> [String]
     func getUnBatchedEvents(eventCount: Number, ascending: Bool, sessionId: String?) -> [String]
     func updateBatchId(_ batchId: String, for events: [String])
     func getEventsCount() -> Int
@@ -201,6 +202,39 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
                 logger.internalLog(level: .error, message: "EventStore: Failed to delete events by IDs.", error: error, data: nil)
             }
         }
+    }
+
+    func deleteUnsampledEvents(excludingSessionId sessionId: String) -> [String] {
+        guard let context = coreDataManager.backgroundContext else {
+            logger.internalLog(level: .error, message: "EventStore: Background context not available", error: nil, data: nil)
+            return []
+        }
+
+        var attachmentIds: [String] = []
+        context.performAndWait {
+            let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
+            fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(format: "sessionId != %@", sessionId),
+                NSPredicate(format: "needsReporting == %@", NSNumber(value: false)),
+                NSPredicate(format: "pendingResolution == %@", NSNumber(value: false)),
+                NSPredicate(format: "batchId == nil")
+            ])
+
+            do {
+                let events = try context.fetch(fetchRequest)
+                events.forEach { event in
+                    let attachments = event.attachmentsRel as? Set<AttachmentOb> ?? []
+                    attachmentIds.append(contentsOf: attachments.compactMap { $0.id })
+                    context.delete(event)
+                }
+                try context.saveIfNeeded()
+            } catch {
+                logger.internalLog(level: .error, message: "EventStore: Failed to delete unsampled events.", error: error, data: nil)
+                attachmentIds = []
+            }
+        }
+
+        return attachmentIds
     }
 
     func deleteEvents(sessionIds: [String]) {

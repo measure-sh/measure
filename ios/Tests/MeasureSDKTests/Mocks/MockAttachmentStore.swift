@@ -15,6 +15,7 @@ final class MockAttachmentStore: AttachmentStore {
     }
 
     private var attachments: [String: StoredAttachment] = [:]
+    private(set) var deletedAttachmentIds: [String] = []
     private let lock = NSLock()
 
     func insert(
@@ -80,6 +81,8 @@ final class MockAttachmentStore: AttachmentStore {
     func deleteAttachments(attachmentIds: [String]) {
         lock.lock()
         defer { lock.unlock() }
+
+        deletedAttachmentIds.append(contentsOf: attachmentIds)
 
         attachmentIds.forEach {
             attachments.removeValue(forKey: $0)
