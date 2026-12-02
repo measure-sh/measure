@@ -44,62 +44,37 @@ final class BaseDataCleanupService: DataCleanupService {
     }
 
     func clearStaleData() {
-        trimIfDiskLimitExceeded(currentSessionId: sessionManager.sessionId)
+        let currentSessionId = sessionManager.sessionId
+        trimIfDiskLimitExceeded(currentSessionId: currentSessionId)
         attachmentStore.deleteExpiredAttachments()
         trimSdkDebugLogs()
+        deleteUnsampledEvents(currentSessionId: currentSessionId)
+        deleteEmptySessions(currentSessionId: currentSessionId)
+    }
 
-        guard var sessionsToDelete = sessionStore.getSessionsToDelete() else {
-            return
-        }
-
-        sessionsToDelete.removeAll { $0 == sessionManager.sessionId }
-
-        guard !sessionsToDelete.isEmpty else {
-            logger.internalLog(
-                level: .info,
-                message: "DataCleanupService: No stale session data to clear after filtering current session.",
-                error: nil,
-                data: nil
-            )
-            return
-        }
-
-        deleteSessionData(sessionIds: sessionsToDelete)
-        logger.internalLog(
-            level: .info,
-            message: "DataCleanupService: Cleared stale session data for \(sessionsToDelete.count) sessions.",
-            error: nil,
-            data: ["sessionIds": sessionsToDelete]
-        )
+    private func deleteUnsampledEvents(currentSessionId: String) {
+        let attachmentIds = eventStore.deleteUnsampledEvents(excludingSessionId: currentSessionId)
+        attachmentStore.deleteAttachments(attachmentIds: attachmentIds)
     }
 
     private func deleteEmptySessions(currentSessionId: String) {
         guard let sessionIds = sessionStore.getSessionsToDelete() else { return }
 
-        var sessionsToDelete: [String] = []
-
-        for sessionId in sessionIds where sessionId != currentSessionId {
-            let eventCount = eventStore
-                .getEventsForSessions(sessions: [sessionId])?
-                .count ?? 0
-
-            let spanCount = spanStore.getSpansCount(sessionId: sessionId)
-
-            if eventCount + spanCount == 0 {
-                sessionsToDelete.append(sessionId)
-            }
+        let sessionsToDelete = sessionIds.filter { sessionId in
+            sessionId != currentSessionId &&
+                eventStore.getEventCount(forSessionId: sessionId) == 0 &&
+                spanStore.getSpansCount(sessionId: sessionId) == 0
         }
 
         guard !sessionsToDelete.isEmpty else { return }
 
+        sessionStore.deleteSessions(sessionsToDelete)
         logger.internalLog(
             level: .debug,
-            message: "DataCleanupService: Deleting \(sessionsToDelete.count) empty sessions",
+            message: "DataCleanupService: Deleted \(sessionsToDelete.count) empty sessions",
             error: nil,
             data: ["sessionIds": sessionsToDelete]
         )
-
-        deleteSessionData(sessionIds: sessionsToDelete)
     }
 
     func trimIfDiskLimitExceeded(currentSessionId: String) {

@@ -89,7 +89,7 @@ final class DataCleanupServiceTests: XCTestCase {
 
     // MARK: - Basic deletion
 
-    func testDeleteSessionsAndAllEvents() {
+    func testDeletesUnsampledEvents_keepsSpansAndSession() {
         let e1 = TestDataGenerator.generateEvents(id: "e1", sessionId: "s1", needsReporting: false)
         let e2 = TestDataGenerator.generateEvents(id: "e2", sessionId: "s1", needsReporting: false)
         let span = TestDataGenerator.generateSpans(name: "span", sessionId: "s1")
@@ -103,8 +103,45 @@ final class DataCleanupServiceTests: XCTestCase {
         dataCleanupService.clearStaleData()
 
         XCTAssertTrue(eventStore.getAllEvents().isEmpty)
-        XCTAssertTrue(spanStore.getAllSpans().isEmpty)
-        XCTAssertTrue(sessionStore.getAllSessions().isEmpty)
+        XCTAssertEqual(spanStore.getAllSpans().count, 1)
+        XCTAssertEqual(sessionStore.getAllSessions().count, 1)
+    }
+
+    func testKeepsSampledEventsOfSessionNotNeedingReporting() {
+        let sampled = TestDataGenerator.generateEvents(id: "e1", sessionId: "s1", needsReporting: true)
+        let unsampled = TestDataGenerator.generateEvents(id: "e2", sessionId: "s1", needsReporting: false)
+        sessionStore.insertSession(makeSession("s1", createdAt: 1, needsReporting: false))
+
+        eventStore.insertEvent(event: sampled)
+        eventStore.insertEvent(event: unsampled)
+
+        dataCleanupService.clearStaleData()
+
+        XCTAssertEqual(eventStore.getAllEvents().map { $0.id }, ["e1"])
+        XCTAssertEqual(sessionStore.getAllSessions().map { $0.sessionId }, ["s1"])
+    }
+
+    func testKeepsUnsampledEventsPendingResolution() {
+        let pending = TestDataGenerator.generateEvents(id: "e1", sessionId: "s1", needsReporting: false, pendingResolution: true)
+        sessionStore.insertSession(makeSession("s1", createdAt: 1, needsReporting: false))
+
+        eventStore.insertEvent(event: pending)
+
+        dataCleanupService.clearStaleData()
+
+        XCTAssertEqual(eventStore.getAllEvents().map { $0.id }, ["e1"])
+    }
+
+    func testDeletesAttachmentsOfUnsampledEvents() {
+        let attachment = MsrAttachment(name: "snapshot", type: .layoutSnapshot, size: 1, id: "a1", bytes: Data("x".utf8), path: nil)
+        let unsampled = TestDataGenerator.generateEvents(id: "e1", sessionId: "s1", attachments: [attachment], needsReporting: false)
+        sessionStore.insertSession(makeSession("s1", createdAt: 1, needsReporting: false))
+
+        eventStore.insertEvent(event: unsampled)
+
+        dataCleanupService.clearStaleData()
+
+        XCTAssertEqual(attachmentStore.deletedAttachmentIds, ["a1"])
     }
 
     func testDeleteSessionsAndEvents_onlyWhereNeedsReportingIsFalse() {
@@ -156,11 +193,8 @@ final class DataCleanupServiceTests: XCTestCase {
         XCTAssertEqual(events.count, 1)
         XCTAssertEqual(events.first?.sessionId, "currentSession")
 
-        XCTAssertTrue(spanStore.getAllSpans().isEmpty)
-
-        let sessions = sessionStore.getAllSessions()
-        XCTAssertEqual(sessions.count, 1)
-        XCTAssertEqual(sessions.first?.sessionId, "currentSession")
+        XCTAssertEqual(spanStore.getAllSpans().count, 1)
+        XCTAssertEqual(sessionStore.getAllSessions().map { $0.sessionId }.sorted(), ["currentSession", "s1"])
     }
 
     // MARK: - Disk trimming
