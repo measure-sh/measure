@@ -14,7 +14,6 @@ final class URLSessionTaskInterceptor {
     private var configProvider: ConfigProvider?
     private var recentRequests: [String: UInt64] = [:]
     private let dedupeWindowMs: UInt64 = 300
-    private var signalSampler: SignalSampler?
     private let isolationQueue = DispatchQueue(label: "sh.measure.interceptor.isolation")
 
     private init() {}
@@ -29,10 +28,6 @@ final class URLSessionTaskInterceptor {
 
     func setConfigProvider(_ configProvider: ConfigProvider) {
         self.configProvider = configProvider
-    }
-
-    func setSignalSampler(_ signalSampler: SignalSampler) {
-        self.signalSampler = signalSampler
     }
 
     func urlSessionTask(_ task: URLSessionTask, setState state: URLSessionTask.State) {
@@ -79,12 +74,10 @@ final class URLSessionTaskInterceptor {
         guard let url = url,
               !url.isEmpty,
               let httpInterceptorCallbacks = self.httpInterceptorCallbacks,
-              let configProvider = self.configProvider,
-              let signalSampler = self.signalSampler else { return }
+              let configProvider = self.configProvider else { return }
 
         guard isHttpUrl(url) else { return }
         guard configProvider.shouldTrackHttpUrl(url: url) else { return }
-        guard signalSampler.shouldTrackLaunchEvents() else { return }
 
         let normalizedMethod = method?.lowercased() ?? ""
 
