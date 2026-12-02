@@ -116,7 +116,6 @@
 		526D188A2D5A1913009A2E90 /* SystemFileManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D180F2D5A1913009A2E90 /* SystemFileManager.swift */; };
 		526D188B2D5A1913009A2E90 /* TimeProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D18102D5A1913009A2E90 /* TimeProvider.swift */; };
 		526D188C2D5A1913009A2E90 /* UserDefaultStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D18112D5A1913009A2E90 /* UserDefaultStorage.swift */; };
-		526D188D2D5A1913009A2E90 /* UserPermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D18122D5A1913009A2E90 /* UserPermissionManager.swift */; };
 		526D188F2D5A1913009A2E90 /* FrameworkInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D18162D5A1913009A2E90 /* FrameworkInfo.swift */; };
 		526D18902D5A1913009A2E90 /* Measure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D18172D5A1913009A2E90 /* Measure.swift */; };
 		526D18922D5A1913009A2E90 /* MeasureInternal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D18192D5A1913009A2E90 /* MeasureInternal.swift */; };
@@ -162,7 +161,6 @@
 		52B7F16A2D757F81001498BC /* MockSystemFileManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F11E2D757F81001498BC /* MockSystemFileManager.swift */; };
 		52B7F16B2D757F81001498BC /* MockTimeProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F11F2D757F81001498BC /* MockTimeProvider.swift */; };
 		52B7F16C2D757F81001498BC /* MockUserDefaultStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F1202D757F81001498BC /* MockUserDefaultStorage.swift */; };
-		52B7F16D2D757F81001498BC /* MockUserPermissionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F1212D757F81001498BC /* MockUserPermissionManager.swift */; };
 		52B7F16F2D757F81001498BC /* CpuUsageCollectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F1242D757F81001498BC /* CpuUsageCollectorTests.swift */; };
 		52B7F1712D757F81001498BC /* MemoryUsageCollectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F1262D757F81001498BC /* MemoryUsageCollectorTests.swift */; };
 		52B7F1732D757F81001498BC /* LifecycleObserverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B7F12A2D757F81001498BC /* LifecycleObserverTests.swift */; };
@@ -571,7 +569,6 @@
 		526D180F2D5A1913009A2E90 /* SystemFileManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SystemFileManager.swift; sourceTree = "<group>"; };
 		526D18102D5A1913009A2E90 /* TimeProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeProvider.swift; sourceTree = "<group>"; };
 		526D18112D5A1913009A2E90 /* UserDefaultStorage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UserDefaultStorage.swift; sourceTree = "<group>"; };
-		526D18122D5A1913009A2E90 /* UserPermissionManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UserPermissionManager.swift; sourceTree = "<group>"; };
 		526D18162D5A1913009A2E90 /* FrameworkInfo.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FrameworkInfo.swift; sourceTree = "<group>"; };
 		526D18172D5A1913009A2E90 /* Measure.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Measure.swift; sourceTree = "<group>"; };
 		526D18192D5A1913009A2E90 /* MeasureInternal.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MeasureInternal.swift; sourceTree = "<group>"; };
@@ -617,7 +614,6 @@
 		52B7F11E2D757F81001498BC /* MockSystemFileManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MockSystemFileManager.swift; sourceTree = "<group>"; };
 		52B7F11F2D757F81001498BC /* MockTimeProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MockTimeProvider.swift; sourceTree = "<group>"; };
 		52B7F1202D757F81001498BC /* MockUserDefaultStorage.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MockUserDefaultStorage.swift; sourceTree = "<group>"; };
-		52B7F1212D757F81001498BC /* MockUserPermissionManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MockUserPermissionManager.swift; sourceTree = "<group>"; };
 		52B7F1242D757F81001498BC /* CpuUsageCollectorTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CpuUsageCollectorTests.swift; sourceTree = "<group>"; };
 		52B7F1262D757F81001498BC /* MemoryUsageCollectorTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MemoryUsageCollectorTests.swift; sourceTree = "<group>"; };
 		52B7F12A2D757F81001498BC /* LifecycleObserverTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LifecycleObserverTests.swift; sourceTree = "<group>"; };
@@ -1185,7 +1181,6 @@
 				526D18102D5A1913009A2E90 /* TimeProvider.swift */,
 				CF86818E2DB6541F00C62DA5 /* TraceId.swift */,
 				526D18112D5A1913009A2E90 /* UserDefaultStorage.swift */,
-				526D18122D5A1913009A2E90 /* UserPermissionManager.swift */,
 				4BB2244CFA5D67AC12ACA73F /* ValidationLimits.swift */,
 				67255FEF9D3701DAE99C8090 /* BuildEnvironment.swift */,
 			);
@@ -1408,7 +1403,6 @@
 				52B7F11F2D757F81001498BC /* MockTimeProvider.swift */,
 				CF1BB3B82DBA3A7F00588506 /* MockTracer.swift */,
 				52B7F1202D757F81001498BC /* MockUserDefaultStorage.swift */,
-				52B7F1212D757F81001498BC /* MockUserPermissionManager.swift */,
 				D14C7C216053D3FE307E781C /* MockLayoutSnapshotCollector.swift */,
 				83433B54A531B978546412CC /* MockPeriodicExporter.swift */,
 				E1A7B3E2B2BB014A319801A1 /* MockBackgroundTaskRunner.swift */,
@@ -2138,7 +2132,6 @@
 				CF83E2E32E0D21EB00FE7041 /* MeasureDispatchQueue.swift in Sources */,
 				CF48773F2DEEB26B00311F57 /* UIApplication+Extension.swift in Sources */,
 				526D187B2D5A1913009A2E90 /* NSObject+Extension.swift in Sources */,
-				526D188D2D5A1913009A2E90 /* UserPermissionManager.swift in Sources */,
 				526D18612D5A1913009A2E90 /* HttpInterceptorCallbacks.swift in Sources */,
 				CF1BB4B42DD399DF00588506 /* BugReportConfig.swift in Sources */,
 				526D183A2D5A1913009A2E90 /* BatchStore.swift in Sources */,
@@ -2260,7 +2253,6 @@
 				52B7F1542D757F81001498BC /* MockAttributeProcessor.swift in Sources */,
 				CF7CABB92F278BF900A9DC30 /* MockHttpClient.swift in Sources */,
 				CF123F882FAA11FE0053856F /* BaseAttributeTransformerTests.swift in Sources */,
-				52B7F16D2D757F81001498BC /* MockUserPermissionManager.swift in Sources */,
 				52B7F1632D757F81001498BC /* MockNetworkClient.swift in Sources */,
 				CF83E2E52E0DA3AE00FE7041 /* MockMeasureDispatchQueue.swift in Sources */,
 				52B7F1602D757F81001498BC /* MockIdProvider.swift in Sources */,

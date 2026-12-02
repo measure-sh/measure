@@ -62,7 +62,6 @@ protocol MeasureInitializer {
     var layoutSnapshotGenerator: LayoutSnapshotGenerator { get }
     var layoutSnapshotThrottler: LayoutSnapshotThrottler { get }
     var layoutSnapshotCollector: LayoutSnapshotCollector { get }
-    var userPermissionManager: UserPermissionManager { get }
     var httpEventValidator: HttpEventValidator { get }
     var randomizer: Randomizer { get }
     var spanProcessor: SpanProcessor { get }
@@ -143,7 +142,6 @@ protocol MeasureInitializer {
 /// - `layoutSnapshotThrottler`: `LayoutSnapshotThrottler` object that limits how often layout snapshots are captured.
 /// - `layoutSnapshotCollector`: `LayoutSnapshotCollector` object that coordinates capturing layout snapshots for
 ///   lifecycle, background and screen view events.
-/// - `userPermissionManager`: `UserPermissionManager` object managing user permissions.
 /// - `httpEventValidator`: `HttpEventValidator` object that lets you check if a http event should be tracked or not.
 /// - `randomizer`: `Randomizer` object that generates random numbers.
 /// - `spanProcessor`: `SpanProcessor` object that processes spans at different stages of their lifecycle.
@@ -211,7 +209,6 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
     let layoutSnapshotGenerator: LayoutSnapshotGenerator
     let layoutSnapshotThrottler: LayoutSnapshotThrottler
     let layoutSnapshotCollector: LayoutSnapshotCollector
-    let userPermissionManager: UserPermissionManager
     let httpEventValidator: HttpEventValidator
     let randomizer: Randomizer
     let spanProcessor: SpanProcessor
@@ -314,7 +311,6 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
         self.attachmentProcessor = BaseAttachmentProcessor(logger: logger,
                                                            fileManager: systemFileManager,
                                                            idProvider: idProvider)
-        self.userPermissionManager = BaseUserPermissionManager()
         self.layoutSnapshotGenerator = BaseLayoutSnapshotGenerator(logger: logger,
                                                                    configProvider: configProvider,
                                                                    timeProvider: timeProvider,
@@ -487,8 +483,7 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
                                                          httpEventValidator: httpEventValidator)
         self.screenshotGenerator = BaseScreenshotGenerator(configProvider: configProvider,
                                                            logger: logger,
-                                                           attachmentProcessor: attachmentProcessor,
-                                                           userPermissionManager: userPermissionManager)
+                                                           attachmentProcessor: attachmentProcessor)
         self.internalSignalCollector = BaseInternalSignalCollector(logger: logger,
                                                                    timeProvider: timeProvider,
                                                                    signalProcessor: signalProcessor,

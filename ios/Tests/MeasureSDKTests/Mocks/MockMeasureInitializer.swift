@@ -63,7 +63,6 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
     let layoutSnapshotGenerator: LayoutSnapshotGenerator
     let layoutSnapshotThrottler: LayoutSnapshotThrottler
     let layoutSnapshotCollector: LayoutSnapshotCollector
-    let userPermissionManager: UserPermissionManager
     let httpEventValidator: HttpEventValidator
     let randomizer: Randomizer
     let spanProcessor: SpanProcessor
@@ -123,7 +122,6 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
          logEventCollector: LogEventCollector? = nil,
          userTriggeredEventCollector: UserTriggeredEventCollector? = nil,
          dataCleanupService: DataCleanupService? = nil,
-         userPermissionManager: UserPermissionManager? = nil,
          layoutSnapshotGenerator: LayoutSnapshotGenerator? = nil,
          layoutSnapshotThrottler: LayoutSnapshotThrottler? = nil,
          layoutSnapshotCollector: LayoutSnapshotCollector? = nil,
@@ -222,7 +220,6 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
         self.attachmentProcessor = attachmentProcessor ?? BaseAttachmentProcessor(logger: self.logger,
                                                            fileManager: self.systemFileManager,
                                                            idProvider: self.idProvider)
-        self.userPermissionManager = userPermissionManager ?? BaseUserPermissionManager()
         self.layoutSnapshotGenerator = layoutSnapshotGenerator ?? BaseLayoutSnapshotGenerator(logger: self.logger,
                                                                                               configProvider: self.configProvider,
                                                                                               timeProvider: self.timeProvider,
@@ -365,8 +362,7 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
                                                          httpEventValidator: self.httpEventValidator)
         self.screenshotGenerator = screenshotGenerator ?? BaseScreenshotGenerator(configProvider: self.configProvider,
                                                            logger: self.logger,
-                                                           attachmentProcessor: self.attachmentProcessor,
-                                                           userPermissionManager: self.userPermissionManager)
+                                                           attachmentProcessor: self.attachmentProcessor)
         self.internalSignalCollector = internalSignalCollector ?? BaseInternalSignalCollector(logger: self.logger,
                                                                                               timeProvider: self.timeProvider,
                                                                                               signalProcessor: self.signalProcessor,

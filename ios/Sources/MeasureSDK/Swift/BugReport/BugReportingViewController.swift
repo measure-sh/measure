@@ -5,6 +5,7 @@
 //  Created by Adwin Ross on 05/05/25.
 //
 
+import PhotosUI
 import UIKit
 
 protocol BugReportingViewControllerDelegate: AnyObject {
@@ -12,7 +13,7 @@ protocol BugReportingViewControllerDelegate: AnyObject {
     func bugReportingViewControllerDidRequestScreenshot(_ description: String?, attachments: [MsrAttachment])
 }
 
-class BugReportingViewController: UIViewController, UINavigationControllerDelegate {
+class BugReportingViewController: UIViewController {
     weak var delegate: BugReportingViewControllerDelegate?
     private let navBar = UIView()
     private let cancelButton = UIButton(type: .system)
@@ -220,14 +221,6 @@ class BugReportingViewController: UIViewController, UINavigationControllerDelega
             guard let self = self, let delegate = delegate else { return }
             delegate.bugReportingViewControllerDidRequestScreenshot(textView.text, attachments: self.attachments)
         }
-    }
-
-    @objc private func galleryButtonTapped() {
-        let imagePicker = UIImagePickerController()
-        imagePicker.delegate = self
-        imagePicker.sourceType = .photoLibrary
-        imagePicker.allowsEditing = true
-        present(imagePicker, animated: true)
     }
 
     private func setupConstraints() { // swiftlint:disable:this function_body_length
@@ -438,18 +431,42 @@ extension BugReportingViewController: UICollectionViewDelegateFlowLayout {
     }
 }
 
-// MARK: - UIImagePickerControllerDelegate
-extension BugReportingViewController: UIImagePickerControllerDelegate {
-    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-        if let image = info[.editedImage] as? UIImage ?? info[.originalImage] as? UIImage,
-           let imageData = WebPEncoder.encode(image, quality: CGFloat(configProvider.screenshotCompressionQuality) / 100.0) {
-            addAttachment(MsrAttachment(name: galleryImageName, type: .screenshot, size: Int64(imageData.count), id: idProvider.uuid(), bytes: imageData, path: nil),
-                          previewImage: image)
-        }
-        picker.dismiss(animated: true)
+// MARK: - PHPickerViewControllerDelegate
+extension BugReportingViewController: PHPickerViewControllerDelegate {
+    @objc private func galleryButtonTapped() {
+        var configuration = PHPickerConfiguration()
+        configuration.filter = .images
+        configuration.selectionLimit = max(1, Int(configProvider.maxAttachmentsInBugReport) - attachments.count)
+        let picker = PHPickerViewController(configuration: configuration)
+        picker.delegate = self
+        present(picker, animated: true)
     }
 
-    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
+        let quality = CGFloat(configProvider.screenshotCompressionQuality) / 100.0
+        // Images load concurrently; collect them by index so they're added in the order they were picked.
+        var loaded = [(image: UIImage, data: Data)?](repeating: nil, count: results.count)
+        let group = DispatchGroup()
+        for (index, result) in results.enumerated() where result.itemProvider.canLoadObject(ofClass: UIImage.self) {
+            group.enter()
+            result.itemProvider.loadObject(ofClass: UIImage.self) { object, _ in
+                let image = object as? UIImage
+                let data = image.flatMap { WebPEncoder.encode($0, quality: quality) }
+                DispatchQueue.main.async {
+                    if let image = image, let data = data {
+                        loaded[index] = (image, data)
+                    }
+                    group.leave()
+                }
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            guard let self = self else { return }
+            for case let (image, data)? in loaded {
+                self.addAttachment(MsrAttachment(name: galleryImageName, type: .screenshot, size: Int64(data.count), id: self.idProvider.uuid(), bytes: data, path: nil),
+                                   previewImage: image)
+            }
+        }
     }
 }

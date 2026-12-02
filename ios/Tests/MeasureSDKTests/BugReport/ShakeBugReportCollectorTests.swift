@@ -9,25 +9,66 @@ import XCTest
 @testable import Measure
 
 final class ShakeBugReportCollectorTests: XCTestCase {
-    func test_onShake_invokesHandler() {
-        let bugManager = MockBugReportManager()
-        let shakeDetector = MockShakeDetector()
-        let collector = ShakeBugReportCollector(shakeDetector: shakeDetector)
+    private var shakeDetector: MockShakeDetector!
+    private var collector: ShakeBugReportCollector!
 
+    override func setUp() {
+        super.setUp()
+        shakeDetector = MockShakeDetector()
+        collector = ShakeBugReportCollector(shakeDetector: shakeDetector)
+    }
+
+    override func tearDown() {
+        collector = nil
+        shakeDetector = nil
+        super.tearDown()
+    }
+
+    func test_onShake_invokesHandler() {
         var didCall = false
-        collector.setShakeHandler {
-            didCall = true
-        }
+        collector.setShakeHandler { didCall = true }
+        collector.enable()
 
         shakeDetector.simulateShake()
 
         XCTAssertTrue(didCall)
-        XCTAssertFalse(bugManager.didOpenBugReporter)
+    }
+
+    func test_setShakeHandler_doesNotStartDetector_whenNotEnabled() {
+        collector.setShakeHandler {}
+
+        XCTAssertFalse(shakeDetector.didStart)
+        XCTAssertNil(shakeDetector.getShakeListener())
+    }
+
+    func test_enable_startsDetector_whenHandlerWasSetBefore() {
+        collector.setShakeHandler {}
+
+        collector.enable()
+
+        XCTAssertTrue(shakeDetector.didStart)
+        XCTAssertNotNil(shakeDetector.getShakeListener())
+    }
+
+    func test_setShakeHandler_startsDetector_whenEnabled() {
+        collector.enable()
+
+        collector.setShakeHandler {}
+
+        XCTAssertTrue(shakeDetector.didStart)
+        XCTAssertNotNil(shakeDetector.getShakeListener())
+    }
+
+    func test_enable_doesNotStartDetector_whenNoHandlerIsSet() {
+        collector.enable()
+
+        XCTAssertFalse(shakeDetector.didStart)
     }
 
     func test_setShakeHandler_nil_stopsDetector() {
-        let shakeDetector = MockShakeDetector()
-        let collector = ShakeBugReportCollector(shakeDetector: shakeDetector)
+        collector.setShakeHandler {}
+        collector.enable()
+        shakeDetector.didStop = false
 
         collector.setShakeHandler(nil)
 
@@ -35,34 +76,25 @@ final class ShakeBugReportCollectorTests: XCTestCase {
         XCTAssertNil(shakeDetector.getShakeListener())
     }
 
-    func test_pause_stopsDetector() {
-        let shakeDetector = MockShakeDetector()
-        let collector = ShakeBugReportCollector(shakeDetector: shakeDetector)
+    func test_disable_stopsDetector() {
         collector.setShakeHandler {}
+        collector.enable()
+        shakeDetector.didStop = false
 
-        collector.pause()
+        collector.disable()
 
         XCTAssertTrue(shakeDetector.didStop)
+        XCTAssertNil(shakeDetector.getShakeListener())
     }
 
-    func test_resume_startsDetector_whenHandlerIsSet() {
-        let shakeDetector = MockShakeDetector()
-        let collector = ShakeBugReportCollector(shakeDetector: shakeDetector)
+    func test_enable_restartsDetector_afterDisable() {
         collector.setShakeHandler {}
-        collector.pause()
+        collector.enable()
+        collector.disable()
         shakeDetector.didStart = false
 
-        collector.resume()
+        collector.enable()
 
         XCTAssertTrue(shakeDetector.didStart)
-    }
-
-    func test_resume_doesNothing_whenNoHandlerIsSet() {
-        let shakeDetector = MockShakeDetector()
-        let collector = ShakeBugReportCollector(shakeDetector: shakeDetector)
-
-        collector.resume()
-
-        XCTAssertFalse(shakeDetector.didStart)
     }
 }
