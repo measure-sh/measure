@@ -20,6 +20,7 @@ final class MockSignalProcessor: SignalProcessor {
     var needsReporting: Bool?
     var trackSpanCallCount = 0
     var trackEventCallCount = 0
+    var trackedTypes: [EventType] = []
     var synchronous: Bool?
     var trackedAppHang: AppHang?
     var trackedAppHangTimestamp: Number?
@@ -47,6 +48,7 @@ final class MockSignalProcessor: SignalProcessor {
         self.needsReporting = needsReporting
         self.synchronous = synchronous
         trackEventCallCount += 1
+        trackedTypes.append(type)
     }
 
     func trackUserTriggered<T>(data: T,  // swiftlint:disable:this function_parameter_count

@@ -381,4 +381,108 @@ final class MeasureInternalTests: XCTestCase {
         XCTAssertEqual(periodicExporter.startCallCount, 0)
         _ = sut
     }
+
+    func testInit_tracksSessionStart_whenNotStarted() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 signalProcessor: signalProcessor)
+
+        let sut = MeasureInternal(initializer)
+
+        XCTAssertEqual(signalProcessor.trackedTypes.filter { $0 == .sessionStart }.count, 1)
+        _ = sut
+    }
+
+    func testApplicationWillEnterForeground_notifiesSessionManager_whenNotStarted() {
+        let sessionManager = MockSessionManager()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 sessionManager: sessionManager)
+        let sut = MeasureInternal(initializer)
+
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        XCTAssertTrue(sessionManager.applicationWillEnterForegroundCalled)
+        _ = sut
+    }
+
+    func testApplicationDidEnterBackground_doesNotTrackLifecycleEvent_whenNotStarted() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 signalProcessor: signalProcessor)
+        let sut = MeasureInternal(initializer)
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+
+        XCTAssertFalse(signalProcessor.trackedTypes.contains(.lifecycleApp))
+        _ = sut
+    }
+
+    func testApplicationDidEnterBackground_doesNotTrackLifecycleEvent_afterStop() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 signalProcessor: signalProcessor)
+        let sut = MeasureInternal(initializer)
+        sut.start()
+        sut.stop()
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+
+        XCTAssertFalse(signalProcessor.trackedTypes.contains(.lifecycleApp))
+        _ = sut
+    }
+
+    func testApplicationDidEnterBackground_tracksLifecycleEvent_whenStarted() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false,
+                                                                                   layoutSnapshotScreenViewEnabled: false),
+                                                 signalProcessor: signalProcessor)
+        let sut = MeasureInternal(initializer)
+        sut.start()
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+
+        XCTAssertTrue(signalProcessor.trackedTypes.contains(.lifecycleApp))
+        _ = sut
+    }
+
+    func testApplicationWillTerminate_tracksLifecycleEvent_afterBackground_whenStarted() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false,
+                                                                                   layoutSnapshotScreenViewEnabled: false),
+                                                 signalProcessor: signalProcessor)
+        let sut = MeasureInternal(initializer)
+        sut.start()
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        signalProcessor.trackedTypes.removeAll()
+
+        NotificationCenter.default.post(name: UIApplication.willTerminateNotification, object: nil)
+
+        XCTAssertEqual(signalProcessor.trackedTypes, [.lifecycleApp])
+        _ = sut
+    }
+
+    func testApplicationWillTerminate_doesNotTrackLifecycleEvent_whenNotStarted() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 signalProcessor: signalProcessor)
+        let sut = MeasureInternal(initializer)
+
+        NotificationCenter.default.post(name: UIApplication.willTerminateNotification, object: nil)
+
+        XCTAssertFalse(signalProcessor.trackedTypes.contains(.lifecycleApp))
+        _ = sut
+    }
+
+    func testApplicationWillTerminate_tracksLifecycleEvent_whenStarted() {
+        let signalProcessor = MockSignalProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 signalProcessor: signalProcessor)
+        let sut = MeasureInternal(initializer)
+        sut.start()
+
+        NotificationCenter.default.post(name: UIApplication.willTerminateNotification, object: nil)
+
+        XCTAssertTrue(signalProcessor.trackedTypes.contains(.lifecycleApp))
+        _ = sut
+    }
 }
