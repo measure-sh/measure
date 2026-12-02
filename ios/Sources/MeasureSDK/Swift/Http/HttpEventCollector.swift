@@ -54,7 +54,6 @@ final class BaseHttpEventCollector: HttpEventCollector {
             URLSessionTaskInterceptor.shared.setHttpInterceptorCallbacks(httpInterceptorCallbacks)
             URLSessionTaskInterceptor.shared.setTimeProvider(timeProvider)
             URLSessionTaskInterceptor.shared.setConfigProvider(configProvider)
-            URLSessionTaskInterceptor.shared.setSignalSampler(signalSampler)
             logger.log(level: .info, message: "HttpEventCollector enabled.", error: nil, data: nil)
         }
     }
@@ -75,7 +74,7 @@ final class BaseHttpEventCollector: HttpEventCollector {
                                   attachments: nil,
                                   userDefinedAttributes: nil,
                                   threadName: nil,
-                                  needsReporting: false,
+                                  needsReporting: signalSampler.shouldSampleHttpEvent(),
                                   synchronous: false)
         }
     }
