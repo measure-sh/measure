@@ -26,7 +26,6 @@ final class BaseScreenshotGenerator: ScreenshotGenerator {
     private let maskColor: UIColor
     private let logger: Logger
     private let attachmentProcessor: AttachmentProcessor
-    private let userPermissionManager: UserPermissionManager
 
     /// Class name fragments that trigger masking via name matching at all mask levels.
     /// Used for SwiftUI backing views that don't appear as known UIView
@@ -48,13 +47,11 @@ final class BaseScreenshotGenerator: ScreenshotGenerator {
 
     init(configProvider: ConfigProvider,
          logger: Logger,
-         attachmentProcessor: AttachmentProcessor,
-         userPermissionManager: UserPermissionManager) {
+         attachmentProcessor: AttachmentProcessor) {
         self.configProvider = configProvider
         self.maskColor = UIColor(hex: configProvider.screenshotMaskHexColor) ?? .black
         self.logger = logger
         self.attachmentProcessor = attachmentProcessor
-        self.userPermissionManager = userPermissionManager
     }
 
     func generate(window: UIWindow,

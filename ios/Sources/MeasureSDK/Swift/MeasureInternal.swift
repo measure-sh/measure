@@ -414,8 +414,6 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
     }
 
     func onShake(_ handler: (() -> Void)?) {
-        guard isStarted else { return }
-
         shakeBugReportCollector.setShakeHandler(handler)
     }
 
@@ -543,7 +541,6 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.sessionManager.applicationDidEnterBackground()
         self.lifecycleCollector.applicationDidEnterBackground()
         self.unregisterCollectors()
-        self.shakeBugReportCollector.pause()
         self.periodicExporter.setInForeground(false)
         self.exporter.export()
         self.dataCleanupService.clearStaleData()
@@ -558,7 +555,6 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.internalSignalCollector.isForeground = true
         self.lifecycleCollector.applicationWillEnterForeground()
         self.registerCollectors()
-        self.shakeBugReportCollector.resume()
         if self.configLoader.isConfigLoaded {
             self.exporter.export()
             self.periodicExporter.start()
@@ -593,6 +589,7 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.appHangCollector.enable()
         self.appLaunchCollector.enable()
         self.crashDataPersistence.enable()
+        self.shakeBugReportCollector.enable()
         do {
             try systemCrashReporter.enable()
         } catch {
@@ -620,6 +617,7 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.appHangCollector.disable()
         self.appLaunchCollector.disable()
         self.crashDataPersistence.disable()
+        self.shakeBugReportCollector.disable()
     }
 
     private func trackSessionStart(_ sessionId: String, timestamp: Number) {

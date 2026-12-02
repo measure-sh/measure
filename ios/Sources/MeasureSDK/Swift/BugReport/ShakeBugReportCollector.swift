@@ -11,33 +11,38 @@ import UIKit
 final class ShakeBugReportCollector: ShakeDetectorListener {
     private let shakeDetector: ShakeDetector
     private var shakeHandler: (() -> Void)?
+    private var isEnabled = false
 
     init(shakeDetector: ShakeDetector) {
         self.shakeDetector = shakeDetector
     }
 
     func setShakeHandler(_ handler: (() -> Void)?) {
-        self.shakeHandler = handler
-        if handler == nil {
-            shakeDetector.setShakeListener(nil)
-            shakeDetector.stop()
-        } else {
-            shakeDetector.setShakeListener(self)
-            _ = shakeDetector.start()
-        }
+        shakeHandler = handler
+        updateDetector()
+    }
+
+    func enable() {
+        isEnabled = true
+        updateDetector()
+    }
+
+    func disable() {
+        isEnabled = false
+        updateDetector()
     }
 
     func onShake() {
         shakeHandler?()
     }
 
-    func pause() {
-        shakeDetector.stop()
-    }
-
-    func resume() {
-        guard shakeHandler != nil else { return }
-
-        _ = shakeDetector.start()
+    private func updateDetector() {
+        if isEnabled && shakeHandler != nil {
+            shakeDetector.setShakeListener(self)
+            _ = shakeDetector.start()
+        } else {
+            shakeDetector.setShakeListener(nil)
+            shakeDetector.stop()
+        }
     }
 }

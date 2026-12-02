@@ -141,6 +141,35 @@ final class MeasureInternalTests: XCTestCase {
         XCTAssertFalse(spanProcessor.isEnabled)
     }
 
+    func testOnShake_beforeStart_startsDetectorOnStart() {
+        let shakeDetector = MockShakeDetector()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 shakeDetector: shakeDetector)
+        let sut = MeasureInternal(initializer)
+
+        sut.onShake {}
+        XCTAssertFalse(shakeDetector.didStart)
+
+        sut.start()
+
+        XCTAssertTrue(shakeDetector.didStart)
+    }
+
+    func testStop_stopsShakeDetector() {
+        let shakeDetector = MockShakeDetector()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 shakeDetector: shakeDetector)
+        let sut = MeasureInternal(initializer)
+        sut.onShake {}
+        sut.start()
+        shakeDetector.didStop = false
+
+        sut.stop()
+
+        XCTAssertTrue(shakeDetector.didStop)
+        XCTAssertNil(shakeDetector.getShakeListener())
+    }
+
     func testStart_setsIsStartedToTrue() {
         measureInternal.start()
         XCTAssertTrue(measureInternal.isStarted, "isStarted should be true after calling start()")
