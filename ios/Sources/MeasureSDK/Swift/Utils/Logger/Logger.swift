@@ -6,7 +6,7 @@
 //
 
 import Foundation
-import os.log
+import os
 
 /// Log levels for internal logging.
 enum LogLevel: String {
@@ -26,7 +26,7 @@ protocol Logger {
     func setLogCallback(_ callback: ((LogLevel, String, Error?) -> Void)?)
 }
 
-/// A logger that logs to the Apple unified logging system (os_log).
+/// A logger that logs to the Apple unified logging system.
 final class MeasureLogger: Logger {
     let enabled: Bool
     private var onLog: ((LogLevel, String, Error?) -> Void)?
@@ -39,7 +39,7 @@ final class MeasureLogger: Logger {
         self.onLog = callback
     }
 
-    /// Add logs to the Apple unified logging system (os_log)
+    /// Add logs to the Apple unified logging system
     /// - Parameters:
     ///   - level: Any of `debug`, `info`, `warning`, `error` or `fatal`
     ///   - message: Message to log
@@ -63,10 +63,13 @@ final class MeasureLogger: Logger {
             logType = .fault
         }
 
+        let osLogger = os.Logger(subsystem: logTag, category: level.rawValue)
+        let text = "\(message) \(data ?? "")"
+
         if let error = error {
-            os_log("%{public}@: %{public}@", log: OSLog(subsystem: logTag, category: level.rawValue), type: logType, "\(message) \(data ?? "")", error.localizedDescription)
+            osLogger.log(level: logType, "\(text, privacy: .public): \(error.localizedDescription, privacy: .public)")
         } else {
-            os_log("%{public}@", log: OSLog(subsystem: logTag, category: level.rawValue), type: logType, "\(message) \(data ?? "")")
+            osLogger.log(level: logType, "\(text, privacy: .public)")
         }
     }
 
