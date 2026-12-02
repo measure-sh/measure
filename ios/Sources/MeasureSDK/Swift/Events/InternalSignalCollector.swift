@@ -170,7 +170,7 @@ final class BaseInternalSignalCollector: InternalSignalCollector { // swiftlint:
                 var exceptionAttachments: [MsrAttachment]?
                 if isFatal && isJsFramework && configProvider.errorFatalTakeScreenshot {
                     let captureScreenshot = {
-                        if let window = UIWindow.keyWindow() {
+                        if let window = UIWindow.currentWindow() {
                             self.screenshotGenerator.generate(window: window,
                                                               name: screenshotName,
                                                               storageType: .data,
