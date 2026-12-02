@@ -63,6 +63,7 @@ final class BaseLifecycleCollector: LifecycleCollector {
     }
 
     func applicationDidEnterBackground() {
+        guard isEnabled.get() else { return }
         let timestamp = timeProvider.now()
         collectLayoutSnapshot { [weak self] attachment in
             self?.trackEvent(ApplicationLifecycleData(type: .background),
@@ -73,17 +74,19 @@ final class BaseLifecycleCollector: LifecycleCollector {
     }
 
     func applicationWillEnterForeground() {
-        guard isAppLaunchForegroundTriggered else { return }
+        guard isEnabled.get(), isAppLaunchForegroundTriggered else { return }
         trackEvent(ApplicationLifecycleData(type: .foreground), type: .lifecycleApp)
     }
 
     func applicationDidLaunch() {
         guard !isAppLaunchForegroundTriggered else { return }
-        trackEvent(ApplicationLifecycleData(type: .foreground), type: .lifecycleApp)
         isAppLaunchForegroundTriggered = true
+        guard isEnabled.get() else { return }
+        trackEvent(ApplicationLifecycleData(type: .foreground), type: .lifecycleApp)
     }
 
     func applicationWillTerminate() {
+        guard isEnabled.get() else { return }
         trackEvent(ApplicationLifecycleData(type: .terminated), type: .lifecycleApp)
     }
 
@@ -130,6 +133,8 @@ final class BaseLifecycleCollector: LifecycleCollector {
     }
 
     func processSwiftUILifecycleEvent(_ swiftUILifecycleType: SwiftUILifecycleType, for className: String) {
+        guard isEnabled.get() else { return }
+
         let eventClassName = className.truncated(maxLength: ValidationLimits.swiftUIClassName)
 
         if swiftUILifecycleType == .onAppear {

@@ -86,6 +86,7 @@ final class LifecycleCollectorTests: XCTestCase {
     }
 
     func testApplicationDidLaunch_tracksForegroundEvent() {
+        lifecycleCollector.enable()
         lifecycleCollector.applicationDidLaunch()
 
         XCTAssertNotNil(mockSignalProcessor.data)
@@ -98,6 +99,7 @@ final class LifecycleCollectorTests: XCTestCase {
     }
 
     func testApplicationDidLaunch_calledTwice_tracksOnlyOnce() {
+        lifecycleCollector.enable()
         lifecycleCollector.applicationDidLaunch()
         let countAfterFirst = mockSignalProcessor.trackEventCallCount
 
@@ -114,6 +116,7 @@ final class LifecycleCollectorTests: XCTestCase {
     }
 
     func testApplicationWillEnterForeground_afterApplicationDidLaunch_tracksForegroundEvent() {
+        lifecycleCollector.enable()
         lifecycleCollector.applicationDidLaunch()
 
         lifecycleCollector.applicationWillEnterForeground()
@@ -127,7 +130,24 @@ final class LifecycleCollectorTests: XCTestCase {
         XCTAssertEqual(mockSignalProcessor.type, .lifecycleApp)
     }
 
+    func testApplicationDidLaunch_whenDisabled_doesNotTrack() {
+        lifecycleCollector.applicationDidLaunch()
+
+        XCTAssertNil(mockSignalProcessor.data)
+    }
+
+    func testApplicationWillEnterForeground_afterApplicationDidLaunchWhileDisabled_tracksForegroundEvent() {
+        lifecycleCollector.applicationDidLaunch()
+        lifecycleCollector.enable()
+
+        lifecycleCollector.applicationWillEnterForeground()
+
+        XCTAssertEqual((mockSignalProcessor.data as? ApplicationLifecycleData)?.type, .foreground)
+        XCTAssertEqual(mockSignalProcessor.trackEventCallCount, 1)
+    }
+
     func testApplicationDidEnterBackground() {
+        lifecycleCollector.enable()
         lifecycleCollector.applicationDidEnterBackground()
 
         XCTAssertNotNil(mockSignalProcessor.data)
@@ -140,6 +160,7 @@ final class LifecycleCollectorTests: XCTestCase {
     }
 
     func testApplicationDidEnterBackground_skipsLayoutSnapshot_whenScreenViewSnapshotsDisabled() {
+        lifecycleCollector.enable()
         mockConfigProvider.layoutSnapshotScreenViewEnabled = false
 
         lifecycleCollector.applicationDidEnterBackground()
@@ -149,6 +170,7 @@ final class LifecycleCollectorTests: XCTestCase {
     }
 
     func testApplicationWillTerminate() {
+        lifecycleCollector.enable()
         lifecycleCollector.applicationWillTerminate()
 
         XCTAssertNotNil(mockSignalProcessor.data)
@@ -158,6 +180,30 @@ final class LifecycleCollectorTests: XCTestCase {
             XCTFail("Data should be of type ApplicationLifecycleData")
         }
         XCTAssertEqual(mockSignalProcessor.type, .lifecycleApp)
+    }
+
+    func testApplicationWillEnterForeground_whenDisabled_doesNotTrack() {
+        lifecycleCollector.enable()
+        lifecycleCollector.applicationDidLaunch()
+        lifecycleCollector.disable()
+        let countBefore = mockSignalProcessor.trackEventCallCount
+
+        lifecycleCollector.applicationWillEnterForeground()
+
+        XCTAssertEqual(mockSignalProcessor.trackEventCallCount, countBefore)
+    }
+
+    func testApplicationDidEnterBackground_whenDisabled_doesNotTrack() {
+        lifecycleCollector.applicationDidEnterBackground()
+
+        XCTAssertNil(mockSignalProcessor.data)
+        XCTAssertEqual(mockLayoutSnapshotCollector.captureCallCount, 0)
+    }
+
+    func testApplicationWillTerminate_whenDisabled_doesNotTrack() {
+        lifecycleCollector.applicationWillTerminate()
+
+        XCTAssertNil(mockSignalProcessor.data)
     }
 
     func testProcessControllerLifecycleEvent_LoadView() {
@@ -242,6 +288,7 @@ final class LifecycleCollectorTests: XCTestCase {
     }
 
     func testProcessSwiftUILifecycleEvent_onAppear() {
+        lifecycleCollector.enable()
         let className = "TestView"
         lifecycleCollector.processSwiftUILifecycleEvent(.onAppear, for: className)
 
@@ -275,7 +322,23 @@ final class LifecycleCollectorTests: XCTestCase {
         XCTAssertTrue(lifecycleData.className.hasPrefix("LongNamedGenericViewController"))
     }
 
+    func testProcessSwiftUILifecycleEvent_whenDisabled_doesNotTrack() {
+        lifecycleCollector.processSwiftUILifecycleEvent(.onAppear, for: "TestView")
+
+        XCTAssertNil(mockSignalProcessor.data)
+    }
+
+    func testProcessSwiftUILifecycleEvent_afterDisable_doesNotTrack() {
+        lifecycleCollector.enable()
+        lifecycleCollector.disable()
+
+        lifecycleCollector.processSwiftUILifecycleEvent(.onAppear, for: "TestView")
+
+        XCTAssertNil(mockSignalProcessor.data)
+    }
+
     func testProcessSwiftUILifecycleEvent_truncatesClassName_whenLongerThanMaxLength() {
+        lifecycleCollector.enable()
         lifecycleCollector.processSwiftUILifecycleEvent(.onDisappear,
                                                         for: String(repeating: "v", count: ValidationLimits.swiftUIClassName + 1))
 

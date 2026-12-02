@@ -202,6 +202,13 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
                 enableDoubleTapGesture()
             }
         }
+        self.sessionManager.setOnSessionStarted { [weak self] sessionId in
+            guard let self else { return }
+            self.crashDataPersistence.sessionId = sessionId
+            if let timestamp = self.sessionManager.getSessionStartTime() {
+                self.trackSessionStart(sessionId, timestamp: timestamp)
+            }
+        }
         self.sessionManager.start()
         self.lifecycleObserver.applicationDidEnterBackground = applicationDidEnterBackground
         self.lifecycleObserver.applicationWillEnterForeground = applicationWillEnterForeground
@@ -211,13 +218,6 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.logger.log(level: .info, message: "MeasureInternal: Initializing Measure SDK", error: nil, data: nil)
         self.sessionManager.setPreviousSessionCrashed(crashReportManager.hasPendingCrashReport)
         previousSessionCrashed = crashReportManager.hasPendingCrashReport
-        self.sessionManager.setOnSessionStarted { [weak self] sessionId in
-            guard let self else { return }
-            self.crashDataPersistence.sessionId = sessionId
-            if let timestamp = self.sessionManager.getSessionStartTime() {
-                self.trackSessionStart(sessionId, timestamp: timestamp)
-            }
-        }
         self.crashDataPersistence.sessionId = sessionManager.sessionId
         let group = DispatchGroup()
         registerAlwaysOnCollectors()
@@ -300,6 +300,7 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
 
         self.logger.log(level: .info, message: "MeasureInternal: Stopping Measure SDK", error: nil, data: nil)
         unregisterCollectors()
+        lifecycleCollector.disable()
         periodicExporter.stop()
         isStarted = false
     }
@@ -551,11 +552,11 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
 
     private func applicationWillEnterForeground() {
         self.periodicExporter.setInForeground(true)
+        self.sessionManager.applicationWillEnterForeground()
         guard isStarted else { return }
         self.appLaunchCollector.applicationWillEnterForeground()
         self.crashDataPersistence.isForeground = true
         self.internalSignalCollector.isForeground = true
-        self.sessionManager.applicationWillEnterForeground()
         self.lifecycleCollector.applicationWillEnterForeground()
         self.registerCollectors()
         self.shakeBugReportCollector.resume()
@@ -611,7 +612,6 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.httpEventCollector.disable()
         self.networkChangeCollector.disable()
         self.gestureCollector.disable()
-        self.lifecycleCollector.disable()
         self.spanCollector.disabled()
         self.internalSignalCollector.disable()
         self.appHangCollector.disable()
