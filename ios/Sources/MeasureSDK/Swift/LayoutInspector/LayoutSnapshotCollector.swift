@@ -39,7 +39,7 @@ final class BaseLayoutSnapshotCollector: LayoutSnapshotCollector {
             completion(nil)
             return
         }
-        guard let window = UIWindow.keyWindow() else {
+        guard let window = UIWindow.currentWindow() else {
             logger.log(level: .debug, message: "LayoutSnapshotCollector: skipped, no key window found", error: nil, data: nil)
             completion(nil)
             return

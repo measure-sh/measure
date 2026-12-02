@@ -10,13 +10,7 @@ import UIKit
 extension UIViewController {
     /// Returns true if the view controller is considered the initial/root controller of the app
     var isInitialViewController: Bool {
-        let foregroundRootVC = (UIApplication.shared.connectedScenes
-            .first { $0.activationState == .foregroundActive } as? UIWindowScene)?
-            .windows
-            .first { $0.isKeyWindow }?
-            .rootViewController
-
-        guard let rootVC = foregroundRootVC ?? UIWindow.keyWindow()?.rootViewController else {
+        guard let rootVC = UIWindow.currentWindow()?.rootViewController else {
             return false
         }
 

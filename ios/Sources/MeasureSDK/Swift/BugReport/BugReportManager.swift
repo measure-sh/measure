@@ -61,7 +61,7 @@ final class BaseBugReportManager: BugReportManager {
             }
 
             if takeScreenshot,
-               let window = UIWindow.keyWindow() {
+               let window = UIWindow.currentWindow() {
                 var hasOpened = false
                 var redactedImage: UIImage?
                 screenshotGenerator.generate(
@@ -93,7 +93,7 @@ final class BaseBugReportManager: BugReportManager {
     }
 
     private func openBugReportViewController() {
-        guard let root = UIWindow.keyWindow()?.rootViewController else {
+        guard let root = UIWindow.currentWindow()?.rootViewController else {
             clearState()
             return
         }
@@ -159,7 +159,7 @@ extension BaseBugReportManager: BugReportingViewControllerDelegate {
                                                                              systemFileManager: systemFileManager)
             self.floatingButtonViewController?.delegate = self
 
-            if let window = UIWindow.keyWindow(), let view = self.floatingButtonViewController?.view {
+            if let window = UIWindow.currentWindow(), let view = self.floatingButtonViewController?.view {
                 self.floatingButtonViewController?.view.frame = window.bounds
                 window.addSubview(view)
             }

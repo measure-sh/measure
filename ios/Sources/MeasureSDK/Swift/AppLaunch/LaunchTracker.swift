@@ -167,9 +167,7 @@ final class BaseLaunchTracker: LaunchTracker {
     }
 
     private func getViewControllerName() -> String {
-        let keyWindow = UIWindow.keyWindow()
-
-        if var topController = keyWindow?.rootViewController {
+        if var topController = UIWindow.currentWindow()?.rootViewController {
             while let presentedViewController = topController.presentedViewController {
                 topController = presentedViewController
             }
