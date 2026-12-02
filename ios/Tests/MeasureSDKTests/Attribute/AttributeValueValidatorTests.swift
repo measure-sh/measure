@@ -96,6 +96,24 @@ final class AttributeValueValidatorTests: XCTestCase {
         XCTAssertTrue(mockLogger.logs.first!.contains("Event(\(eventName)) contains invalid attribute value. This event will be dropped."))
     }
     
+    func testValidateAttributes_whenMultiByteStringExceedsLimitInBytes_returnsFalse() {
+        mockConfigProvider.maxUserDefinedAttributeValueLength = 8
+        let attributes: [String: AttributeValue] = ["key1": .string(String(repeating: "👍", count: 3))]
+
+        let isValid = validator.validateAttributes(name: "testEvent", attributes: attributes)
+
+        XCTAssertFalse(isValid)
+    }
+
+    func testValidateAttributes_whenMultiByteStringIsAtLimitInBytes_returnsTrue() {
+        mockConfigProvider.maxUserDefinedAttributeValueLength = 8
+        let attributes: [String: AttributeValue] = ["key1": .string(String(repeating: "👍", count: 2))]
+
+        let isValid = validator.validateAttributes(name: "testEvent", attributes: attributes)
+
+        XCTAssertTrue(isValid)
+    }
+
     func testValidateAttributes_whenValueIsNotString_returnsTrue() {
         mockConfigProvider.maxUserDefinedAttributeValueLength = 1
         let attributes: [String: AttributeValue] = [
@@ -204,6 +222,19 @@ final class AttributeValueValidatorTests: XCTestCase {
         XCTAssertNil(result?["a"])
         XCTAssertEqual(mockLogger.logs.count, 1)
         XCTAssertTrue(mockLogger.logs.first!.contains("invalid value"))
+    }
+
+    func testDropInvalidAttributes_dropsMultiByteValueExceedingLimitInBytes() {
+        mockConfigProvider.maxUserDefinedAttributeValueLength = 4
+
+        let attrs: [String: AttributeValue] = [
+            "a": .string("ééé"),
+            "b": .string("éé")
+        ]
+
+        let result = validator.dropInvalidAttributes(name: "event", attributes: attrs)
+
+        XCTAssertEqual(result?.keys.sorted(), ["b"])
     }
 
     func testDropInvalidAttributes_dropsBothInvalidKeyAndValue() {

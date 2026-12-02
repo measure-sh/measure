@@ -102,7 +102,7 @@ final class BaseAttributeValueValidator: AttributeValueValidator {
     private func validateValue(_ value: AttributeValue) -> Bool {
         switch value {
         case .string(let stringValue):
-            return stringValue.count <= configProvider.maxUserDefinedAttributeValueLength
+            return stringValue.utf8.count <= configProvider.maxUserDefinedAttributeValueLength
         default:
             return true
         }
