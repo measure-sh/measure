@@ -296,7 +296,7 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
     }
 
     func stop() {
-        guard isStarted && !configProvider.autoStart else { return }
+        guard isStarted else { return }
 
         self.logger.log(level: .info, message: "MeasureInternal: Stopping Measure SDK", error: nil, data: nil)
         unregisterCollectors()
