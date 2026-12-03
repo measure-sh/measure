@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [ios-v0.19.0] - 2026-12-03
+
+### :bug: Bug fixes
+
+
+- (**ios**): Drop events collected while the sdk is stopped by @adwinross in #5117
+- (**ios**): Allow stop when autoStart is enabled by @adwinross in #5118
+- (**ios**): Delete only unsampled events during cleanup by @adwinross in #5113
+- (**ios**): Apply http sampling rate to native http events by @adwinross in #5111
+- (**ios**): Recreate network path monitor on every start by @adwinross in #5109
+- (**ios**): Validate attribute value length in utf-8 bytes by @adwinross in #5107
+- (**ios**): Stop tracking app lifecycle events when sdk is stopped by @adwinross in #5105
+
+### :hammer: Misc
+
+
+- (**ios**): Use UIWindowScene.keyWindow to find the current window by @adwinross in #5103
+- (**ios**): Replace os_log with Logger by @adwinross in #5099
+- (**ios**): Replace os_signpost with OSSignposter by @adwinross in #5100
+- (**ios**): Raise minimum iOS version to 15 by @adwinross in #5089
+- (**ios**): Remove cocoapods support by @adwinross
+
 ## [ios-v0.18.0] - 2026-11-28
 
 ### :bug: Bug fixes
@@ -548,6 +570,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (**ios**): Expose API to get current session ID (#1677) by @adwinross in #1677
 - (**ios**): Initial project setup  (#1034) by @adwinross in #1034
 
+[ios-v0.19.0]: https://github.com/measure-sh/measure/compare/ios-v0.18.0..ios-v0.19.0
 [ios-v0.18.0]: https://github.com/measure-sh/measure/compare/ios-v0.17.0..ios-v0.18.0
 [ios-v0.17.0]: https://github.com/measure-sh/measure/compare/ios-v0.16.0..ios-v0.17.0
 [ios-v0.16.0]: https://github.com/measure-sh/measure/compare/ios-v0.15.0..ios-v0.16.0
