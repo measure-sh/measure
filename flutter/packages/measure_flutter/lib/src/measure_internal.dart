@@ -92,6 +92,7 @@ final class MeasureInternal {
     _bugReportCollector.register();
     _shakeDetector.register();
     _gestureCollector.register();
+    _spanProcessor.register();
   }
 
   Future<void> unregisterCollectors() async {
@@ -103,6 +104,7 @@ final class MeasureInternal {
     _bugReportCollector.unregister();
     _shakeDetector.unregister();
     _gestureCollector.unregister();
+    _spanProcessor.unregister();
     await initializer.fileProcessingIsolate.dispose();
   }
 
@@ -182,7 +184,10 @@ final class MeasureInternal {
     return methodChannel.stop();
   }
 
-  SpanBuilder createSpanBuilder(String name) {
+  SpanBuilder? createSpanBuilder(String name) {
+    if (!_spanProcessor.isEnabled()) {
+      return null;
+    }
     return _tracer.spanBuilder(name);
   }
 

@@ -18,6 +18,12 @@ abstract class SpanProcessor {
   void onEnded(InternalSpan span);
 
   void onConfigLoaded();
+
+  void register();
+
+  void unregister();
+
+  bool isEnabled();
 }
 
 class MsrSpanProcessor implements SpanProcessor {
@@ -29,6 +35,7 @@ class MsrSpanProcessor implements SpanProcessor {
   // Buffer for spans until config is loaded
   // Once the config is loaded, we flush the buffer and set to null
   List<InternalSpan>? _spansBuffer = [];
+  bool _enabled = false;
 
   MsrSpanProcessor(
       this._logger,
@@ -36,6 +43,21 @@ class MsrSpanProcessor implements SpanProcessor {
       this._configProvider,
       this._sampler,
       );
+
+  @override
+  void register() {
+    _enabled = true;
+  }
+
+  @override
+  void unregister() {
+    _enabled = false;
+  }
+
+  @override
+  bool isEnabled() {
+    return _enabled;
+  }
 
   @override
   void onStart(InternalSpan span) {
@@ -52,6 +74,10 @@ class MsrSpanProcessor implements SpanProcessor {
 
   @override
   void onEnded(InternalSpan span) {
+    if (!_enabled) {
+      _spansBuffer?.remove(span);
+      return;
+    }
     final isConfigLoaded = _spansBuffer == null;
 
     if (!isConfigLoaded) {
@@ -95,6 +121,9 @@ class MsrSpanProcessor implements SpanProcessor {
   }
 
   void _processSpan(InternalSpan span) {
+    if (!_enabled) {
+      return;
+    }
     final spanData = span.toSpanData();
     if (!_sanitizeSpanData(spanData)) {
       return;

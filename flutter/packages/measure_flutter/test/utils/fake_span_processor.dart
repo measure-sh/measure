@@ -31,4 +31,19 @@ class FakeSpanProcessor implements SpanProcessor {
   void onConfigLoaded() {
     // No-op
   }
+
+  @override
+  void register() {
+    // No-op
+  }
+
+  @override
+  void unregister() {
+    // No-op
+  }
+
+  @override
+  bool isEnabled() {
+    return true;
+  }
 }
