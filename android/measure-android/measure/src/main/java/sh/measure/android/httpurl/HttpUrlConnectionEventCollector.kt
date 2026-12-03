@@ -37,6 +37,9 @@ internal class HttpUrlConnectionEventCollectorImpl(
     override fun newRecorder(url: String): HttpUrlConnectionRecorder = HttpUrlConnectionRecorder(this, configProvider, timeProvider, logger, url)
 
     override fun track(httpData: HttpData) {
+        if (!enabled.get()) {
+            return
+        }
         signalProcessor.track(
             type = EventType.HTTP,
             timestamp = timeProvider.now(),

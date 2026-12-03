@@ -82,6 +82,7 @@ class MeasureInternalTest {
         `when`(initializer.installationIdProvider).thenReturn(installationIdProvider)
         `when`(initializer.shakeBugReportCollector).thenReturn(mock())
         `when`(initializer.internalSignalCollector).thenReturn(mock())
+        `when`(initializer.bugReportCollector).thenReturn(mock())
         `when`(initializer.configLoader).thenReturn(mock())
         `when`(initializer.spanProcessor).thenReturn(mock())
         `when`(initializer.exporter).thenReturn(mock())
@@ -102,7 +103,7 @@ class MeasureInternalTest {
         verify(initializer.networkClient).init("https://api.measure.sh", "msrsh_123")
         verify(initializer.appLifecycleManager).register()
         verify(initializer.resumedActivityProvider).register()
-        verify(initializer.appLaunchCollector).register()
+        verify(initializer.appLaunchCollector).init()
     }
 
     @Test
@@ -111,7 +112,7 @@ class MeasureInternalTest {
 
         verify(initializer.appLifecycleManager).register()
         verify(initializer.resumedActivityProvider).register()
-        verify(initializer.appLaunchCollector).register()
+        verify(initializer.appLaunchCollector).init()
     }
 
     @Test
@@ -213,6 +214,23 @@ class MeasureInternalTest {
     }
 
     @Test
+    fun `onAppBackground saves, exports and cleans up when not started`() {
+        val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
+        `when`(initializer.configProvider.autoStart).thenReturn(false)
+        val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
+
+        measureInternal.onAppBackground()
+
+        verify(initializer.periodicSignalStoreScheduler).onAppBackground()
+        verify(initializer.exporter).export()
+        verify(initializer.dataCleanupService).cleanup()
+        verify(initializer.memoryUsageCollector, never()).onAppBackground()
+    }
+
+    @Test
     fun `onAppForeground triggers flush`() {
         val initializer = mockMeasureInitializer()
         val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
@@ -278,6 +296,20 @@ class MeasureInternalTest {
     }
 
     @Test
+    fun `start does nothing when init failed`() {
+        val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "invalid_key")
+        whenever(initializer.manifest).thenReturn(manifest)
+        val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
+
+        measureInternal.start()
+
+        verify(initializer.unhandledExceptionCollector, never()).register()
+        verify(initializer.gestureCollector, never()).register()
+    }
+
+    @Test
     fun `init with auto-start disabled does not register collectors`() {
         val initializer = mockMeasureInitializer()
         val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
@@ -304,7 +336,7 @@ class MeasureInternalTest {
         // These should still be registered as they're called before the autoStart check
         verify(initializer.appLifecycleManager).register()
         verify(initializer.resumedActivityProvider).register()
-        verify(initializer.appLaunchCollector).register()
+        verify(initializer.appLaunchCollector).init()
 
         // Crash tracking should not be enabled when autoStart is false
         verify(initializer.unhandledExceptionCollector, never()).register()
@@ -314,7 +346,10 @@ class MeasureInternalTest {
     @Test
     fun `start registers all collectors`() {
         val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
         val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
 
         measureInternal.start()
 
@@ -329,6 +364,10 @@ class MeasureInternalTest {
         verify(initializer.httpEventCollector).register()
         verify(initializer.powerStateProvider).register()
         verify(initializer.spanCollector).register()
+        verify(initializer.spanProcessor).register()
+        verify(initializer.appLaunchCollector).register()
+        verify(initializer.bugReportCollector).register()
+        verify(initializer.internalSignalCollector).register()
         verify(initializer.customEventCollector).register()
         verify(initializer.logEventCollector).register()
         verify(initializer.periodicSignalStoreScheduler).register()
@@ -337,7 +376,10 @@ class MeasureInternalTest {
     @Test
     fun `start enables crash tracking`() {
         val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
         val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
 
         measureInternal.start()
 
@@ -348,7 +390,10 @@ class MeasureInternalTest {
     @Test
     fun `start is idempotent`() {
         val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
         val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
 
         measureInternal.start()
         measureInternal.start()
@@ -360,7 +405,10 @@ class MeasureInternalTest {
     @Test
     fun `stop unregisters all collectors`() {
         val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
         val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
         measureInternal.start()
 
         measureInternal.stop()
@@ -376,6 +424,10 @@ class MeasureInternalTest {
         verify(initializer.httpEventCollector).unregister()
         verify(initializer.powerStateProvider).unregister()
         verify(initializer.spanCollector).unregister()
+        verify(initializer.spanProcessor).unregister()
+        verify(initializer.appLaunchCollector).unregister()
+        verify(initializer.bugReportCollector).unregister()
+        verify(initializer.internalSignalCollector).unregister()
         verify(initializer.customEventCollector).unregister()
         verify(initializer.logEventCollector).unregister()
         verify(initializer.periodicSignalStoreScheduler).unregister()
@@ -384,7 +436,10 @@ class MeasureInternalTest {
     @Test
     fun `stop disables crash tracking`() {
         val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
         val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
         measureInternal.start()
 
         measureInternal.stop()
@@ -396,7 +451,10 @@ class MeasureInternalTest {
     @Test
     fun `stop is idempotent`() {
         val initializer = mockMeasureInitializer()
+        val manifest = ManifestMetadata("https://api.measure.sh", "msrsh_123")
+        whenever(initializer.manifest).thenReturn(manifest)
         val measureInternal = MeasureInternal(initializer)
+        measureInternal.init()
         measureInternal.start()
 
         measureInternal.stop()

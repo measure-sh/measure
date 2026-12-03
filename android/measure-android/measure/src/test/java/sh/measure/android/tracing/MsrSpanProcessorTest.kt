@@ -41,7 +41,7 @@ class MsrSpanProcessorTest {
                 listOf(attributeProcessor),
                 configProvider,
                 sampler,
-            )
+            ).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -60,7 +60,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onStart adds thread name to attributes`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -79,7 +79,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onEnded delegates to event processor`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -93,9 +93,27 @@ class MsrSpanProcessorTest {
     }
 
     @Test
+    fun `onEnded drops a span that ends after the processor is unregistered`() {
+        val spanProcessor =
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
+        spanProcessor.onConfigLoaded()
+        val span = TestData.getSpan(
+            logger = logger,
+            timeProvider = timeProvider,
+            spanProcessor,
+            startTime = timeProvider.now() - 1000,
+        )
+
+        spanProcessor.unregister()
+        span.end()
+
+        verify(signalProcessor, never()).trackSpan(any())
+    }
+
+    @Test
     fun `discards span if name is empty`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         TestData.getSpan(
@@ -118,7 +136,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards span if it exceeds max length`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         TestData.getSpan(
@@ -134,7 +152,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards checkpoint if checkpoint name exceeds max length`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -150,7 +168,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards checkpoints to keep them within max checkpoints per span limit`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -169,7 +187,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards span if duration is negative`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -188,7 +206,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards attributes if key exceeds max length`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -209,7 +227,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards attributes if key contains invalid characters`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -230,7 +248,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards attributes if value exceeds max length`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -251,7 +269,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `discards attributes to keep them within max attributes per span limit`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         spanProcessor.onConfigLoaded()
 
         val span = TestData.getSpan(
@@ -272,7 +290,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onEnded buffers span when config not loaded`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         val span = TestData.getSpan(
             logger = logger,
             timeProvider = timeProvider,
@@ -286,7 +304,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onEnded removes invalid span from buffer when config not loaded`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
 
         // Create and end an invalid span (empty name) before config loads
         val invalidSpan = TestData.getSpan(
@@ -308,7 +326,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onConfigLoaded processes buffered spans`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         val span = TestData.getSpan(
             logger = logger,
             timeProvider = timeProvider,
@@ -325,7 +343,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onConfigLoaded sets sampling rate on buffered spans`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         val span = TestData.getSpan(
             logger = logger,
             timeProvider = timeProvider,
@@ -344,7 +362,7 @@ class MsrSpanProcessorTest {
     @Test
     fun `onConfigLoaded only processes buffered spans once`() {
         val spanProcessor =
-            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler)
+            MsrSpanProcessor(logger, signalProcessor, emptyList(), configProvider, sampler).also { it.register() }
         val span = TestData.getSpan(
             logger = logger,
             timeProvider = timeProvider,

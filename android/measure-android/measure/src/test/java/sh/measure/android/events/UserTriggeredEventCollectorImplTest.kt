@@ -10,6 +10,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import sh.measure.android.attributes.StringAttr
 import sh.measure.android.bugreport.BugReportData
 import sh.measure.android.events.AttachmentType
@@ -259,6 +260,29 @@ class UserTriggeredEventCollectorImplTest {
             any(),
             any(),
         )
+    }
+
+    @Test
+    fun `does not track http event when collector is unregistered`() {
+        userTriggeredEventCollector.register()
+        userTriggeredEventCollector.unregister()
+
+        userTriggeredEventCollector.trackHttp(
+            url = "https://api.example.com/users",
+            method = "get",
+            startTime = 1000L,
+            endTime = 2000L,
+            client = "okhttp",
+            statusCode = 200,
+            failureReason = null,
+            failureDescription = null,
+            requestHeaders = null,
+            responseHeaders = null,
+            requestBody = null,
+            responseBody = null,
+        )
+
+        verifyNoInteractions(signalProcessor)
     }
 
     @Test

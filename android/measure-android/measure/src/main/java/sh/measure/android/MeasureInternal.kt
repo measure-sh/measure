@@ -17,6 +17,8 @@ import sh.measure.android.utils.AttachmentHelper
 import sh.measure.android.utils.ValidationLimits
 import sh.measure.android.utils.WebPEncoder
 import sh.measure.android.utils.iso8601Timestamp
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Initializes the Measure SDK and hides the internal dependencies from public API.
@@ -34,8 +36,14 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
     val signalProcessor = measure.signalProcessor
 
     @Volatile
+    private var isInitialized: Boolean = false
+
+    @Volatile
     private var isStarted: Boolean = false
     private val lock = Any()
+
+    private val isConfigLoaded = AtomicBoolean(false)
+    private val appExitsCollected = AtomicBoolean(false)
 
     private val uuidRegex = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
@@ -70,6 +78,7 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
         if (!setupNetworkClient()) {
             return
         }
+        isInitialized = true
 
         measure.sessionManager.setSessionStartListener(this)
         // start a session
@@ -82,7 +91,7 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
 
         // delaying this can lead to initial
         // launch events to not get collected
-        measure.appLaunchCollector.register()
+        measure.appLaunchCollector.init()
 
         // enable crash tracking early
         if (measure.configProvider.autoStart) {
@@ -100,10 +109,8 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
                 measure.cpuUsageCollector.onConfigLoaded()
                 measure.memoryUsageCollector.onConfigLoaded()
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Must be called on msr-io thread
-                measure.appExitCollector.collect()
-            }
+            isConfigLoaded.set(true)
+            collectAppExits()
 
             // must be called last
             measure.exporter.export()
@@ -113,12 +120,19 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
 
     fun start() {
         synchronized(lock) {
-            if (isStarted) {
+            if (!isInitialized || isStarted) {
                 return
             }
             enableCrashTracking()
             registerCollectors()
             isStarted = true
+        }
+        try {
+            measure.executorServiceRegistry.ioExecutor().submit {
+                collectAppExits()
+            }
+        } catch (e: RejectedExecutionException) {
+            measure.logger.log(LogLevel.Debug, "Failed to collect app exits", e)
         }
     }
 
@@ -147,12 +161,14 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
     override fun onAppBackground() {
         measure.sessionManager.onAppBackground()
         if (isStarted) {
-            measure.periodicSignalStoreScheduler.onAppBackground()
             measure.memoryUsageCollector.onAppBackground()
             pauseCollectorsOnBackground()
-            measure.exporter.export()
-            measure.dataCleanupService.cleanup()
         }
+        // Session start events are collected even when the SDK is stopped, so they are saved,
+        // exported and cleaned up on every background.
+        measure.periodicSignalStoreScheduler.onAppBackground()
+        measure.exporter.export()
+        measure.dataCleanupService.cleanup()
     }
 
     override fun onSessionStart(sessionId: String, startTime: Long) {
@@ -407,6 +423,22 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
         }
     }
 
+    /**
+     * Collects ANRs and native crashes of earlier processes, once per process. It waits for
+     * both the config to load and the SDK to be started, whichever comes last.
+     */
+    private fun collectAppExits() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return
+        }
+        if (!isStarted || !isConfigLoaded.get()) {
+            return
+        }
+        if (appExitsCollected.compareAndSet(false, true)) {
+            measure.appExitCollector.collect()
+        }
+    }
+
     private fun registerCollectors() {
         measure.userTriggeredEventCollector.register()
         measure.activityLifecycleCollector.register()
@@ -420,6 +452,10 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
         measure.httpUrlConnectionEventCollector.register()
         measure.powerStateProvider.register()
         measure.spanCollector.register()
+        measure.spanProcessor.register()
+        measure.appLaunchCollector.register()
+        measure.bugReportCollector.register()
+        measure.internalSignalCollector.register()
         measure.customEventCollector.register()
         measure.logEventCollector.register()
         measure.periodicSignalStoreScheduler.register()
@@ -443,6 +479,10 @@ internal class MeasureInternal(private val measure: MeasureInitializer) :
         measure.httpUrlConnectionEventCollector.unregister()
         measure.powerStateProvider.unregister()
         measure.spanCollector.unregister()
+        measure.spanProcessor.unregister()
+        measure.appLaunchCollector.unregister()
+        measure.bugReportCollector.unregister()
+        measure.internalSignalCollector.unregister()
         measure.customEventCollector.unregister()
         measure.logEventCollector.unregister()
         measure.periodicSignalStoreScheduler.unregister()

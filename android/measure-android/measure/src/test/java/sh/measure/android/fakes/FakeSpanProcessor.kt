@@ -24,4 +24,12 @@ internal class FakeSpanProcessor : SpanProcessor {
     override fun onConfigLoaded() {
         // no-op
     }
+
+    override fun register() {
+        // no-op
+    }
+
+    override fun unregister() {
+        // no-op
+    }
 }

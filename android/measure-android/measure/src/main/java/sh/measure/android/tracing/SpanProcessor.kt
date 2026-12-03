@@ -7,12 +7,15 @@ import sh.measure.android.events.SignalProcessor
 import sh.measure.android.logger.LogLevel
 import sh.measure.android.logger.Logger
 import sh.measure.android.utils.Sampler
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal interface SpanProcessor {
     fun onStart(span: InternalSpan)
     fun onEnding(span: InternalSpan)
     fun onEnded(span: InternalSpan)
     fun onConfigLoaded()
+    fun register()
+    fun unregister()
 }
 
 internal class MsrSpanProcessor(
@@ -28,6 +31,15 @@ internal class MsrSpanProcessor(
     // Once the config is loaded, we flush the buffer
     // and set spansBuffer to null
     private var spansBuffer: MutableList<InternalSpan>? = mutableListOf()
+    private val enabled = AtomicBoolean(false)
+
+    override fun register() {
+        enabled.set(true)
+    }
+
+    override fun unregister() {
+        enabled.set(false)
+    }
 
     override fun onStart(span: InternalSpan) {
         InternalTrace.trace(
@@ -51,6 +63,12 @@ internal class MsrSpanProcessor(
     }
 
     override fun onEnded(span: InternalSpan) {
+        if (!enabled.get()) {
+            synchronized(bufferLock) {
+                spansBuffer?.remove(span)
+            }
+            return
+        }
         val isConfigLoaded = synchronized(bufferLock) { spansBuffer == null }
         if (!isConfigLoaded) {
             val spanData = span.toSpanData()
@@ -95,6 +113,9 @@ internal class MsrSpanProcessor(
     }
 
     private fun processSpan(span: InternalSpan) {
+        if (!enabled.get()) {
+            return
+        }
         val spanData = span.toSpanData()
         if (!spanData.sanitize(logger, configProvider)) {
             return

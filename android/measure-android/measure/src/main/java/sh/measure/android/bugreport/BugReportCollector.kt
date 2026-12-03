@@ -41,6 +41,9 @@ internal interface BugReportCollector {
         const val MAX_PREVIEW_IMAGE_SIZE = 1024
     }
 
+    fun register()
+    fun unregister()
+
     fun startBugReportFlow(
         takeScreenshot: Boolean = true,
         attributes: MutableMap<String, AttributeValue>? = null,
@@ -80,11 +83,23 @@ internal class BugReportCollectorImpl internal constructor(
     private var attributes: MutableMap<String, AttributeValue>? = null
     private var pendingScreenshot: PendingScreenshot? = null
     private val isBugReportFlowActive = AtomicBoolean(false)
+    private val enabled = AtomicBoolean(false)
+
+    override fun register() {
+        enabled.set(true)
+    }
+
+    override fun unregister() {
+        enabled.set(false)
+    }
 
     override fun startBugReportFlow(
         takeScreenshot: Boolean,
         attributes: MutableMap<String, AttributeValue>?,
     ) {
+        if (!enabled.get()) {
+            return
+        }
         if (isBugReportFlowActive.get()) {
             logger.log(LogLevel.Debug, "Bug report flow already active, skipping launch")
             return
@@ -129,6 +144,9 @@ internal class BugReportCollectorImpl internal constructor(
         parcelableAttachments: List<ParcelableAttachment>,
         uris: List<Uri>,
     ) {
+        if (!enabled.get()) {
+            return
+        }
         val timestamp = timeProvider.now()
         val threadName = Thread.currentThread().name
         val appContextRef = WeakReference(context.applicationContext)
