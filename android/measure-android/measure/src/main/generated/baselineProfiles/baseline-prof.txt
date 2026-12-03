@@ -51,6 +51,7 @@ SPLsh/measure/android/MeasureInitializerImpl;->getGestureCollector()Lsh/measure/
 SPLsh/measure/android/MeasureInitializerImpl;->getHttpEventCollector()Lsh/measure/android/okhttp/HttpEventCollector;
 SPLsh/measure/android/MeasureInitializerImpl;->getHttpUrlConnectionEventCollector()Lsh/measure/android/httpurl/HttpUrlConnectionEventCollector;
 SPLsh/measure/android/MeasureInitializerImpl;->getInstallationIdProvider()Lsh/measure/android/utils/InstallationIdProvider;
+SPLsh/measure/android/MeasureInitializerImpl;->getInternalSignalCollector()Lsh/measure/android/events/InternalSignalCollector;
 SPLsh/measure/android/MeasureInitializerImpl;->getLogEventCollector()Lsh/measure/android/logs/LogEventCollector;
 SPLsh/measure/android/MeasureInitializerImpl;->getLogger()Lsh/measure/android/logger/Logger;
 SPLsh/measure/android/MeasureInitializerImpl;->getManifest()Lsh/measure/android/utils/ManifestMetadata;
@@ -72,7 +73,10 @@ SPLsh/measure/android/MeasureInitializerImpl;->getWorkManagerAvailable()Z
 Lsh/measure/android/MeasureInternal;
 SPLsh/measure/android/MeasureInternal;-><clinit>()V
 SPLsh/measure/android/MeasureInternal;-><init>(Lsh/measure/android/MeasureInitializer;)V
+SPLsh/measure/android/MeasureInternal;->access$collectAppExits(Lsh/measure/android/MeasureInternal;)V
 SPLsh/measure/android/MeasureInternal;->access$getMeasure$p(Lsh/measure/android/MeasureInternal;)Lsh/measure/android/MeasureInitializer;
+SPLsh/measure/android/MeasureInternal;->access$isConfigLoaded$p(Lsh/measure/android/MeasureInternal;)Ljava/util/concurrent/atomic/AtomicBoolean;
+SPLsh/measure/android/MeasureInternal;->collectAppExits()V
 SPLsh/measure/android/MeasureInternal;->enableCrashTracking()V
 SPLsh/measure/android/MeasureInternal;->getProcessInfoProvider()Lsh/measure/android/utils/ProcessInfoProvider;
 SPLsh/measure/android/MeasureInternal;->init$lambda$0(Lsh/measure/android/MeasureInternal;)Ljava/lang/String;
@@ -83,11 +87,15 @@ SPLsh/measure/android/MeasureInternal;->onSessionStart(Ljava/lang/String;J)V
 SPLsh/measure/android/MeasureInternal;->registerCollectors()V
 SPLsh/measure/android/MeasureInternal;->resumeCollectorsOnForeground()V
 SPLsh/measure/android/MeasureInternal;->setupNetworkClient()Z
+SPLsh/measure/android/MeasureInternal;->start$lambda$2(Lsh/measure/android/MeasureInternal;)Lkotlin/Unit;
 SPLsh/measure/android/MeasureInternal;->start()V
 SPLsh/measure/android/MeasureInternal;->validateApiCredentials(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-Lsh/measure/android/MeasureInternal$$ExternalSyntheticLambda2;
-SPLsh/measure/android/MeasureInternal$$ExternalSyntheticLambda2;-><init>(Lsh/measure/android/MeasureInternal;)V
-SPLsh/measure/android/MeasureInternal$$ExternalSyntheticLambda2;->call()Ljava/lang/Object;
+Lsh/measure/android/MeasureInternal$$ExternalSyntheticLambda1;
+SPLsh/measure/android/MeasureInternal$$ExternalSyntheticLambda1;-><init>(Lsh/measure/android/MeasureInternal;)V
+SPLsh/measure/android/MeasureInternal$$ExternalSyntheticLambda1;->call()Ljava/lang/Object;
+Lsh/measure/android/MeasureInternal$$ExternalSyntheticLambda3;
+SPLsh/measure/android/MeasureInternal$$ExternalSyntheticLambda3;-><init>(Lsh/measure/android/MeasureInternal;)V
+SPLsh/measure/android/MeasureInternal$$ExternalSyntheticLambda3;->call()Ljava/lang/Object;
 Lsh/measure/android/MeasureInternal$init$3;
 SPLsh/measure/android/MeasureInternal$init$3;-><init>(Lsh/measure/android/MeasureInternal;)V
 SPLsh/measure/android/MeasureInternal$init$3;->invoke$lambda$0(Lsh/measure/android/MeasureInternal;)V
@@ -175,6 +183,7 @@ SPLsh/measure/android/applaunch/AppLaunchCollector;-><clinit>()V
 SPLsh/measure/android/applaunch/AppLaunchCollector;-><init>(Landroid/app/Application;Lsh/measure/android/logger/Logger;Lsh/measure/android/utils/TimeProvider;Lsh/measure/android/events/SignalProcessor;Lsh/measure/android/applaunch/LaunchTracker;Lsh/measure/android/utils/Sampler;)V
 SPLsh/measure/android/applaunch/AppLaunchCollector;->access$getSampler$p(Lsh/measure/android/applaunch/AppLaunchCollector;)Lsh/measure/android/utils/Sampler;
 SPLsh/measure/android/applaunch/AppLaunchCollector;->access$getSignalProcessor$p(Lsh/measure/android/applaunch/AppLaunchCollector;)Lsh/measure/android/events/SignalProcessor;
+SPLsh/measure/android/applaunch/AppLaunchCollector;->init()V
 SPLsh/measure/android/applaunch/AppLaunchCollector;->onColdLaunch(Lsh/measure/android/applaunch/ColdLaunchData;)V
 SPLsh/measure/android/applaunch/AppLaunchCollector;->onConfigLoaded()V
 SPLsh/measure/android/applaunch/AppLaunchCollector;->register()V
@@ -316,6 +325,7 @@ Lsh/measure/android/bugreport/BugReportCollector;
 Lsh/measure/android/bugreport/BugReportCollectorImpl;
 SPLsh/measure/android/bugreport/BugReportCollectorImpl;-><clinit>()V
 SPLsh/measure/android/bugreport/BugReportCollectorImpl;-><init>(Lsh/measure/android/logger/Logger;Lsh/measure/android/events/SignalProcessor;Lsh/measure/android/utils/TimeProvider;Lsh/measure/android/executors/MeasureExecutorService;Lsh/measure/android/storage/FileStorage;Lsh/measure/android/utils/IdProvider;Lsh/measure/android/config/ConfigProvider;Lsh/measure/android/SessionManager;Lsh/measure/android/utils/ResumedActivityProvider;)V
+SPLsh/measure/android/bugreport/BugReportCollectorImpl;->register()V
 Lsh/measure/android/bugreport/ShakeBugReportCollector;
 SPLsh/measure/android/bugreport/ShakeBugReportCollector;-><clinit>()V
 SPLsh/measure/android/bugreport/ShakeBugReportCollector;-><init>(Lsh/measure/android/bugreport/ShakeDetector;)V
@@ -564,6 +574,7 @@ SPLsh/measure/android/events/EventType$Companion;->fromValue(Ljava/lang/String;)
 Lsh/measure/android/events/InternalSignalCollector;
 SPLsh/measure/android/events/InternalSignalCollector;-><clinit>()V
 SPLsh/measure/android/events/InternalSignalCollector;-><init>(Lsh/measure/android/logger/Logger;Lsh/measure/android/config/ConfigProvider;Lsh/measure/android/events/SignalProcessor;Lsh/measure/android/utils/ProcessInfoProvider;Lsh/measure/android/SessionManager;Ljava/util/List;Lsh/measure/android/layoutinspector/LayoutSnapshotCollector;)V
+SPLsh/measure/android/events/InternalSignalCollector;->register()V
 Lsh/measure/android/events/SignalProcessor;
 Lsh/measure/android/events/SignalProcessor$DefaultImpls;
 SPLsh/measure/android/events/SignalProcessor$DefaultImpls;->track$default(Lsh/measure/android/events/SignalProcessor;Ljava/lang/Object;JLsh/measure/android/events/EventType;Ljava/util/Map;Ljava/util/Map;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;ZZILjava/lang/Object;)V
@@ -1395,6 +1406,7 @@ SPLsh/measure/android/tracing/MsrSpanProcessor;->onEnded(Lsh/measure/android/tra
 SPLsh/measure/android/tracing/MsrSpanProcessor;->onEnding(Lsh/measure/android/tracing/InternalSpan;)V
 SPLsh/measure/android/tracing/MsrSpanProcessor;->onStart(Lsh/measure/android/tracing/InternalSpan;)V
 SPLsh/measure/android/tracing/MsrSpanProcessor;->processSpan(Lsh/measure/android/tracing/InternalSpan;)V
+SPLsh/measure/android/tracing/MsrSpanProcessor;->register()V
 Lsh/measure/android/tracing/MsrTracer;
 SPLsh/measure/android/tracing/MsrTracer;-><clinit>()V
 SPLsh/measure/android/tracing/MsrTracer;-><init>(Lsh/measure/android/logger/Logger;Lsh/measure/android/utils/IdProvider;Lsh/measure/android/utils/TimeProvider;Lsh/measure/android/tracing/SpanProcessor;Lsh/measure/android/SessionManager;Lsh/measure/android/utils/Sampler;)V
