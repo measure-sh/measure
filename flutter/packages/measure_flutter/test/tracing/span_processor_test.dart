@@ -32,6 +32,7 @@ void main() {
         configProvider,
         sampler,
       );
+      spanProcessor.register();
     });
 
     test("onStart adds thread name to attributes", () {
@@ -149,6 +150,27 @@ void main() {
 
       expect(signalProcessor.trackedSpans.length, 1);
       expect(signalProcessor.trackedSpans.first.name, "span-name");
+    });
+
+    test("drops a span that ends after the processor is unregistered", () {
+      spanProcessor.onConfigLoaded();
+      final span = MsrSpan(
+        logger: logger,
+        spanProcessor: spanProcessor,
+        timeProvider: timeProvider,
+        isSampled: true,
+        name: "span-name",
+        spanId: "span-id",
+        traceId: "trace-id",
+        parentId: null,
+        startTime: testClock.epochTime() - 1000,
+      );
+      spanProcessor.onStart(span);
+
+      spanProcessor.unregister();
+      span.end();
+
+      expect(signalProcessor.trackedSpans.length, 0);
     });
 
     test("discards span if it exceeds max length", () {
@@ -385,6 +407,7 @@ void main() {
         configProvider,
         customSampler,
       );
+      spanProcessorWithSampler.register();
 
       final span = MsrSpan(
         logger: logger,

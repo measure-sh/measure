@@ -737,10 +737,12 @@ class Measure implements MeasureApi {
   @override
   Span startSpan(String name, {int? timestamp}) {
     if (isInitialized) {
-      return _measure.createSpanBuilder(name).startSpan(timestamp: timestamp);
-    } else {
-      return Span.invalid();
+      final spanBuilder = _measure.createSpanBuilder(name);
+      if (spanBuilder != null) {
+        return spanBuilder.startSpan(timestamp: timestamp);
+      }
     }
+    return Span.invalid();
   }
 
   /// Returns the HTTP header value for distributed tracing for the given span.
