@@ -21,6 +21,7 @@ import org.mockito.Mockito.mock
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import sh.measure.android.TestLifecycleActivity
@@ -66,7 +67,7 @@ class BugReportCollectorImplTest {
         fileStorage = fileStorage,
         idProvider = idProvider,
         resumedActivityProvider = resumedActivityProvider,
-    )
+    ).also { it.register() }
 
     private fun collector(executor: MeasureExecutorService) = BugReportCollectorImpl(
         logger = logger,
@@ -78,7 +79,7 @@ class BugReportCollectorImplTest {
         fileStorage = fileStorage,
         idProvider = idProvider,
         resumedActivityProvider = resumedActivityProvider,
-    )
+    ).also { it.register() }
 
     private fun resumeHostActivity() {
         Robolectric.buildActivity(TestLifecycleActivity::class.java).setup()
@@ -190,6 +191,26 @@ class BugReportCollectorImplTest {
 
         assertNull(collector.getPendingScreenshot())
         assertEquals(0, executor.pendingTaskCount)
+    }
+
+    @Test
+    fun `does not launch the bug report screen when collector is unregistered`() {
+        resumeHostActivity()
+        val collector = collector(DeferredExecutorService())
+        collector.unregister()
+
+        collector.startBugReportFlow()
+
+        assertNull(shadowOf(application).nextStartedActivity)
+    }
+
+    @Test
+    fun `does not track bug report event when collector is unregistered`() {
+        bugReportCollector.unregister()
+
+        bugReportCollector.track(application, "description", emptyList(), emptyList())
+
+        verifyNoInteractions(signalProcessor)
     }
 
     @Test

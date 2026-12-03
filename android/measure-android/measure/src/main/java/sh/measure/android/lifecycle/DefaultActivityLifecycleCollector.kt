@@ -39,25 +39,30 @@ internal class DefaultActivityLifecycleCollector(
     ActivityLifecycleListener {
     private val createdActivities = mutableMapOf<String, Span>()
     private val fragmentLifecycleCollector by lazy {
-        FragmentLifecycleCollector(signalProcessor, timeProvider, configProvider, tracer)
+        FragmentLifecycleCollector(signalProcessor, timeProvider, configProvider, tracer) { enabled.get() }
     }
     private val androidXFragmentNavigationCollector by lazy {
-        AndroidXFragmentNavigationCollector(signalProcessor, timeProvider, configProvider, layoutSnapshotCollector)
+        AndroidXFragmentNavigationCollector(signalProcessor, timeProvider, configProvider, layoutSnapshotCollector) { enabled.get() }
     }
 
-    private var isRegistered = AtomicBoolean(false)
+    private val isListening = AtomicBoolean(false)
+    private val enabled = AtomicBoolean(false)
     private var firstActivityHash: String? = null
 
     override fun register() {
-        if (!isRegistered.getAndSet(true)) {
+        if (!isListening.getAndSet(true)) {
             appLifecycleManager.addListener(this)
         }
+        enabled.set(true)
     }
 
+    /**
+     * Stops tracking but keeps listening to activities. An activity created while tracking is
+     * off still needs its fragment callbacks attached, otherwise its fragments would be missed
+     * once tracking is turned on again.
+     */
     override fun unregister() {
-        if (isRegistered.getAndSet(false)) {
-            appLifecycleManager.removeListener(this)
-        }
+        enabled.set(false)
     }
 
     override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
@@ -69,6 +74,9 @@ internal class DefaultActivityLifecycleCollector(
 
         registerFragmentLifecycleCollector(activity)
         registerAndroidXFragmentNavigationCollector(activity)
+        if (!enabled.get()) {
+            return
+        }
         val intentData = getIntentData(activity.intent)
         signalProcessor.track(
             timestamp = timeProvider.now(),
@@ -89,6 +97,13 @@ internal class DefaultActivityLifecycleCollector(
     }
 
     override fun onActivityResumed(activity: Activity) {
+        if (!enabled.get()) {
+            // The TTID span ends on the first draw after this resume. Discard it here, otherwise
+            // a resume after the next start would end it with a duration that covers the time
+            // the SDK was stopped.
+            createdActivities.remove(Integer.toHexString(System.identityHashCode(activity)))
+            return
+        }
         val timestamp = timeProvider.now()
         if (configProvider.layoutSnapshotScreenViewEnabled) {
             layoutSnapshotCollector.captureAttachmentAfterNextDraw(activity.window) { attachment ->
@@ -109,6 +124,9 @@ internal class DefaultActivityLifecycleCollector(
     }
 
     override fun onActivityPaused(activity: Activity) {
+        if (!enabled.get()) {
+            return
+        }
         signalProcessor.track(
             timestamp = timeProvider.now(),
             type = EventType.LIFECYCLE_ACTIVITY,
@@ -120,6 +138,15 @@ internal class DefaultActivityLifecycleCollector(
     }
 
     override fun onActivityDestroyed(activity: Activity) {
+        createdActivities.remove(Integer.toHexString(System.identityHashCode(activity)))
+        if (isAndroidXFragmentAvailable() && activity is FragmentActivity) {
+            activity.supportFragmentManager.unregisterFragmentLifecycleCallbacks(
+                fragmentLifecycleCollector,
+            )
+        }
+        if (!enabled.get()) {
+            return
+        }
         signalProcessor.track(
             timestamp = timeProvider.now(),
             type = EventType.LIFECYCLE_ACTIVITY,
@@ -128,14 +155,12 @@ internal class DefaultActivityLifecycleCollector(
                 class_name = activity.javaClass.name.take(ValidationLimits.ACTIVITY_CLASS_NAME),
             ),
         )
-        if (isAndroidXFragmentAvailable() && activity is FragmentActivity) {
-            activity.supportFragmentManager.unregisterFragmentLifecycleCallbacks(
-                fragmentLifecycleCollector,
-            )
-        }
     }
 
     private fun trackActivityResumed(activity: Activity, timestamp: Long, attachment: Attachment? = null) {
+        if (!enabled.get()) {
+            return
+        }
         signalProcessor.track(
             timestamp = timestamp,
             type = EventType.LIFECYCLE_ACTIVITY,
@@ -175,7 +200,7 @@ internal class DefaultActivityLifecycleCollector(
     private fun createTtidSpan(activity: Activity) {
         val identityHash = Integer.toHexString(System.identityHashCode(activity))
         setFirstActivityHash(identityHash)
-        if (!configProvider.ttidTraceEnabled) {
+        if (!enabled.get() || !configProvider.ttidTraceEnabled) {
             return
         }
         if (!createdActivities.containsKey(identityHash)) {

@@ -27,10 +27,14 @@ internal class FragmentLifecycleCollector(
     private val timeProvider: TimeProvider,
     private val configProvider: ConfigProvider,
     private val tracer: Tracer,
+    private val isEnabled: () -> Boolean,
 ) : FragmentLifecycleAdapter() {
     private val attachedFragmentSpans = mutableMapOf<String, Span?>()
 
     override fun onFragmentAttached(fm: FragmentManager, f: Fragment, context: Context) {
+        if (!isEnabled()) {
+            return
+        }
         startFragmentTtidSpan(f)
         signalProcessor.track(
             type = EventType.LIFECYCLE_FRAGMENT,
@@ -63,6 +67,9 @@ internal class FragmentLifecycleCollector(
     }
 
     override fun onFragmentResumed(fm: FragmentManager, f: Fragment) {
+        if (!isEnabled()) {
+            return
+        }
         signalProcessor.track(
             type = EventType.LIFECYCLE_FRAGMENT,
             timestamp = timeProvider.now(),
@@ -77,6 +84,9 @@ internal class FragmentLifecycleCollector(
     }
 
     override fun onFragmentPaused(fm: FragmentManager, f: Fragment) {
+        if (!isEnabled()) {
+            return
+        }
         signalProcessor.track(
             type = EventType.LIFECYCLE_FRAGMENT,
             timestamp = timeProvider.now(),
@@ -93,6 +103,9 @@ internal class FragmentLifecycleCollector(
     override fun onFragmentDetached(fm: FragmentManager, f: Fragment) {
         val identityHash = getIdentityHash(f)
         attachedFragmentSpans.remove(identityHash)
+        if (!isEnabled()) {
+            return
+        }
         signalProcessor.track(
             type = EventType.LIFECYCLE_FRAGMENT,
             timestamp = timeProvider.now(),

@@ -7,6 +7,7 @@ import sh.measure.android.logger.LogLevel
 import sh.measure.android.logger.Logger
 import sh.measure.android.utils.Sampler
 import sh.measure.android.utils.TimeProvider
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Tracks cold, warm and hot launch.
@@ -26,14 +27,24 @@ internal class AppLaunchCollector(
     // and set trackEventBuffer to null
     private var trackEventBuffer: MutableList<() -> Unit>? = mutableListOf()
 
-    fun register() {
+    private val enabled = AtomicBoolean(false)
+
+    /**
+     * Starts observing activities. The launch tracker observes for the whole process lifetime,
+     * even when launch events are not being collected, because the launch type is worked out
+     * from the activities it has seen so far.
+     */
+    fun init() {
         application.registerActivityLifecycleCallbacks(launchTracker)
         launchTracker.registerCallbacks(this)
     }
 
+    fun register() {
+        enabled.set(true)
+    }
+
     fun unregister() {
-        application.unregisterActivityLifecycleCallbacks(launchTracker)
-        launchTracker.unregisterCallbacks()
+        enabled.set(false)
     }
 
     fun onConfigLoaded() {
@@ -41,7 +52,7 @@ internal class AppLaunchCollector(
             trackEventBuffer?.also { trackEventBuffer = null }
         } ?: return
 
-        if (pending.isNotEmpty()) {
+        if (pending.isNotEmpty() && enabled.get()) {
             logger.log(
                 LogLevel.Debug,
                 "AppLaunchCollector: flushing ${pending.size} buffered launch events",
@@ -51,6 +62,9 @@ internal class AppLaunchCollector(
     }
 
     override fun onColdLaunch(coldLaunchData: ColdLaunchData) {
+        if (!enabled.get()) {
+            return
+        }
         if (coldLaunchData.process_start_uptime == null && coldLaunchData.content_provider_attach_uptime == null) {
             return
         }
@@ -66,6 +80,9 @@ internal class AppLaunchCollector(
     }
 
     override fun onWarmLaunch(warmLaunchData: WarmLaunchData) {
+        if (!enabled.get()) {
+            return
+        }
         val timestamp = timeProvider.now()
         trackOrBuffer {
             signalProcessor.track(
@@ -78,6 +95,9 @@ internal class AppLaunchCollector(
     }
 
     override fun onHotLaunch(hotLaunchData: HotLaunchData) {
+        if (!enabled.get()) {
+            return
+        }
         val timestamp = timeProvider.now()
         trackOrBuffer {
             signalProcessor.track(

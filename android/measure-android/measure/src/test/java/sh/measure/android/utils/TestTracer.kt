@@ -25,7 +25,7 @@ internal class TestTracer(
         listOf(),
         configProvider,
         sampler,
-    )
+    ).also { it.register() }
 
     init {
         // Ensure config is loaded so that spans

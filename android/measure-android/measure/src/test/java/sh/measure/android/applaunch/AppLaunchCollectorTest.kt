@@ -39,7 +39,7 @@ class AppLaunchCollectorTest {
             signalProcessor = signalProcessor,
             launchTracker = launchTracker,
             sampler = sampler,
-        )
+        ).also { it.register() }
     }
 
     @Test
@@ -100,6 +100,26 @@ class AppLaunchCollectorTest {
             data = coldLaunchData,
             isSampled = true,
         )
+    }
+
+    @Test
+    fun `does not track when collector is unregistered`() {
+        collector.onConfigLoaded()
+        collector.unregister()
+
+        collector.onColdLaunch(createColdLaunchData())
+
+        verifyNoInteractions(signalProcessor)
+    }
+
+    @Test
+    fun `drops buffered events when collector is unregistered before config is loaded`() {
+        collector.onColdLaunch(createColdLaunchData())
+        collector.unregister()
+
+        collector.onConfigLoaded()
+
+        verifyNoInteractions(signalProcessor)
     }
 
     private fun createColdLaunchData() = ColdLaunchData(

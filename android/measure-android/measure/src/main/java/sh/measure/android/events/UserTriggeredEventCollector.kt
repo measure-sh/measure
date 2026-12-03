@@ -106,6 +106,9 @@ internal class UserTriggeredEventCollectorImpl(
         requestBody: String?,
         responseBody: String?,
     ) {
+        if (!enabled.get()) {
+            return
+        }
         val timestamp = timeProvider.now()
         // validate url to be not empty
         if (url.isEmpty()) {

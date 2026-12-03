@@ -150,6 +150,10 @@ internal class OkHttpEventCollectorImpl(
         if (!httpDataBuilders.containsKey(key)) {
             return
         }
+        if (!enabled.get()) {
+            httpDataBuilders.remove(key)
+            return
+        }
         builder?.let {
             val httpEvent = it.build()
             signalProcessor.track(

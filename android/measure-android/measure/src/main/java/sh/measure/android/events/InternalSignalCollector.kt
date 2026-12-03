@@ -28,6 +28,7 @@ import sh.measure.android.tracing.sanitize
 import sh.measure.android.utils.ProcessInfoProvider
 import sh.measure.android.utils.ValidationLimits
 import sh.measure.android.utils.toJsonElement
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Processes and tracks events or spans received from cross platform sources like Flutter/RN.
@@ -41,6 +42,16 @@ internal class InternalSignalCollector(
     private val spanAttributeProcessors: List<AttributeProcessor>,
     private val layoutSnapshotCollector: LayoutSnapshotCollector,
 ) {
+    private val enabled = AtomicBoolean(false)
+
+    fun register() {
+        enabled.set(true)
+    }
+
+    fun unregister() {
+        enabled.set(false)
+    }
+
     fun trackEvent(
         data: MutableMap<String, Any?>,
         type: String,
@@ -52,6 +63,9 @@ internal class InternalSignalCollector(
         sessionId: String?,
         threadName: String?,
     ) {
+        if (!enabled.get()) {
+            return
+        }
         try {
             if (!validateTimestamp(timestamp, type, sessionId)) {
                 return
@@ -257,6 +271,9 @@ internal class InternalSignalCollector(
         hasEnded: Boolean,
         isSampled: Boolean,
     ) {
+        if (!enabled.get()) {
+            return
+        }
         val sessionId = sessionManager.getSessionId()
         spanAttributeProcessors.forEach {
             it.appendAttributes(attributes)

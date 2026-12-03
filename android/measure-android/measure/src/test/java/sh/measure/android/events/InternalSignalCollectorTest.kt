@@ -56,7 +56,7 @@ class InternalSignalCollectorTest {
         sessionManager = sessionManager,
         spanAttributeProcessors = listOf(attributeProcessor),
         layoutSnapshotCollector = layoutSnapshotCollector,
-    )
+    ).also { it.register() }
 
     @Test
     fun `trackEvent without platform attribute should not track event`() {
@@ -785,6 +785,48 @@ class InternalSignalCollectorTest {
 
         // Then
         verify(signalProcessor).trackSpan(expectedSpanData)
+    }
+
+    @Test
+    fun `trackSpan does not track when collector is unregistered`() {
+        internalSignalCollector.unregister()
+
+        internalSignalCollector.trackSpan(
+            name = "span-name",
+            traceId = "trace_id",
+            spanId = "span_id",
+            parentId = null,
+            startTime = 1234567890L,
+            endTime = 1234568890L,
+            duration = 1000,
+            status = SpanStatus.Ok.value,
+            attributes = mutableMapOf(),
+            userDefinedAttrs = mutableMapOf(),
+            checkpoints = emptyMap(),
+            hasEnded = true,
+            isSampled = true,
+        )
+
+        verifyNoInteractions(signalProcessor)
+    }
+
+    @Test
+    fun `trackEvent does not track when collector is unregistered`() {
+        internalSignalCollector.unregister()
+
+        internalSignalCollector.trackEvent(
+            data = mutableMapOf("name" to "test_event"),
+            type = EventType.CUSTOM.value,
+            timestamp = 1234567890L,
+            attributes = mutableMapOf("platform" to "flutter"),
+            userDefinedAttrs = mutableMapOf(),
+            attachments = mutableListOf(),
+            userTriggered = true,
+            sessionId = null,
+            threadName = null,
+        )
+
+        verifyNoInteractions(signalProcessor)
     }
 
     @Test

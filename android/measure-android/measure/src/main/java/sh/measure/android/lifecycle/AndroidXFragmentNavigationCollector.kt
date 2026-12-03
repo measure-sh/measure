@@ -25,6 +25,7 @@ internal class AndroidXFragmentNavigationCollector(
     private val timeProvider: TimeProvider,
     private val configProvider: ConfigProvider,
     private val layoutSnapshotCollector: LayoutSnapshotCollector,
+    private val isEnabled: () -> Boolean,
 ) : FragmentLifecycleAdapter(),
     NavController.OnDestinationChangedListener {
 
@@ -46,6 +47,9 @@ internal class AndroidXFragmentNavigationCollector(
         destination: NavDestination,
         arguments: Bundle?,
     ) {
+        if (!isEnabled()) {
+            return
+        }
         val displayName = getDisplayName(controller.context, destination.id)
         val timestamp = timeProvider.now()
         if (configProvider.layoutSnapshotScreenViewEnabled) {
@@ -58,6 +62,9 @@ internal class AndroidXFragmentNavigationCollector(
     }
 
     private fun trackScreenView(displayName: String, timestamp: Long, attachment: Attachment? = null) {
+        if (!isEnabled()) {
+            return
+        }
         signalProcessor.track(
             type = EventType.SCREEN_VIEW,
             timestamp = timestamp,

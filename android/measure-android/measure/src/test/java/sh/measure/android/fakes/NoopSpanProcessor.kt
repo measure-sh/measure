@@ -19,4 +19,12 @@ internal class NoopSpanProcessor : SpanProcessor {
     override fun onConfigLoaded() {
         // No-op
     }
+
+    override fun register() {
+        // No-op
+    }
+
+    override fun unregister() {
+        // No-op
+    }
 }
