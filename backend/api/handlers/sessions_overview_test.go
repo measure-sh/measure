@@ -5,6 +5,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -197,4 +198,90 @@ func TestGetSessionsOverviewPlotInstances(t *testing.T) {
 	if totalInstances != 1 {
 		t.Errorf("total instances = %d, want 1", totalInstances)
 	}
+}
+
+// seedEventOfType inserts one event of the given type with the minimal
+// attributes the sessions MV needs.
+func seedEventOfType(ctx context.Context, t *testing.T, teamID, appID, sessionID, eventType string, ts time.Time) {
+	t.Helper()
+	query := fmt.Sprintf(
+		`INSERT INTO measure.events (id, type, session_id, app_id, team_id, timestamp, user_triggered, `+
+			"`attribute.installation_id`, `attribute.app_version`, `attribute.app_build`, "+
+			"`attribute.app_unique_id`, `attribute.measure_sdk_version`) "+
+			`VALUES ('%s', '%s', '%s', '%s', '%s', '%s', false, '%s', 'v1', '1', 'com.test', '0.1')`,
+		uuid.New().String(), eventType, sessionID, appID, teamID,
+		ts.UTC().Format("2006-01-02 15:04:05"), uuid.New().String())
+	if err := th.ChConn.Exec(ctx, query); err != nil {
+		t.Fatalf("seed %s event: %v", eventType, err)
+	}
+}
+
+// TestSessionsExcludeLaunchOnly covers the stop-gap filter hiding sessions
+// with only launch & lifecycle events. Delete with the filter.
+func TestSessionsExcludeLaunchOnly(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	ownerID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
+	appID := uuid.New()
+	seedApp(ctx, t, appID, teamID, 90)
+
+	now := sessionsOverviewTestTime
+	launchOnlyID, launchPlusRealID, normalID := uuid.New(), uuid.New(), uuid.New()
+	seed := func(sessionID uuid.UUID, types ...string) {
+		for i, typ := range types {
+			seedEventOfType(ctx, t, teamID.String(), appID.String(), sessionID.String(), typ, now.Add(time.Duration(i)*time.Second))
+		}
+	}
+	seed(launchOnlyID, "session_start", "lifecycle_app", "cold_launch", "warm_launch", "hot_launch")
+	seed(launchPlusRealID, "session_start", "cold_launch", "screen_view")
+	seedNormalSession(ctx, t, teamID.String(), appID.String(), normalID.String(), "user-c", now)
+
+	t.Run("list", func(t *testing.T) {
+		c, w := newSessionsOverviewContext(ownerID, appID, sessionsOverviewTimeRangeQuery())
+		h.GetSessionsOverview(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+		}
+		var body struct {
+			Results []struct {
+				SessionID string `json:"session_id"`
+			} `json:"results"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatalf("unmarshal response: %v", err)
+		}
+		got := map[string]bool{}
+		for _, r := range body.Results {
+			got[r.SessionID] = true
+		}
+		if len(got) != 2 || !got[launchPlusRealID.String()] || !got[normalID.String()] {
+			t.Errorf("session ids = %v, want exactly {%s, %s}", got, launchPlusRealID, normalID)
+		}
+	})
+
+	t.Run("plot", func(t *testing.T) {
+		c, w := newSessionsPlotInstancesContext(ownerID, appID, "timezone=Etc/UTC&"+sessionsOverviewTimeRangeQuery())
+		h.GetSessionsOverviewPlotInstances(c)
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+		}
+		var body []struct {
+			Data []struct {
+				Instances uint64 `json:"instances"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatalf("unmarshal response: %v", err)
+		}
+		var total uint64
+		for _, e := range body {
+			for _, d := range e.Data {
+				total += d.Instances
+			}
+		}
+		if total != 2 {
+			t.Errorf("total instances = %d, want 2", total)
+		}
+	})
 }

@@ -108,6 +108,9 @@ func newSessionFixture(t *testing.T) (sessionFixture, time.Time) {
 		Type: "lifecycle_app", SessionID: f.background.String(),
 		LifecycleAppType: "background", Timestamp: base.Add(7 * time.Minute),
 	})
+	th.SeedEventRows(ctx, t, f.teamID.String(), f.appID.String(), 1, testinfra.EventRow{
+		Type: "test", SessionID: f.background.String(), Timestamp: base.Add(7*time.Minute + time.Second),
+	})
 	// An app running an OTA patch reports it on both its events and its
 	// spans, so this session reaches the sessions table through both views.
 	th.SeedEventRows(ctx, t, f.teamID.String(), f.appID.String(), 1, attributed(testinfra.EventRow{

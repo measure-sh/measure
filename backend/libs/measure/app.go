@@ -1691,6 +1691,9 @@ func applySessionsPredicate(base *sqlf.Stmt, flt *filter.Filter) error {
 	return nil
 }
 
+// launchOnlyHaving excludes sessions with only launch & lifecycle events, emitted by older SDKs after stop
+const launchOnlyHaving = "sum(event_count) > sumMap(event_type_counts)['session_start'] + sumMap(event_type_counts)['lifecycle_app'] + sumMap(event_type_counts)['cold_launch'] + sumMap(event_type_counts)['warm_launch'] + sumMap(event_type_counts)['hot_launch']"
+
 // GetSessionsInstancesPlot provides aggregated session instances
 // matching the filter expression.
 func (a App) GetSessionsInstancesPlot(ctx context.Context, rch driver.Conn, flt *filter.Filter) (sessionInstances []session.SessionInstance, err error) {
@@ -1731,6 +1734,7 @@ func (a App) GetSessionsInstancesPlot(ctx context.Context, rch driver.Conn, flt 
 	// exclude sessions whose only events are session_start,
 	// they carry no real content & are pointless to return
 	base.Having("sum(event_count) > sumMap(event_type_counts)['session_start']")
+	base.Having(launchOnlyHaving)
 
 	stmt := sqlf.
 		With("base", base).
@@ -1801,6 +1805,7 @@ func (a App) GetSessionsWithFilter(ctx context.Context, rch driver.Conn, flt *fi
 	// exclude sessions whose only events are session_start,
 	// they carry no real content & are pointless to return
 	base.Having("sum(event_count) > sumMap(event_type_counts)['session_start']")
+	base.Having(launchOnlyHaving)
 
 	stmt := sqlf.With("base", base).
 		From("base").
