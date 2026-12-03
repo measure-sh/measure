@@ -2,6 +2,10 @@ import type { Logger } from '../utils/logger';
 import { buildExceptionPayload } from './exceptionBuilder';
 import type { TimeProvider } from '../utils/timeProvider';
 import type { ISignalProcessor } from '../events/signalProcessor';
+import {
+  validateAttributes,
+  type ValidAttributeValue,
+} from '../utils/attributeValueValidator';
 
 export class ErrorReportingManager {
   private readonly timeProvider: TimeProvider;
@@ -42,6 +46,38 @@ export class ErrorReportingManager {
     this.restoreGlobalErrorHandler();
     this.uninstallRejectionHandler();
     this.logger.internalLog('info', 'React Native error handlers removed.');
+  }
+
+  /**
+   * Tracks a handled exception. Dropped while disabled.
+   */
+  trackError(
+    error: unknown,
+    attributes?: Record<string, ValidAttributeValue>
+  ): Promise<void> {
+    if (!this.isEnabled) {
+      return Promise.resolve();
+    }
+    if (!validateAttributes(attributes ?? {}, this.logger)) {
+      this.logger.log(
+        'error',
+        'Invalid attributes provided for error. Dropping the event.'
+      );
+      return Promise.resolve();
+    }
+
+    const payload = buildExceptionPayload(error, 'handled', false);
+    return this.signalProcessor
+      .trackEvent(
+        payload,
+        'exception',
+        this.timeProvider.now(),
+        {},
+        attributes ?? {}
+      )
+      .catch((err) => {
+        this.logger.log('error', 'Failed to track error', err);
+      });
   }
 
   private async captureException(

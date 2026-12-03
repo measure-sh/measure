@@ -122,4 +122,73 @@ describe('ErrorReportingManager', () => {
     manager.disable();
     expect(() => manager.disable()).not.toThrow();
   });
+
+  describe('trackError', () => {
+    it('drops the error before enable', async () => {
+      await manager.trackError(new Error('boom'));
+
+      expect(signalProcessor.trackEvent).not.toHaveBeenCalled();
+    });
+
+    it('tracks a handled exception with attributes when enabled', async () => {
+      manager.enable();
+      const err = new Error('boom');
+
+      await manager.trackError(err, { screen: 'Home' });
+
+      expect(buildExceptionPayload).toHaveBeenCalledWith(err, 'handled', false);
+      expect(signalProcessor.trackEvent).toHaveBeenCalledWith(
+        { fake: 'payload' },
+        'exception',
+        123456,
+        {},
+        { screen: 'Home' }
+      );
+    });
+
+    it('drops the error after disable', async () => {
+      manager.enable();
+      manager.disable();
+
+      await manager.trackError(new Error('boom'));
+
+      expect(signalProcessor.trackEvent).not.toHaveBeenCalled();
+    });
+
+    it('drops the error when an attribute key is invalid', async () => {
+      manager.enable();
+
+      await manager.trackError(new Error('boom'), { 'bad key': 'value' });
+
+      expect(signalProcessor.trackEvent).not.toHaveBeenCalled();
+      expect(logger.log).toHaveBeenCalledWith(
+        'error',
+        'Invalid attributes provided for error. Dropping the event.'
+      );
+    });
+
+    it('drops the error when an attribute value is too long', async () => {
+      manager.enable();
+
+      await manager.trackError(new Error('boom'), {
+        screen: 'v'.repeat(257),
+      });
+
+      expect(signalProcessor.trackEvent).not.toHaveBeenCalled();
+    });
+
+    it('logs when tracking fails', async () => {
+      manager.enable();
+      const failure = new Error('bridge down');
+      signalProcessor.trackEvent.mockReturnValueOnce(Promise.reject(failure));
+
+      await manager.trackError(new Error('boom'));
+
+      expect(logger.log).toHaveBeenCalledWith(
+        'error',
+        'Failed to track error',
+        failure
+      );
+    });
+  });
 });

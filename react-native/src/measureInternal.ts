@@ -3,7 +3,6 @@ import type { MsrAttachment } from './events/msrAttachment';
 import type { LogSeverity } from './events/logSeverity';
 import { collectExpoAttributes } from './expoUpdates/expoAttributes';
 import { ErrorReportingManager } from './exception/errorReportingManager';
-import { buildExceptionPayload } from './exception/exceptionBuilder';
 import type { MeasureInitializer } from './measureInitializer';
 import {
   setShakeListener,
@@ -15,10 +14,7 @@ import {
 } from './native/measureBridge';
 import type { Span } from './tracing/span';
 import type { SpanBuilder } from './tracing/spanBuilder';
-import {
-  validateAttributes,
-  type ValidAttributeValue,
-} from './utils/attributeValueValidator';
+import type { ValidAttributeValue } from './utils/attributeValueValidator';
 
 export class MeasureInternal {
   private measureInitializer: MeasureInitializer;
@@ -34,7 +30,6 @@ export class MeasureInternal {
       this.measureInitializer.logger,
       this.measureInitializer.signalProcessor
     );
-    this.errorReportingManager.enable();
   }
 
   registerCollectors(): void {
@@ -101,6 +96,7 @@ export class MeasureInternal {
 
     if (config?.autoStart) {
       this.started = true;
+      this.errorReportingManager.enable();
       this.registerCollectors();
       enableNativeModule();
       await nativeStart();
@@ -275,31 +271,7 @@ export class MeasureInternal {
     error: unknown;
     attributes?: Record<string, ValidAttributeValue>;
   }): Promise<void> {
-    const { logger } = this.measureInitializer;
-    if (!validateAttributes(attributes ?? {}, logger)) {
-      logger.log(
-        'error',
-        'Invalid attributes provided for error. Dropping the event.'
-      );
-      return Promise.resolve();
-    }
-
-    const payload = buildExceptionPayload(error, 'handled', false);
-    return this.measureInitializer.signalProcessor
-      .trackEvent(
-        payload,
-        'exception',
-        this.measureInitializer.timeProvider.now(),
-        {},
-        attributes ?? {}
-      )
-      .catch((err) => {
-        this.measureInitializer.logger.log(
-          'error',
-          'Failed to track error',
-          err
-        );
-      });
+    return this.errorReportingManager.trackError(error, attributes);
   }
 
   getSessionId(): Promise<string | null> {

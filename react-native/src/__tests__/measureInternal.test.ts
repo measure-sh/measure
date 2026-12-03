@@ -1,4 +1,5 @@
 import { collectExpoAttributes } from '../expoUpdates/expoAttributes';
+import { ErrorReportingManager } from '../exception/errorReportingManager';
 import { MeasureInternal } from '../measureInternal';
 import * as measureBridge from '../native/measureBridge';
 
@@ -15,12 +16,17 @@ jest.mock('../exception/errorReportingManager', () => ({
   ErrorReportingManager: jest.fn().mockImplementation(() => ({
     enable: jest.fn(),
     disable: jest.fn(),
+    trackError: jest.fn(() => Promise.resolve()),
   })),
 }));
 
 jest.mock('../expoUpdates/expoAttributes', () => ({
   collectExpoAttributes: jest.fn(() => ({})),
 }));
+
+function errorReportingManager() {
+  return (ErrorReportingManager as jest.Mock).mock.results[0]!.value;
+}
 
 function makeMockInitializer() {
   return {
@@ -335,61 +341,52 @@ describe('MeasureInternal.init framework attributes', () => {
   });
 });
 
-describe('MeasureInternal.trackError', () => {
-  function makeTrackErrorInitializer() {
-    const initializer = makeMockInitializer();
-    initializer.signalProcessor.trackEvent = jest.fn(() => Promise.resolve());
-    initializer.timeProvider = { now: jest.fn(() => 1000) };
-    return initializer;
-  }
-
+describe('MeasureInternal error reporting', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it('tracks a handled exception with valid attributes', async () => {
-    const initializer = makeTrackErrorInitializer();
-    const sdk = new MeasureInternal(initializer);
+  it('does not enable error reporting before start', async () => {
+    const sdk = new MeasureInternal(makeMockInitializer());
 
-    await sdk.trackError({
-      error: new Error('boom'),
-      attributes: { screen: 'Home' },
-    });
+    await sdk.init({ config: { autoStart: false } as any });
 
-    expect(initializer.signalProcessor.trackEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ severity: 'handled' }),
-      'exception',
-      1000,
-      {},
-      { screen: 'Home' }
-    );
+    expect(errorReportingManager().enable).not.toHaveBeenCalled();
   });
 
-  it('drops the error when an attribute key is invalid', async () => {
-    const initializer = makeTrackErrorInitializer();
-    const sdk = new MeasureInternal(initializer);
+  it('enables error reporting on init when autoStart is true', async () => {
+    const sdk = new MeasureInternal(makeMockInitializer());
 
-    await sdk.trackError({
-      error: new Error('boom'),
-      attributes: { 'bad key': 'value' },
-    });
+    await sdk.init({ config: { autoStart: true } as any });
 
-    expect(initializer.signalProcessor.trackEvent).not.toHaveBeenCalled();
-    expect(initializer.logger.log).toHaveBeenCalledWith(
-      'error',
-      'Invalid attributes provided for error. Dropping the event.'
-    );
+    expect(errorReportingManager().enable).toHaveBeenCalledTimes(1);
   });
 
-  it('drops the error when an attribute value is too long', async () => {
-    const initializer = makeTrackErrorInitializer();
-    const sdk = new MeasureInternal(initializer);
+  it('enables error reporting on start', async () => {
+    const sdk = new MeasureInternal(makeMockInitializer());
 
-    await sdk.trackError({
-      error: new Error('boom'),
-      attributes: { screen: 'v'.repeat(257) },
+    await sdk.start();
+
+    expect(errorReportingManager().enable).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables error reporting on stop', async () => {
+    const sdk = new MeasureInternal(makeMockInitializer());
+
+    await sdk.start();
+    await sdk.stop();
+
+    expect(errorReportingManager().disable).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards trackError to the error reporting manager', async () => {
+    const sdk = new MeasureInternal(makeMockInitializer());
+    const error = new Error('boom');
+
+    await sdk.trackError({ error, attributes: { screen: 'Home' } });
+
+    expect(errorReportingManager().trackError).toHaveBeenCalledWith(error, {
+      screen: 'Home',
     });
-
-    expect(initializer.signalProcessor.trackEvent).not.toHaveBeenCalled();
   });
 });
