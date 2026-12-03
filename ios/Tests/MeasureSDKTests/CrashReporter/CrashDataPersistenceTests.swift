@@ -24,6 +24,7 @@ final class CrashDataPersistenceTests: XCTestCase {
     func testWritesTotalMemoryToCrashReport() {
         let memory: UnsignedNumber = 6 * 1024 * 1024
         let persistence = BaseCrashDataPersistence(attribute: Attributes(deviceTotalMemory: memory))
+        persistence.enable()
         var plan = ExceptionHandlingPlan()
         var writer = ReportWriter()
         writer.addStringElement = { _, _, _ in }
@@ -51,6 +52,7 @@ final class CrashDataPersistenceTests: XCTestCase {
 
     func testWritesSessionIdAndForegroundWhenAttributesAreNil() {
         let persistence = BaseCrashDataPersistence(attribute: nil, sessionId: "session-123", isForeground: true)
+        persistence.enable()
         var plan = ExceptionHandlingPlan()
         var writer = ReportWriter()
         writer.addStringElement = { writer, name, value in
@@ -68,6 +70,50 @@ final class CrashDataPersistenceTests: XCTestCase {
 
         XCTAssertEqual(recorder.strings, ["session_id": "session-123"])
         XCTAssertEqual(recorder.booleans, ["is_foreground": true])
+    }
+
+    func testWritesNothingWhenDisabled() {
+        let persistence = BaseCrashDataPersistence(attribute: Attributes(deviceTotalMemory: 1024),
+                                                   sessionId: "session-123",
+                                                   isForeground: true)
+
+        let recorder = writeExpectingNothing(persistence)
+
+        XCTAssertTrue(recorder.strings.isEmpty)
+        XCTAssertTrue(recorder.booleans.isEmpty)
+    }
+
+    func testWritesNothingAfterDisable() {
+        let persistence = BaseCrashDataPersistence(attribute: Attributes(deviceTotalMemory: 1024),
+                                                   sessionId: "session-123",
+                                                   isForeground: true)
+        persistence.enable()
+        persistence.disable()
+
+        let recorder = writeExpectingNothing(persistence)
+
+        XCTAssertTrue(recorder.strings.isEmpty)
+        XCTAssertTrue(recorder.booleans.isEmpty)
+    }
+
+    private func writeExpectingNothing(_ persistence: BaseCrashDataPersistence) -> CrashDataRecorder {
+        var plan = ExceptionHandlingPlan()
+        var writer = ReportWriter()
+        writer.addStringElement = { writer, name, value in
+            let recorder = Unmanaged<CrashDataRecorder>.fromOpaque(writer!.pointee.context!).takeUnretainedValue()
+            recorder.strings[String(cString: name!)] = String(cString: value!)
+        }
+        writer.addBooleanElement = { writer, name, value in
+            let recorder = Unmanaged<CrashDataRecorder>.fromOpaque(writer!.pointee.context!).takeUnretainedValue()
+            recorder.booleans[String(cString: name!)] = value
+        }
+        writer.addUIntegerElement = { _, _, _ in XCTFail("Nothing should be written while disabled") }
+        let recorder = CrashDataRecorder()
+        writer.context = Unmanaged.passUnretained(recorder).toOpaque()
+
+        persistence.writeCrashData(plan: &plan, writer: &writer)
+
+        return recorder
     }
 }
 

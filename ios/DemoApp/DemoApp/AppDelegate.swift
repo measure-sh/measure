@@ -23,7 +23,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             }
         }
         let measureConfig = BaseMeasureConfig(enableLogging: true,
-                                              autoStart: true,
+                                              autoStart: false,
                                               requestHeadersProvider: CustomHeaderProvider(),
                                               maxDiskUsageInMb: 100,
                                               enableFullCollectionMode: true,

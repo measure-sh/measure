@@ -19,6 +19,12 @@ protocol SpanProcessor {
 
     /// Function called once the dynamic config gets loaded in memory.
     func onConfigLoaded()
+
+    /// Starts tracking ended spans.
+    func enable()
+
+    /// Stops tracking ended spans. Spans that end while disabled are dropped.
+    func disable()
 }
 
 /// A concrete implementation of `SpanProcessor` that processes spans at different stages of their lifecycle.
@@ -31,6 +37,7 @@ final class BaseSpanProcessor: SpanProcessor {
     private var spansBuffer: [InternalSpan]?
     private let bufferLock = NSLock()
     private let attributeValueValidator: AttributeValueValidator
+    private let isEnabled = AtomicBool(false)
 
     init(logger: Logger,
          signalProcessor: SignalProcessor,
@@ -76,8 +83,24 @@ final class BaseSpanProcessor: SpanProcessor {
         // No-op in current implementation
     }
 
+    func enable() {
+        isEnabled.set(true)
+    }
+
+    func disable() {
+        isEnabled.set(false)
+    }
+
     func onEnded(_ span: InternalSpan) {
         SignPost.trace(subcategory: "Span", label: "spanProcessorOnEnded") {
+            guard isEnabled.get() else {
+                bufferLock.lock()
+                spansBuffer?.removeAll { $0.spanId == span.spanId }
+                bufferLock.unlock()
+                logger.log(level: .debug, message: "Span dropped as Measure is stopped: \(span.name)", error: nil, data: nil)
+                return
+            }
+
             bufferLock.lock()
             let buffering = spansBuffer != nil
             bufferLock.unlock()
@@ -102,7 +125,7 @@ final class BaseSpanProcessor: SpanProcessor {
             let isSampled = sampler.shouldSampleTrace(span.traceId)
             span.setSamplingRate(isSampled)
 
-            if span.hasEnded() {
+            if span.hasEnded() && isEnabled.get() {
                 processSpan(span)
             }
         }

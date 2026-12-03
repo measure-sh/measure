@@ -9,6 +9,7 @@ import Foundation
 
 protocol AppLaunchCollector {
     func enable()
+    func disable()
     func applicationWillEnterForeground()
     func applicationDidBecomeActive()
     func applicationWillResignActive()
@@ -21,7 +22,7 @@ final class BaseAppLaunchCollector: AppLaunchCollector {
     private let signalProcessor: SignalProcessor
     private let launchTracker: LaunchTracker
     private let launchCallback: LaunchCallbacks
-    private var enabled = false
+    private var enabled = AtomicBool(false)
     private let sampler: SignalSampler
     private let bufferLock = NSLock()
     private var trackEventBuffer: [() -> Void]? = []
@@ -48,8 +49,15 @@ final class BaseAppLaunchCollector: AppLaunchCollector {
     }
 
     func enable() {
-        enabled = true
-        logger.log(level: .info, message: "AppLaunchCollector enabled.", error: nil, data: nil)
+        enabled.setTrueIfFalse {
+            logger.log(level: .info, message: "AppLaunchCollector enabled.", error: nil, data: nil)
+        }
+    }
+
+    func disable() {
+        enabled.setFalseIfTrue {
+            logger.log(level: .info, message: "AppLaunchCollector disabled.", error: nil, data: nil)
+        }
     }
 
     func applicationWillEnterForeground() {
@@ -78,7 +86,7 @@ final class BaseAppLaunchCollector: AppLaunchCollector {
     }
 
     private func onColdLaunchCallback(_ data: ColdLaunchData) {
-        guard enabled else { return }
+        guard enabled.get() else { return }
 
         let timestamp = timeProvider.now()
         trackOrBuffer {
@@ -96,7 +104,7 @@ final class BaseAppLaunchCollector: AppLaunchCollector {
     }
 
     private func onWarmLaunchCallback(_ data: WarmLaunchData) {
-        guard enabled else { return }
+        guard enabled.get() else { return }
 
         let timestamp = timeProvider.now()
         trackOrBuffer {
@@ -116,7 +124,7 @@ final class BaseAppLaunchCollector: AppLaunchCollector {
     }
 
     private func onHotLaunchCallback(_ data: HotLaunchData) {
-        guard enabled else { return }
+        guard enabled.get() else { return }
 
         let timestamp = timeProvider.now()
         trackOrBuffer {
@@ -136,7 +144,10 @@ final class BaseAppLaunchCollector: AppLaunchCollector {
     private func trackOrBuffer(_ action: @escaping () -> Void) {
         bufferLock.lock()
         if var buffer = trackEventBuffer {
-            buffer.append(action)
+            buffer.append { [weak self] in
+                guard self?.enabled.get() == true else { return }
+                action()
+            }
             trackEventBuffer = buffer
             bufferLock.unlock()
 

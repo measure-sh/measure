@@ -390,6 +390,8 @@ final class MsrSpanTests: XCTestCase { // swiftlint:disable:this type_body_lengt
             lock.lock(); _onEndedCount += 1; lock.unlock()
         }
         func onConfigLoaded() {}
+        func enable() {}
+        func disable() {}
     }
 
     func test_end_calledTwice_onlyInvokesProcessorCallbacksOnce() {
