@@ -52,4 +52,14 @@ final class MockSpanProcessor: SpanProcessor {
     func onConfigLoaded() {
         onConfigLoadedHandler?()
     }
+
+    private(set) var isEnabled = false
+
+    func enable() {
+        isEnabled = true
+    }
+
+    func disable() {
+        isEnabled = false
+    }
 }

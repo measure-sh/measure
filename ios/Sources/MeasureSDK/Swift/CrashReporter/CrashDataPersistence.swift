@@ -21,6 +21,8 @@ protocol CrashDataPersistence {
     var sessionId: String? { get set }
     var isForeground: Bool { get set }
 
+    func enable()
+    func disable()
     func writeCrashData(plan: UnsafePointer<ExceptionHandlingPlan>, writer: UnsafePointer<ReportWriter>)
     func readCrashData(from reportDict: [String: Any]) -> CrashDataAttributes
 }
@@ -33,6 +35,7 @@ final class BaseCrashDataPersistence: CrashDataPersistence {
         didSet { sessionIdBuffer.update(sessionId) }
     }
     var isForeground: Bool
+    private(set) var isEnabled = false
 
     private var threadNameBuffer = CrashDataBuffer()
     private var deviceNameBuffer = CrashDataBuffer()
@@ -62,6 +65,14 @@ final class BaseCrashDataPersistence: CrashDataPersistence {
         sessionIdBuffer.update(sessionId)
     }
 
+    func enable() {
+        isEnabled = true
+    }
+
+    func disable() {
+        isEnabled = false
+    }
+
     private func updateBuffers(with attribute: Attributes?) {
         threadNameBuffer.update(attribute?.threadName)
         deviceNameBuffer.update(attribute?.deviceName)
@@ -87,6 +98,7 @@ final class BaseCrashDataPersistence: CrashDataPersistence {
         // Per KSCrash's contract for `crashedDuringExceptionHandling`: record nothing extra
         // when a crash occurs while already handling another crash.
         guard !plan.pointee.crashedDuringExceptionHandling else { return }
+        guard isEnabled else { return }
 
         sessionIdBuffer.withCString { writer.pointee.addStringElement(writer, CrashDataKeys.sessionId, $0) }
         writer.pointee.addBooleanElement(writer, CrashDataKeys.isForeground, isForeground)

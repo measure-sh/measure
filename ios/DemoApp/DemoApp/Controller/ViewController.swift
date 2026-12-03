@@ -81,6 +81,7 @@ import Measure
 
     private let tableView = UITableView(frame: .zero, style: .plain)
     private var didRunLaunchValidationTrigger = false
+    private var isMeasureStarted = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -134,6 +135,10 @@ import Measure
         Measure.trackEvent(name: "custom_event", attributes: attributes, timestamp: nil)
     }
 
+    private var measureToggleTitle: String {
+        isMeasureStarted ? "Stop Measure" : "Start Measure"
+    }
+
     func createTableHeaderView() -> UIView {
         let headerView = UIView()
 
@@ -142,7 +147,8 @@ import Measure
             "Objc Controller",
             "Collection Controller",
             "System Controls",
-            "Bug Reporter"
+            "Bug Reporter",
+            measureToggleTitle
         ]
 
         let column1 = UIStackView()
@@ -222,6 +228,15 @@ import Measure
             let config = BugReportConfig(colors: colors, dimensions: dimensions)
 
             Measure.launchBugReport(takeScreenshot: true, bugReportConfig: config)
+
+        case 5:
+            if isMeasureStarted {
+                Measure.stop()
+            } else {
+                Measure.start()
+            }
+            isMeasureStarted.toggle()
+            sender.setTitle(measureToggleTitle, for: .normal)
 
         default:
             break

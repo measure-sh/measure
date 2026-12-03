@@ -57,8 +57,8 @@ final class BaseSpanProcessorTests: XCTestCase {
         )
     }
 
-    private func makeProcessor(attributeProcessors: [AttributeProcessor] = []) -> BaseSpanProcessor {
-        BaseSpanProcessor(
+    private func makeProcessor(attributeProcessors: [AttributeProcessor] = [], enabled: Bool = true) -> BaseSpanProcessor {
+        let processor = BaseSpanProcessor(
             logger: logger,
             signalProcessor: signalProcessor,
             attributeProcessors: attributeProcessors,
@@ -66,6 +66,10 @@ final class BaseSpanProcessorTests: XCTestCase {
             sampler: sampler,
             attributeValueValidator: attributeValueValidator
         )
+        if enabled {
+            processor.enable()
+        }
+        return processor
     }
 
     // MARK: onStart
@@ -123,6 +127,67 @@ final class BaseSpanProcessorTests: XCTestCase {
 
         processor.onConfigLoaded()
         processor.onConfigLoaded()
+
+        XCTAssertEqual(signalProcessor.trackSpanCallCount, 1)
+    }
+
+    // MARK: enable/disable
+
+    func test_onEnded_dropsSpan_whenDisabled() {
+        let processor = makeProcessor(enabled: false)
+        processor.onConfigLoaded()
+
+        let span = makeSpan(spanProcessor: processor)
+        span.end()
+
+        XCTAssertEqual(signalProcessor.trackSpanCallCount, 0)
+    }
+
+    func test_onEnded_dropsSpanStartedBeforeDisable() {
+        let processor = makeProcessor()
+        processor.onConfigLoaded()
+
+        let span = makeSpan(spanProcessor: processor)
+        processor.onStart(span)
+        processor.disable()
+        span.end()
+
+        XCTAssertEqual(signalProcessor.trackSpanCallCount, 0)
+    }
+
+    func test_onConfigLoaded_dropsBufferedSpanEndedWhileDisabled() {
+        let processor = makeProcessor()
+
+        let span = makeSpan(spanProcessor: processor)
+        processor.onStart(span)
+        processor.disable()
+        span.end()
+        processor.enable()
+        processor.onConfigLoaded()
+
+        XCTAssertEqual(signalProcessor.trackSpanCallCount, 0)
+    }
+
+    func test_onConfigLoaded_dropsBufferedSpan_whenDisabled() {
+        let processor = makeProcessor()
+
+        let span = makeSpan(spanProcessor: processor)
+        processor.onStart(span)
+        span.end()
+        processor.disable()
+        processor.onConfigLoaded()
+
+        XCTAssertEqual(signalProcessor.trackSpanCallCount, 0)
+    }
+
+    func test_onEnded_tracksSpan_afterReEnable() {
+        let processor = makeProcessor()
+        processor.onConfigLoaded()
+        processor.disable()
+        processor.enable()
+
+        let span = makeSpan(spanProcessor: processor)
+        span.end()
 
         XCTAssertEqual(signalProcessor.trackSpanCallCount, 1)
     }

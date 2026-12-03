@@ -17,6 +17,7 @@ final class MockCrashDataPersistence: CrashDataPersistence {
     var attribute: Attributes?
     var sessionId: String?
     var isForeground: Bool
+    private(set) var isEnabled = false
     var writeCrashDataCalled = false
     var readCrashDataCalled = false
     /// The last `reportDict` passed to `readCrashData(from:)`, for assertions.
@@ -26,6 +27,14 @@ final class MockCrashDataPersistence: CrashDataPersistence {
         self.attribute = attribute
         self.sessionId = sessionId
         self.isForeground = isForeground
+    }
+
+    func enable() {
+        isEnabled = true
+    }
+
+    func disable() {
+        isEnabled = false
     }
 
     func writeCrashData(plan: UnsafePointer<ExceptionHandlingPlan>, writer: UnsafePointer<ReportWriter>) {

@@ -220,7 +220,6 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         previousSessionCrashed = crashReportManager.hasPendingCrashReport
         self.crashDataPersistence.sessionId = sessionManager.sessionId
         let group = DispatchGroup()
-        registerAlwaysOnCollectors()
         if configProvider.autoStart {
             start()
         }
@@ -589,8 +588,11 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.networkChangeCollector.enable()
         self.lifecycleCollector.enable()
         self.spanCollector.enable()
+        self.spanProcessor.enable()
         self.internalSignalCollector.enable()
         self.appHangCollector.enable()
+        self.appLaunchCollector.enable()
+        self.crashDataPersistence.enable()
         do {
             try systemCrashReporter.enable()
         } catch {
@@ -613,12 +615,11 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         self.networkChangeCollector.disable()
         self.gestureCollector.disable()
         self.spanCollector.disabled()
+        self.spanProcessor.disable()
         self.internalSignalCollector.disable()
         self.appHangCollector.disable()
-    }
-
-    private func registerAlwaysOnCollectors() {
-        self.appLaunchCollector.enable()
+        self.appLaunchCollector.disable()
+        self.crashDataPersistence.disable()
     }
 
     private func trackSessionStart(_ sessionId: String, timestamp: Number) {

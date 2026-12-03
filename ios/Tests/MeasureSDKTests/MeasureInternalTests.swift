@@ -89,14 +89,56 @@ final class MeasureInternalTests: XCTestCase {
         XCTAssertTrue(logger.logs.contains("NetworkChangeCollector disabled."))
         XCTAssertTrue(logger.logs.contains("CustomEventCollector disabled."))
         XCTAssertTrue(logger.logs.contains("InternalEventCollector disabled."))
+        XCTAssertTrue(logger.logs.contains("AppLaunchCollector disabled."))
     }
 
-    func testStop_alwaysOnCollectors() {
+    private var isCrashDataPersistenceEnabled: Bool? {
+        (mockMeasureInitializer.crashDataPersistence as? BaseCrashDataPersistence)?.isEnabled
+    }
+
+    func testInit_doesNotEnableCollectors_whenNotStarted() {
         guard let logger = mockMeasureInitializer.logger as? MockLogger else {
             XCTFail("Unexpected logger type.")
             return
         }
-        XCTAssertTrue(logger.logs.contains("AppLaunchCollector enabled."))
+        XCTAssertFalse(logger.logs.contains("AppLaunchCollector enabled."))
+        XCTAssertEqual(isCrashDataPersistenceEnabled, false)
+    }
+
+    func testStart_enablesCrashDataPersistence() {
+        measureInternal.start()
+
+        XCTAssertEqual(isCrashDataPersistenceEnabled, true)
+    }
+
+    func testStop_disablesCrashDataPersistence() {
+        measureInternal.start()
+        measureInternal.stop()
+
+        XCTAssertEqual(isCrashDataPersistenceEnabled, false)
+    }
+
+    func testStart_enablesSpanProcessor() {
+        let spanProcessor = MockSpanProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 spanProcessor: spanProcessor)
+        let sut = MeasureInternal(initializer)
+
+        sut.start()
+
+        XCTAssertTrue(spanProcessor.isEnabled)
+    }
+
+    func testStop_disablesSpanProcessor() {
+        let spanProcessor = MockSpanProcessor()
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                 spanProcessor: spanProcessor)
+        let sut = MeasureInternal(initializer)
+
+        sut.start()
+        sut.stop()
+
+        XCTAssertFalse(spanProcessor.isEnabled)
     }
 
     func testStart_setsIsStartedToTrue() {
