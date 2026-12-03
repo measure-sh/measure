@@ -122,6 +122,8 @@ Kotlin Multiplatform has no shared config. Configure each native SDK directly, a
 
 The SDK starts collecting data automatically after `init`. If you set `autoStart` to `false` in the config, call `start` when you're ready to begin tracking.
 
+With `autoStart` set to `false`, the SDK is stopped from the moment it's initialized. It behaves the same way as it does after a call to `stop`, described in [Stop tracking](#stop-tracking).
+
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
 
@@ -172,7 +174,13 @@ Measure.start()
 
 ## Stop tracking
 
-Pause data collection with `stop`. While stopped, the SDK collects no data. Call `start` to resume.
+Pause data collection with `stop`. Call `start` to resume.
+
+A session start event is always collected, even while the SDK is stopped. It keeps metrics correctly attributed to sessions. No other events or spans are collected.
+
+Some collectors stay on while the SDK is stopped. They don't record anything. They only keep track of state, like the current session and the screens that are open, and collection continues correctly when you call `start` again.
+
+An event that was already in progress when `stop` was called might still be collected. The SDK tries to drop these, but it isn't always possible.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
