@@ -136,6 +136,39 @@ final class MeasureInternalTests: XCTestCase {
         XCTAssertFalse(logger.logs.contains("Stopping Measure SDK"), "stop() should not log a message if already stopped")
     }
 
+    func testStop_stopsSdk_whenAutoStartIsTrue() {
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: true))
+        let measureInternal = MeasureInternal(initializer)
+        guard let logger = initializer.logger as? MockLogger else {
+            XCTFail("Unexpected logger type.")
+            return
+        }
+        XCTAssertTrue(measureInternal.isStarted)
+
+        measureInternal.stop()
+
+        XCTAssertFalse(measureInternal.isStarted)
+        XCTAssertTrue(logger.logs.contains("MeasureInternal: Stopping Measure SDK"))
+        XCTAssertTrue(logger.logs.contains("CustomEventCollector disabled."))
+    }
+
+    func testStart_afterStop_restartsSdk_whenAutoStartIsTrue() {
+        let initializer = MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: true))
+        let measureInternal = MeasureInternal(initializer)
+        guard let logger = initializer.logger as? MockLogger else {
+            XCTFail("Unexpected logger type.")
+            return
+        }
+        measureInternal.stop()
+        logger.logs.removeAll()
+
+        measureInternal.start()
+
+        XCTAssertTrue(measureInternal.isStarted)
+        XCTAssertTrue(logger.logs.contains("MeasureInternal: Starting Measure SDK"))
+        XCTAssertTrue(logger.logs.contains("CustomEventCollector enabled."))
+    }
+
     func testDependentFunctions_returnEarlyIfNotStarted() {
         // Since `isStarted` is now internal, we can directly verify its state.
         XCTAssertFalse(measureInternal.isStarted, "isStarted should be false initially")
