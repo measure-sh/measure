@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [measure_flutter-v0.10.1] - 2026-12-04
+
+### :bug: Bug fixes
+
+- (**flutter**): Drop spans when sdk is stopped by @abhaysood
+
+### :hammer: Misc
+
+- (**flutter**): Prepare next measure_flutter version 0.11.0 by @abhaysood in #5083
+
 ## [measure_flutter-v0.10.0] - 2026-12-01
 
 ### :sparkles: New features
@@ -19,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### :hammer: Misc
 
+- (**flutter**): Prepare measure_flutter release 0.10.0 by @abhaysood in #5082
 - (**flutter**): Remove cocoapods support by @adwinross in #5081
 - (**flutter**): Mask icons only at allTextAndMedia level by @abhaysood in #5052
 - (**flutter**): Rename trackHandledError to trackError by @adwinross in #4795
