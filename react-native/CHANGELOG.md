@@ -5,11 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [rn-v0.7.0] - 2026-12-04
+
+### :bug: Bug fixes
+
+
+- (**rn**): Drop exceptions while the sdk is stopped by @adwinross in #5124
+
+### :hammer: Misc
+
+
+- (**rn**): Remove cocoapods support by @adwinross
+
 ## [rn-v0.6.0] - 2026-11-30
 
 ### :hammer: Misc
 
 
+- (**rn**): Prepare release 0.6.0 by @adwinross in #5079
 - (**rn**): Relay upload headers as-is in patch upload by @adwinross in #5060
 - (**rn**): Accept hyphenated mapping headers in patch upload by @detj in #5045
 
@@ -193,6 +206,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (**rn**): Add exception tracking (#2628) by @adwinross in #2628
 - (**rn**): Add sdk initialization api (#2505) by @adwinross in #2505
 
+[rn-v0.7.0]: https://github.com/measure-sh/measure/compare/rn-v0.6.0..rn-v0.7.0
 [rn-v0.6.0]: https://github.com/measure-sh/measure/compare/rn-v0.5.1..rn-v0.6.0
 [rn-v0.5.1]: https://github.com/measure-sh/measure/compare/rn-v0.5.0..rn-v0.5.1
 [rn-v0.5.0]: https://github.com/measure-sh/measure/compare/rn-v0.4.2..rn-v0.5.0
