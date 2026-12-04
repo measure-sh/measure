@@ -86,12 +86,22 @@ jobs:
 
       # measure_flutter steps
       - name: Update measure_flutter versions
+        id: flutter
         if: inputs.package == 'measure_flutter'
         env:
           VERSION: ${{ inputs.version }}
           ANDROID_SDK_VERSION: ${{ inputs.android_sdk_version }}
           IOS_SDK_VERSION: ${{ inputs.ios_sdk_version }}
         run: |
+          # The Android SDK snapshot on main is what measure_flutter goes back to after the
+          # release. Android may already be on a newer snapshot than the version released here.
+          ANDROID_SNAPSHOT_VERSION=$(grep -oP 'sh\.measure:measure-android:\K[^"]+' flutter/packages/measure_flutter/android/build.gradle)
+          if [[ "$ANDROID_SNAPSHOT_VERSION" != *-SNAPSHOT ]]; then
+            echo "Error: expected a SNAPSHOT Android SDK on main, got: $ANDROID_SNAPSHOT_VERSION"
+            exit 1
+          fi
+          echo "android_snapshot_version=$ANDROID_SNAPSHOT_VERSION" >> "$GITHUB_OUTPUT"
+
           sed -i "s/^version: .*/version: $VERSION/" flutter/packages/measure_flutter/pubspec.yaml
           sed -i "s/api(\"sh.measure:measure-android:.*\")/api(\"sh.measure:measure-android:$ANDROID_SDK_VERSION\")/" flutter/packages/measure_flutter/android/build.gradle
           sed -i "s|branch: \"ios-v[0-9.]*\"|branch: \"ios-v$IOS_SDK_VERSION\"|" flutter/packages/measure_flutter/ios/measure_flutter/Package.swift
@@ -128,6 +138,44 @@ jobs:
           config: flutter/packages/${{ inputs.package }}/cliff.toml
           args: --output flutter/packages/${{ inputs.package }}/CHANGELOG.md --tag ${{ inputs.package }}-v${{ inputs.version }} --include-path "flutter/packages/${{ inputs.package }}/**"
 
+      - name: Write PR body
+        env:
+          PACKAGE: ${{ inputs.package }}
+          VERSION: ${{ inputs.version }}
+          NEXT_VERSION: ${{ inputs.next_version }}
+          ANDROID_SDK_VERSION: ${{ inputs.android_sdk_version }}
+          IOS_SDK_VERSION: ${{ inputs.ios_sdk_version }}
+          MEASURE_FLUTTER_VERSION: ${{ inputs.measure_flutter_version }}
+          ANDROID_SNAPSHOT_VERSION: ${{ steps.flutter.outputs.android_snapshot_version }}
+        run: |
+          {
+            echo "This PR prepares $PACKAGE for release version $VERSION."
+            echo
+            echo "Changes:"
+            echo "- Updated version to $VERSION in pubspec.yaml"
+            case "$PACKAGE" in
+              measure_flutter)
+                echo "- Updated Measure Android SDK to $ANDROID_SDK_VERSION in android/build.gradle"
+                echo "- Updated Measure iOS SDK to $IOS_SDK_VERSION in ios/measure_flutter/Package.swift"
+                echo "- Updated versions in README.md and the getting started docs"
+                ;;
+              measure_dio)
+                echo "- Updated measure_flutter dependency to ^$MEASURE_FLUTTER_VERSION"
+                echo "- Removed dependency_overrides from pubspec.yaml"
+                ;;
+              measure_build)
+                echo "- Updated version in README.md"
+                ;;
+            esac
+            echo "- Generated changelog for version $VERSION"
+            echo
+            echo "<!-- release-meta"
+            echo "NEXT_VERSION=$NEXT_VERSION"
+            echo "ANDROID_SNAPSHOT_VERSION=$ANDROID_SNAPSHOT_VERSION"
+            echo "MEASURE_FLUTTER_VERSION=$MEASURE_FLUTTER_VERSION"
+            echo "-->"
+          } > "$RUNNER_TEMP/pr-body.md"
+
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v8
         with:
@@ -136,14 +184,7 @@ jobs:
           branch: ${{ inputs.package }}-v${{ inputs.version }}
           delete-branch: false
           title: "chore(flutter): prepare ${{ inputs.package }} release ${{ inputs.version }}"
-          body: |
-            This PR prepares ${{ inputs.package }} for release version ${{ inputs.version }}.
-
-            <!-- release-meta
-            NEXT_VERSION=${{ inputs.next_version }}
-            ANDROID_SNAPSHOT_VERSION=${{ inputs.android_sdk_version && format('{0}-SNAPSHOT', inputs.android_sdk_version) || '' }}
-            MEASURE_FLUTTER_VERSION=${{ inputs.measure_flutter_version || '' }}
-            -->
+          body-path: ${{ runner.temp }}/pr-body.md
           base: main
           labels: flutter
           assignees: abhaysood
