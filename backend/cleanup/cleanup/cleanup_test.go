@@ -8,7 +8,11 @@ import (
 	"go/parser"
 	"go/token"
 	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -156,5 +160,220 @@ func TestDeleteS3Attachments(t *testing.T) {
 				t.Fatalf("batch sizes = %v, want %v", sizes, tt.wantSizes)
 			}
 		})
+	}
+}
+
+func TestEventWindows(t *testing.T) {
+	d := func(day, hour int) time.Time { return time.Date(2026, 1, day, hour, 0, 0, 0, time.UTC) }
+	epoch := time.Unix(0, 0).UTC()
+
+	tests := []struct {
+		name      string
+		days      []time.Time
+		threshold time.Time
+		want      []eventWindow
+	}{
+		{"empty", nil, d(5, 10), nil},
+		{"single day before threshold day", []time.Time{d(2, 0)}, d(5, 10), []eventWindow{{d(2, 0), d(3, 0)}}},
+		{"threshold day only", []time.Time{d(5, 0)}, d(5, 10), []eventWindow{{d(5, 0), d(5, 10)}}},
+		{"threshold at midnight", []time.Time{d(4, 0)}, d(5, 0), []eventWindow{{d(4, 0), d(5, 0)}}},
+		{"gaps between days", []time.Time{epoch, d(3, 0), d(5, 0)}, d(5, 10), []eventWindow{
+			{epoch, epoch.AddDate(0, 0, 1)}, {d(3, 0), d(4, 0)}, {d(5, 0), d(5, 10)},
+		}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := eventWindows(tt.days, tt.threshold)
+			equal := func(a, b eventWindow) bool { return a.start.Equal(b.start) && a.end.Equal(b.end) }
+			if !slices.EqualFunc(got, tt.want, equal) {
+				t.Fatalf("eventWindows = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStepMessage(t *testing.T) {
+	if got, want := stepMessage("spans", 0), "Successfully deleted stale spans"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if got, want := stepMessage("spans", 3), "Failed to fully delete stale spans: 3 failures happened"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func testKeys(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("k%d", i)
+	}
+	return out
+}
+
+func TestDeleteKeysConcurrently(t *testing.T) {
+	tests := []struct {
+		name  string
+		keys  []string
+		limit int
+	}{
+		{"no keys", nil, 4},
+		{"all succeed", testKeys(50), 4},
+		{"limit above key count", testKeys(3), 16},
+		{"limit zero still runs", testKeys(5), 0},
+		{"negative limit still runs", testKeys(5), -1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var mu sync.Mutex
+			calls := map[string]int{}
+			del := func(ctx context.Context, key string) error {
+				mu.Lock()
+				calls[key]++
+				mu.Unlock()
+				return nil
+			}
+
+			failed, first, skipped := deleteKeysConcurrently(context.Background(), tt.keys, tt.limit, del)
+
+			if failed != 0 || first != "" || skipped != 0 {
+				t.Fatalf("got %d, %q, %d want 0, \"\", 0", failed, first, skipped)
+			}
+			if len(calls) != len(tt.keys) {
+				t.Fatalf("%d distinct keys called, want %d", len(calls), len(tt.keys))
+			}
+			for k, n := range calls {
+				if n != 1 {
+					t.Fatalf("key %q called %d times", k, n)
+				}
+			}
+		})
+	}
+}
+
+func TestDeleteKeysConcurrentlyStopsAtFirstFailure(t *testing.T) {
+	var called []string
+	del := func(ctx context.Context, key string) error {
+		called = append(called, key)
+		if key == "k3" || key == "k5" {
+			return errors.New("boom")
+		}
+		return nil
+	}
+
+	failed, first, skipped := deleteKeysConcurrently(context.Background(), testKeys(10), 1, del)
+
+	if failed != 1 || first != "k3" || skipped != 6 {
+		t.Fatalf("got %d, %q, %d want 1, k3, 6", failed, first, skipped)
+	}
+	if !slices.Equal(called, []string{"k0", "k1", "k2", "k3"}) {
+		t.Fatalf("called %v", called)
+	}
+}
+
+func TestDeleteKeysConcurrentlyRecoversPanic(t *testing.T) {
+	tests := []struct {
+		name  string
+		value any
+	}{
+		{"error value", errors.New("boom")},
+		{"string value", "boom"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var called []string
+			del := func(ctx context.Context, key string) error {
+				called = append(called, key)
+				if key == "k2" {
+					panic(tt.value)
+				}
+				return nil
+			}
+
+			failed, first, skipped := deleteKeysConcurrently(context.Background(), testKeys(6), 1, del)
+
+			if failed != 1 || first != "k2" || skipped != 3 {
+				t.Fatalf("got %d, %q, %d want 1, k2, 3", failed, first, skipped)
+			}
+			if !slices.Equal(called, []string{"k0", "k1", "k2"}) {
+				t.Fatalf("called %v", called)
+			}
+		})
+	}
+}
+
+func TestCallDeleteWrapsPanic(t *testing.T) {
+	err := callDelete(context.Background(), "k", func(context.Context, string) error { panic("boom") })
+
+	if !errors.Is(err, ErrDeletePanic) || !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestDeleteKeysConcurrentlyAbortsInFlight(t *testing.T) {
+	const limit = 4
+	var calls atomic.Int32
+	entered := make(chan struct{}, limit)
+	allEntered := make(chan struct{})
+	del := func(ctx context.Context, key string) error {
+		calls.Add(1)
+		entered <- struct{}{}
+		<-allEntered
+		if key == "k1" {
+			return errors.New("boom")
+		}
+		<-ctx.Done()
+		return ctx.Err()
+	}
+
+	go func() {
+		for range limit {
+			<-entered
+		}
+		close(allEntered)
+	}()
+	failed, first, skipped := deleteKeysConcurrently(context.Background(), testKeys(12), limit, del)
+
+	if failed != 1 || first != "k1" || skipped != 11 {
+		t.Fatalf("got %d, %q, %d want 1, k1, 11", failed, first, skipped)
+	}
+	if n := calls.Load(); n != limit {
+		t.Fatalf("%d calls, want %d", n, limit)
+	}
+}
+
+func TestDeleteKeysConcurrentlyRespectsLimit(t *testing.T) {
+	const limit = 4
+	keys := testKeys(40)
+
+	var inFlight, peak atomic.Int32
+	entered := make(chan struct{}, len(keys))
+	release := make(chan struct{})
+	del := func(ctx context.Context, key string) error {
+		n := inFlight.Add(1)
+		for p := peak.Load(); n > p && !peak.CompareAndSwap(p, n); p = peak.Load() {
+		}
+		entered <- struct{}{}
+		<-release
+		inFlight.Add(-1)
+		return nil
+	}
+
+	done := make(chan struct{})
+	go func() {
+		deleteKeysConcurrently(context.Background(), keys, limit, del)
+		close(done)
+	}()
+
+	// the first limit calls block on release, so the pool is saturated
+	for range limit {
+		<-entered
+	}
+	close(release)
+	<-done
+
+	if got := peak.Load(); got != limit {
+		t.Fatalf("peak in flight = %d, want %d", got, limit)
 	}
 }
