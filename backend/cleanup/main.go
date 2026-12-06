@@ -69,7 +69,11 @@ func main() {
 func initCron(ctx context.Context) *cron.Cron {
 	// recover panics so one failed step doesn't kill the process
 	// & skip every step sequenced after it
-	cron := cron.New(cron.WithChain(cron.Recover(cron.DefaultLogger)))
+	// skip a run while the previous one is still going
+	cron := cron.New(cron.WithChain(
+		cron.SkipIfStillRunning(cron.VerbosePrintfLogger(log.New(os.Stdout, "cron: ", log.LstdFlags))),
+		cron.Recover(cron.DefaultLogger),
+	))
 
 	// run at 2 AM UTC every day
 	if _, err := cron.AddFunc("0 2 * * *", func() { cleanup.DeleteStaleData(ctx) }); err != nil {
@@ -82,8 +86,13 @@ func initCron(ctx context.Context) *cron.Cron {
 	return cron
 }
 
+// initTracer sets up the OTLP tracer & returns its shutdown. It is a no-op
+// when OTEL_EXPORTER_OTLP_ENDPOINT is empty.
 func initTracer(otelServiceName string) func(context.Context) error {
 	otelCollectorURL := os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+	if otelCollectorURL == "" {
+		return func(context.Context) error { return nil }
+	}
 	otelInsecureMode := os.Getenv("OTEL_INSECURE_MODE")
 
 	var secureOption otlptracegrpc.Option

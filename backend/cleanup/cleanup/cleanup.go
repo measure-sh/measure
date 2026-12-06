@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"sync"
 	"time"
 
 	"cloud.google.com/go/storage"
@@ -21,6 +22,12 @@ import (
 
 // ErrAttachmentDeleteFailure is returned when attachment objects could not be deleted.
 var ErrAttachmentDeleteFailure = errors.New("attachment delete failure")
+
+// ErrDeletePanic is returned when an attachment delete call panicked.
+var ErrDeletePanic = errors.New("attachment delete panicked")
+
+// gcsDeleteConcurrency is the max number of GCS object deletes in flight.
+const gcsDeleteConcurrency = 16
 
 // s3DeleteBatchSize is the S3 DeleteObjects per-request key limit.
 const s3DeleteBatchSize = 1000
@@ -128,6 +135,14 @@ func finishedMessage(failures int) string {
 	return fmt.Sprintf("Finished cleaning up stale data. %d failures happened", failures)
 }
 
+// stepMessage returns the step log line for the failure count.
+func stepMessage(what string, failures int) string {
+	if failures == 0 {
+		return fmt.Sprintf("Successfully deleted stale %s", what)
+	}
+	return fmt.Sprintf("Failed to fully delete stale %s: %d failures happened", what, failures)
+}
+
 // deleteStaleAuthSessions deletes stale auth sessions that
 // have passed the expiry time
 func deleteStaleAuthSessions(ctx context.Context) int {
@@ -228,9 +243,7 @@ func deleteEventFilters(ctx context.Context, retentions []AppRetention) (failure
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale event filters")
-	}
+	fmt.Println(stepMessage("event filters", failures))
 
 	return failures
 }
@@ -255,9 +268,7 @@ func deleteEventMetrics(ctx context.Context, retentions []AppRetention) (failure
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale event metrics")
-	}
+	fmt.Println(stepMessage("event metrics", failures))
 
 	return failures
 }
@@ -282,9 +293,7 @@ func deleteSpanFilters(ctx context.Context, retentions []AppRetention) (failures
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale span filters")
-	}
+	fmt.Println(stepMessage("span filters", failures))
 
 	return failures
 }
@@ -309,9 +318,7 @@ func deleteSpanMetrics(ctx context.Context, retentions []AppRetention) (failures
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale span metrics")
-	}
+	fmt.Println(stepMessage("span metrics", failures))
 
 	return failures
 }
@@ -336,9 +343,7 @@ func deleteUserDefAttrs(ctx context.Context, retentions []AppRetention) (failure
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale user defined attributes")
-	}
+	fmt.Println(stepMessage("user defined attributes", failures))
 
 	return failures
 }
@@ -363,9 +368,7 @@ func deleteSpanUserDefAttrs(ctx context.Context, retentions []AppRetention) (fai
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale span user defined attributes")
-	}
+	fmt.Println(stepMessage("span user defined attributes", failures))
 
 	return failures
 }
@@ -390,9 +393,7 @@ func deleteBugReports(ctx context.Context, retentions []AppRetention) (failures 
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale bug reports")
-	}
+	fmt.Println(stepMessage("bug reports", failures))
 
 	return failures
 }
@@ -417,9 +418,7 @@ func deleteSessionsIndex(ctx context.Context, retentions []AppRetention) (failur
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale sessions index")
-	}
+	fmt.Println(stepMessage("sessions index", failures))
 
 	return failures
 }
@@ -444,9 +443,7 @@ func deleteSessions(ctx context.Context, retentions []AppRetention) (failures in
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale sessions")
-	}
+	fmt.Println(stepMessage("sessions", failures))
 
 	return failures
 }
@@ -471,9 +468,7 @@ func deleteAnalyticsEvents(ctx context.Context, retentions []AppRetention) (fail
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale analytics events")
-	}
+	fmt.Println(stepMessage("analytics events", failures))
 
 	return failures
 }
@@ -498,9 +493,7 @@ func deleteSpans(ctx context.Context, retentions []AppRetention) (failures int) 
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale spans")
-	}
+	fmt.Println(stepMessage("spans", failures))
 
 	return failures
 }
@@ -525,9 +518,7 @@ func deleteHttpEvents(ctx context.Context, retentions []AppRetention) (failures 
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale http events")
-	}
+	fmt.Println(stepMessage("http events", failures))
 
 	return failures
 }
@@ -552,9 +543,7 @@ func deleteHttpMetrics(ctx context.Context, retentions []AppRetention) (failures
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale http metrics")
-	}
+	fmt.Println(stepMessage("http metrics", failures))
 
 	return failures
 }
@@ -579,120 +568,222 @@ func deleteUrlPatterns(ctx context.Context, retentions []AppRetention) (failures
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale url patterns")
-	}
+	fmt.Println(stepMessage("url patterns", failures))
 
 	return failures
 }
 
-// deleteEventsAndAttachments deletes stale events and their attachments for each
-// app's retention threshold.
+// deleteEventsAndAttachments deletes stale events & their attachments for each
+// app's retention threshold in 1-day windows, oldest first.
 func deleteEventsAndAttachments(ctx context.Context, retentions []AppRetention) (failures int) {
+	deleter, closeDeleter, err := newKeyDeleter(ctx)
+	if err != nil {
+		fmt.Printf("Failed to create attachment deleter: %v\n", err)
+		fmt.Println(stepMessage("events and their attachments", 1))
+		return 1
+	}
+	defer closeDeleter()
+
 	for _, retention := range retentions {
-
-		// Fetch attachments for current app's stale events
-		fetchAttachmentsStmt := sqlf.
-			Select("attachments").
-			From("events final").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold).
-			Where("attachments not in ('', '[]')")
-
-		attachmentRows, err := server.Server.ChPool.Query(ctx, fetchAttachmentsStmt.String(), fetchAttachmentsStmt.Args()...)
-		if err != nil {
-			failures += 1
-			fmt.Printf("Failed to fetch stale events from ClickHouse: %v\n", err)
-			fetchAttachmentsStmt.Close()
-			continue
-		}
-
-		var attachmentsJSON string
-		var attachments []Attachment
-		var staleAttachments []Attachment
-		for attachmentRows.Next() {
-			if err := attachmentRows.Scan(&attachmentsJSON); err != nil {
-				failures += 1
-				fmt.Printf("Failed to scan attachment: %v\n", err)
-				continue
-			}
-
-			// If event has attachments, unmarshall it. If it can't be unmarshalled, continue. Events with
-			// attachments that fail unmarshalling will not be included in stale list.
-			if attachmentsJSON != "[]" {
-				if err := json.Unmarshal([]byte(attachmentsJSON), &attachments); err != nil {
-					failures += 1
-					fmt.Printf("Failed to unmarshal attachment JSON attachmentJSON: %v, error: %v\n", attachmentsJSON, err)
-					continue
-				}
-
-				staleAttachments = append(staleAttachments, attachments...)
-			}
-		}
-
-		attachmentRows.Close()
-		fetchAttachmentsStmt.Close()
-
-		if err := attachmentRows.Err(); err != nil {
-			failures += 1
-			fmt.Printf("Failed to read stale attachments for app id %q: %v\n", retention.AppID, err)
-			continue
-		}
-
-		// Delete attachments from object storage
-		if err := deleteAttachments(ctx, staleAttachments); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete attachments for app id %q: %v\n", retention.AppID, err)
-			continue
-		}
-
-		// Delete stale events
-		stmt := sqlf.
-			DeleteFrom("events").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale events for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
+		failures += deleteAppEvents(ctx, retention, deleter)
 	}
 
-	if failures < 1 {
-		fmt.Println("Successfully deleted stale events and their attachments")
+	fmt.Println(stepMessage("events and their attachments", failures))
+
+	return failures
+}
+
+// deleteAppEvents deletes one app's stale events window by window & stops at the
+// first failed window so no later window deletes events whose attachments remain.
+func deleteAppEvents(ctx context.Context, retention AppRetention, deleter keyDeleter) (failures int) {
+	days, err := staleEventDays(ctx, retention)
+	if err != nil {
+		fmt.Printf("Failed to find stale event days for app id %q: %v\n", retention.AppID, err)
+		return 1
+	}
+
+	windows := 0
+	attachments := 0
+	for _, window := range eventWindows(days, retention.Threshold) {
+		count, malformed, err := deleteEventWindow(ctx, retention, window, deleter)
+		failures += malformed
+		if err != nil {
+			fmt.Printf("Failed to delete stale events for app id %q in window %s to %s: %v\n", retention.AppID, window.start.Format(time.RFC3339), window.end.Format(time.RFC3339), err)
+			return failures + 1
+		}
+		windows++
+		attachments += count
+	}
+
+	if windows > 0 {
+		fmt.Printf("Deleted stale events for app id %q: %d attachments, %d windows\n", retention.AppID, attachments, windows)
 	}
 
 	return failures
 }
 
-// deleteAttachments deletes attachment objects from the configured object store.
-func deleteAttachments(ctx context.Context, attachments []Attachment) (err error) {
-	if len(attachments) == 0 {
-		return nil
+// staleEventDays returns the distinct UTC days of an app's stale events, oldest first.
+func staleEventDays(ctx context.Context, retention AppRetention) (days []time.Time, err error) {
+	stmt := sqlf.
+		Select("DISTINCT toDate32(timestamp, 'UTC') AS day").
+		From("events").
+		Where("team_id = toUUID(?)", retention.TeamID).
+		Where("app_id = toUUID(?)", retention.AppID).
+		Where("timestamp < ?", retention.Threshold).
+		OrderBy("day")
+
+	rows, err := server.Server.ChPool.Query(ctx, stmt.String(), stmt.Args()...)
+	stmt.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var day time.Time
+		if err := rows.Scan(&day); err != nil {
+			return nil, err
+		}
+		days = append(days, day)
 	}
 
-	config := server.Server.Config
-	keys := attachmentKeys(attachments)
-	if config.IsCloud() {
-		return deleteGCSAttachments(ctx, config.AttachmentsBucket, keys)
-	}
-
-	client := objstore.CreateS3Client(ctx, config.AttachmentsAccessKey, config.AttachmentsSecretAccessKey, config.AttachmentsBucketRegion, config.AWSEndpoint)
-	return deleteS3Attachments(ctx, client, config.AttachmentsBucket, keys)
+	return days, rows.Err()
 }
 
-// attachmentKeys returns the object keys of attachments.
-func attachmentKeys(attachments []Attachment) (keys []string) {
+// dateTime64Expr binds a dateTime64Arg value as an exact UTC DateTime64.
+const dateTime64Expr = "toDateTime64(?, 9, 'UTC')"
+
+// dateTime64Arg formats t for dateTime64Expr. A time.Time bind goes through
+// DateTime & wraps for pre-1970 values.
+func dateTime64Arg(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04:05.000000000")
+}
+
+// eventWindow is the half-open time range [start, end) of events deleted together.
+type eventWindow struct {
+	start, end time.Time
+}
+
+// eventWindows returns one window per stale event day: the UTC day capped at
+// threshold. It is empty when days is empty.
+func eventWindows(days []time.Time, threshold time.Time) (windows []eventWindow) {
+	for _, day := range days {
+		start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+		end := start.AddDate(0, 0, 1)
+		if threshold.Before(end) {
+			end = threshold
+		}
+		windows = append(windows, eventWindow{start, end})
+	}
+
+	return windows
+}
+
+// deleteEventWindow deletes the attachments then the events inside the window. It
+// returns the attachment count & the number of rows with malformed attachments.
+func deleteEventWindow(ctx context.Context, retention AppRetention, window eventWindow, deleter keyDeleter) (count, malformed int, err error) {
+	keys, malformed, err := fetchAttachmentKeys(ctx, retention, window)
+	if err != nil {
+		return 0, malformed, err
+	}
+
+	if err := deleter(ctx, keys); err != nil {
+		return 0, malformed, err
+	}
+
+	stmt := sqlf.
+		DeleteFrom("events").
+		Where("team_id = toUUID(?)", retention.TeamID).
+		Where("app_id = toUUID(?)", retention.AppID).
+		Where("timestamp >= "+dateTime64Expr, dateTime64Arg(window.start)).
+		Where("timestamp < "+dateTime64Expr, dateTime64Arg(window.end))
+
+	err = server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...)
+	stmt.Close()
+
+	return len(keys), malformed, err
+}
+
+// fetchAttachmentKeys returns the attachment object keys of an app's events inside
+// the window & the number of rows skipped for malformed attachments JSON.
+func fetchAttachmentKeys(ctx context.Context, retention AppRetention, window eventWindow) (keys []string, malformed int, err error) {
+	stmt := sqlf.
+		Select("attachments").
+		From("events").
+		Where("team_id = toUUID(?)", retention.TeamID).
+		Where("app_id = toUUID(?)", retention.AppID).
+		Where("timestamp >= "+dateTime64Expr, dateTime64Arg(window.start)).
+		Where("timestamp < "+dateTime64Expr, dateTime64Arg(window.end)).
+		Where("attachments not in ('', '[]')")
+
+	rows, err := server.Server.ChPool.Query(ctx, stmt.String(), stmt.Args()...)
+	stmt.Close()
+	if err != nil {
+		return nil, malformed, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var attachmentsJSON string
+		if err := rows.Scan(&attachmentsJSON); err != nil {
+			return nil, malformed, err
+		}
+
+		rowKeys, err := parseAttachmentKeys(attachmentsJSON)
+		if err != nil {
+			fmt.Printf("Failed to unmarshal attachment JSON for app id %q: %v\n", retention.AppID, err)
+			malformed++
+			continue
+		}
+		keys = append(keys, rowKeys...)
+	}
+
+	return keys, malformed, rows.Err()
+}
+
+// parseAttachmentKeys returns the object keys in an attachments JSON array.
+func parseAttachmentKeys(attachmentsJSON string) (keys []string, err error) {
+	var attachments []Attachment
+	if err := json.Unmarshal([]byte(attachmentsJSON), &attachments); err != nil {
+		return nil, fmt.Errorf("unmarshal attachments %q: %w", attachmentsJSON, err)
+	}
+
 	for _, at := range attachments {
 		keys = append(keys, at.Key)
 	}
-	return
+
+	return keys, nil
+}
+
+// keyDeleter deletes attachment object keys from the object store.
+type keyDeleter func(ctx context.Context, keys []string) error
+
+// newKeyDeleter creates the object store client once & returns its deleter with a func that closes it.
+func newKeyDeleter(ctx context.Context) (deleter keyDeleter, closeFn func(), err error) {
+	config := server.Server.Config
+	if !config.IsCloud() {
+		client := objstore.CreateS3Client(ctx, config.AttachmentsAccessKey, config.AttachmentsSecretAccessKey, config.AttachmentsBucketRegion, config.AWSEndpoint)
+		deleter = func(ctx context.Context, keys []string) error {
+			return deleteS3Attachments(ctx, client, config.AttachmentsBucket, keys)
+		}
+		return deleter, func() {}, nil
+	}
+
+	client, err := objstore.CreateGCSClient(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %w", ErrAttachmentDeleteFailure, err)
+	}
+
+	deleter = func(ctx context.Context, keys []string) error {
+		return deleteGCSAttachments(ctx, client, config.AttachmentsBucket, keys)
+	}
+	closeFn = func() {
+		if err := client.Close(); err != nil {
+			fmt.Printf("Failed to close storage client: %v\n", err)
+		}
+	}
+
+	return deleter, closeFn, nil
 }
 
 // s3DeleteAPI is the S3 client surface used to delete objects.
@@ -731,31 +822,116 @@ func deleteS3Batch(ctx context.Context, api s3DeleteAPI, bucket string, keys []s
 	return nil
 }
 
-// deleteGCSAttachments deletes keys from GCS & treats missing objects as deleted.
-func deleteGCSAttachments(ctx context.Context, bucket string, keys []string) (err error) {
-	client, err := objstore.CreateGCSClient(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrAttachmentDeleteFailure, err)
-	}
-
-	defer func() {
-		if err := client.Close(); err != nil {
-			fmt.Printf("Failed to close storage client: %v\n", err)
-		}
-	}()
-
-	var failed []string
-	for _, key := range keys {
-		if err := client.Bucket(bucket).Object(key).Delete(ctx); err != nil && !errors.Is(err, storage.ErrObjectNotExist) {
+// deleteGCSAttachments deletes keys from GCS with retries on transient errors & treats missing objects as deleted.
+func deleteGCSAttachments(ctx context.Context, client *storage.Client, bucket string, keys []string) (err error) {
+	del := func(ctx context.Context, key string) error {
+		obj := client.Bucket(bucket).Object(key).Retryer(storage.WithPolicy(storage.RetryAlways), storage.WithMaxAttempts(5))
+		if err := obj.Delete(ctx); err != nil && !errors.Is(err, storage.ErrObjectNotExist) {
 			fmt.Printf("Failed to delete attachment %q: %v\n", key, err)
-			failed = append(failed, key)
+			return err
 		}
+		return nil
 	}
 
-	if len(failed) > 0 {
-		return fmt.Errorf("%w: %d attachments failed, first key %q", ErrAttachmentDeleteFailure, len(failed), failed[0])
+	failed, firstKey, skipped := deleteKeysConcurrently(ctx, keys, gcsDeleteConcurrency, del)
+	if failed > 0 || skipped > 0 {
+		return fmt.Errorf("%w: %d attachments failed, %d skipped, first key %q", ErrAttachmentDeleteFailure, failed, skipped, firstKey)
 	}
 	return nil
+}
+
+// deleteOutcome is the result of one key in deleteKeysConcurrently.
+type deleteOutcome uint8
+
+const (
+	outcomeSkipped deleteOutcome = iota
+	outcomeDeleted
+	outcomeFailed
+)
+
+// deleteKeysConcurrently calls del at most once per key with at most limit calls
+// in flight. The first failure cancels the ctx passed to del & stops scheduling.
+// It returns the failure count, the failed key with the lowest index & the number
+// of keys never attempted. A call that errors with context.Canceled after the
+// abort counts as skipped.
+func deleteKeysConcurrently(ctx context.Context, keys []string, limit int, del func(ctx context.Context, key string) error) (failed int, firstKey string, skipped int) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	outcomes := make([]deleteOutcome, len(keys))
+	indexes := make(chan int)
+
+	var wg sync.WaitGroup
+	for range max(1, min(limit, len(keys))) {
+		wg.Go(func() {
+			for i := range indexes {
+				outcomes[i] = deleteOne(ctx, cancel, keys[i], del)
+			}
+		})
+	}
+
+	scheduleIndexes(ctx, len(keys), indexes)
+	close(indexes)
+	wg.Wait()
+
+	return summarizeOutcomes(keys, outcomes)
+}
+
+// deleteOne runs del unless ctx is done & cancels ctx on a real failure.
+// A panic in del counts as a failure & is logged once.
+func deleteOne(ctx context.Context, cancel context.CancelFunc, key string, del func(ctx context.Context, key string) error) deleteOutcome {
+	if ctx.Err() != nil {
+		return outcomeSkipped
+	}
+	err := callDelete(ctx, key, del)
+	if err == nil {
+		return outcomeDeleted
+	}
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return outcomeSkipped
+	}
+	if errors.Is(err, ErrDeletePanic) {
+		fmt.Printf("Failed to delete attachment %q: %v\n", key, err)
+	}
+	cancel()
+	return outcomeFailed
+}
+
+// callDelete calls del & converts a panic into an ErrDeletePanic error.
+func callDelete(ctx context.Context, key string, del func(ctx context.Context, key string) error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%w: panic: %v", ErrDeletePanic, r)
+		}
+	}()
+	return del(ctx, key)
+}
+
+// scheduleIndexes sends 0..n-1 to indexes until ctx is done.
+func scheduleIndexes(ctx context.Context, n int, indexes chan<- int) {
+	for i := range n {
+		select {
+		case indexes <- i:
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// summarizeOutcomes returns the failed & skipped counts & the key of the first failure.
+func summarizeOutcomes(keys []string, outcomes []deleteOutcome) (failed int, firstKey string, skipped int) {
+	for i, o := range outcomes {
+		switch o {
+		case outcomeSkipped:
+			skipped++
+		case outcomeFailed:
+			if failed == 0 {
+				firstKey = keys[i]
+			}
+			failed++
+		}
+	}
+	return failed, firstKey, skipped
 }
 
 // deleteStaleAlerts deletes stale alerts for each
@@ -776,9 +952,7 @@ func deleteStaleAlerts(ctx context.Context, retentions []AppRetention) (failures
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Printf("Successfully deleted stale alerts\n")
-	}
+	fmt.Println(stepMessage("alerts", failures))
 
 	return failures
 }
@@ -810,9 +984,7 @@ func deleteStaleAgentConversations(ctx context.Context, retentions []AppRetentio
 		stmt.Close()
 	}
 
-	if failures < 1 {
-		fmt.Printf("Successfully deleted stale agent conversations\n")
-	}
+	fmt.Println(stepMessage("agent conversations", failures))
 
 	return failures
 }
