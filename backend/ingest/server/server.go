@@ -242,7 +242,7 @@ func NewConfig() *ServerConfig {
 	}
 
 	endpoint := os.Getenv("AWS_ENDPOINT_URL")
-	enforceIngestTimeWindow := os.Getenv("INGEST_ENFORCE_TIME_WINDOW") != ""
+	enforceIngestTimeWindow := os.Getenv("INGEST_ENFORCE_TIME_WINDOW") == "true"
 
 	return &ServerConfig{
 		PG: PostgresConfig{

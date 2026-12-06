@@ -371,6 +371,7 @@ services:
       - attachments-secret-access-key
       - autumn-secret-key
     environment:
+      - INGEST_ENFORCE_TIME_WINDOW=${INGEST_ENFORCE_TIME_WINDOW:-false}
       - BILLING_ENABLED=${BILLING_ENABLED}
       - AUTUMN_SECRET_KEY_FILE=/run/secrets/autumn-secret-key
       - POSTGRES_DSN_FILE=/run/secrets/postgres-dsn
