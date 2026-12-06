@@ -123,5 +123,5 @@ flowchart TD
 | `OTEL_SERVICE_NAME` | No | Service name for OpenTelemetry traces/metrics |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | OTLP collector endpoint |
 | `OTEL_EXPORTER_OTLP_PROTOCOL` | No | OTLP protocol (`grpc` or `http`) |
-| `INGEST_ENFORCE_TIME_WINDOW` | No | Reject events outside the allowed time window |
+| `INGEST_ENFORCE_TIME_WINDOW` | No | No effect in the worker, enforced by the ingest service |
 | `PORT` | No | HTTP port (default: `8086`) |

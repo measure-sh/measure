@@ -9,6 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"backend/libs/ingest"
+
 	"github.com/google/uuid"
 )
 
@@ -1779,5 +1781,25 @@ func TestDartRelevantFrame(t *testing.T) {
 	e := Exception{Framework: FrameworkDart, Exceptions: ExceptionUnits{{}, {}}}
 	if got := e.dartRelevantFrame(); !reflect.DeepEqual(got, Frame{}) {
 		t.Errorf("dartRelevantFrame() = %+v, want zero Frame", got)
+	}
+}
+
+func TestValidateTimeWindowEnforcement(t *testing.T) {
+	ev := EventField{
+		ID:        uuid.New(),
+		AppID:     uuid.New(),
+		Type:      TypeLog,
+		Timestamp: time.Now().Add(-200 * 24 * time.Hour),
+		Attribute: Attribute{OSName: "android"},
+		Log:       &Log{Body: "log line", SeverityText: "info", SeverityNumber: 12},
+	}
+
+	if err := ev.Validate(); err != nil {
+		t.Errorf("expected no error with gate off, got %v", err)
+	}
+
+	err := ev.Validate(ingest.WithEnforceTimeWindow(true))
+	if err == nil || !strings.Contains(err.Error(), "too far in the past") {
+		t.Errorf("expected too far in the past error, got %v", err)
 	}
 }

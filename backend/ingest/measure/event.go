@@ -4,6 +4,7 @@ import (
 	"backend/ingest/server"
 	"backend/libs/bus"
 	"backend/libs/event"
+	"backend/libs/ingest"
 	"backend/libs/objstore"
 	"backend/libs/span"
 	"context"
@@ -658,14 +659,15 @@ func (e eventreq) hasAttachmentUploadInfos() bool {
 }
 
 // validate validates the integrity of each event
-// and corresponding attachments.
-func (e eventreq) validate() error {
+// and corresponding attachments. opts are forwarded
+// to event & span validation.
+func (e eventreq) validate(opts ...ingest.ValidationOptions) error {
 	if len(e.events) < 1 && len(e.spans) < 1 {
 		return fmt.Errorf(`payload must contain at least 1 event or 1 span`)
 	}
 
 	for i := range e.events {
-		if err := e.events[i].Validate(); err != nil {
+		if err := e.events[i].Validate(opts...); err != nil {
 			return err
 		}
 		if err := e.events[i].Attribute.Validate(); err != nil {
@@ -694,7 +696,7 @@ func (e eventreq) validate() error {
 	}
 
 	for i := range e.spans {
-		if err := e.spans[i].Validate(); err != nil {
+		if err := e.spans[i].Validate(opts...); err != nil {
 			return err
 		}
 
@@ -878,7 +880,7 @@ func PutEvents(c *gin.Context) {
 	_, validateReqSpan := ingestReqTracer.Start(ingestReqCtx, "validate")
 	defer validateReqSpan.End()
 
-	if err := eventReq.validate(); err != nil {
+	if err := eventReq.validate(ingest.WithEnforceTimeWindow(server.Server.Config.IngestEnforceTimeWindow)); err != nil {
 		respondPayloadError(c, `failed to validate event request payload`, err)
 		return
 	}
