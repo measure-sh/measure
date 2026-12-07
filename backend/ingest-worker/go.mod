@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	backend/libs v0.0.0
-	cloud.google.com/go/auth v0.24.4
+	cloud.google.com/go/auth v0.24.5
 	cloud.google.com/go/cloudsqlconn v1.27.1
 	cloud.google.com/go/pubsub/v2 v2.9.0
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
