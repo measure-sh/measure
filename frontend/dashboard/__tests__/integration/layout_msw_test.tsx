@@ -44,6 +44,11 @@ if (typeof window.matchMedia === "undefined") {
 
 // --- External dependency mocks ---
 
+jest.mock("@/app/components/analytics/identify_user", () => ({
+  __esModule: true,
+  IdentifyUser: () => null,
+}));
+
 const mockPosthogGroup = jest.fn();
 jest.mock("posthog-js", () => ({
   __esModule: true,

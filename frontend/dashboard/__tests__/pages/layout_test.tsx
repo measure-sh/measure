@@ -86,6 +86,11 @@ jest.mock("@/app/query/hooks", () => ({
 
 // Child components with their own test suites are stubbed out so this
 // suite only exercises the layout's wiring around them.
+jest.mock("@/app/components/analytics/identify_user", () => ({
+  __esModule: true,
+  IdentifyUser: () => null,
+}));
+
 jest.mock("@/app/components/app_breadcrumbs", () => ({
   __esModule: true,
   default: () => <div data-testid="breadcrumbs-mock" />,
