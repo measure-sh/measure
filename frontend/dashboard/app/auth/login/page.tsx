@@ -9,11 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { posthog } from "posthog-js";
 import { use, useEffect, useState } from "react";
-import { determineAcquisitionSource } from "@/app/utils/analytics/acquisition";
-import { getStoredGCLID } from "@/app/utils/analytics/attribution";
-import { getUTMState } from "@/app/utils/analytics/utm";
 import { isCloud } from "@/app/utils/env_utils";
 import { underlineLinkStyle } from "@/app/utils/shared_styles";
 import GitHubSignIn from "./github-sign-in";
@@ -71,35 +67,6 @@ export default function Login(props: {
       const session = await fetchCurrentSession();
       if (session) {
         setSession(session);
-        const utm = getUTMState();
-        const acquisition = determineAcquisitionSource({
-          utm_source: utm?.first_touch_utm_source,
-          utm_medium: utm?.first_touch_utm_medium,
-          utm_campaign: utm?.first_touch_utm_campaign,
-          referrer_domain: utm?.referrer_domain,
-          gclid: getStoredGCLID(),
-        });
-        const email = session.user.email ?? "";
-        const atIdx = email.indexOf("@");
-        const emailDomain = atIdx >= 0 ? email.slice(atIdx + 1) : undefined;
-        posthog.identify(
-          session.user.id,
-          {
-            email,
-            name: session.user.name,
-          },
-          {
-            first_touch_utm_source: utm?.first_touch_utm_source,
-            first_touch_utm_medium: utm?.first_touch_utm_medium,
-            first_touch_utm_campaign: utm?.first_touch_utm_campaign,
-            last_touch_utm_source: utm?.last_touch_utm_source,
-            last_touch_utm_medium: utm?.last_touch_utm_medium,
-            referrer_domain: utm?.referrer_domain,
-            signup_acquisition_source: acquisition.source,
-            signup_is_inbound: acquisition.is_inbound,
-            email_domain: emailDomain,
-          },
-        );
       }
       setLoading(false);
     };

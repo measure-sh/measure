@@ -1,7 +1,7 @@
-import { PostHogProvider } from "@/app/context/posthog";
+import { PostHogProvider, usePostHogReady } from "@/app/context/posthog";
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import "@testing-library/jest-dom";
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 jest.mock("posthog-js", () => ({
   __esModule: true,
@@ -196,5 +196,74 @@ describe("PostHogProvider consent sync", () => {
 
     expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
     expect(posthog.opt_out_capturing).not.toHaveBeenCalled();
+  });
+});
+
+describe("usePostHogReady", () => {
+  function Probe() {
+    return <span data-testid="ready">{String(usePostHogReady())}</span>;
+  }
+
+  function renderProbe() {
+    return render(
+      <PostHogProvider>
+        <Probe />
+      </PostHogProvider>,
+    );
+  }
+
+  const readyText = () => screen.getByTestId("ready").textContent;
+
+  it("is false without measurement consent", async () => {
+    renderProbe();
+
+    await waitFor(() => {
+      expect(posthog.opt_out_capturing).toHaveBeenCalled();
+    });
+    expect(readyText()).toBe("false");
+  });
+
+  it("is true once measurement consent is granted", async () => {
+    mockConsent(["necessary", "measurement"]);
+    renderProbe();
+
+    await waitFor(() => {
+      expect(readyText()).toBe("true");
+    });
+  });
+
+  it("returns to false when consent is revoked", async () => {
+    mockConsent(["necessary", "measurement"]);
+    const { rerender } = renderProbe();
+    await waitFor(() => {
+      expect(readyText()).toBe("true");
+    });
+
+    mockConsent(["necessary"]);
+    rerender(
+      <PostHogProvider>
+        <Probe />
+      </PostHogProvider>,
+    );
+
+    await waitFor(() => {
+      expect(readyText()).toBe("false");
+    });
+  });
+
+  it("stays false when self-hosted", () => {
+    (isCloud as jest.Mock).mockReturnValue(false);
+    mockConsent(["necessary", "measurement"]);
+    renderProbe();
+
+    expect(readyText()).toBe("false");
+  });
+
+  it("stays false without an API key", () => {
+    delete process.env.NEXT_PUBLIC_POSTHOG_API_KEY;
+    mockConsent(["necessary", "measurement"]);
+    renderProbe();
+
+    expect(readyText()).toBe("false");
   });
 });

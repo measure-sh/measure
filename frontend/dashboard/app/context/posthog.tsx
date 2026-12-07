@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { useConsent } from "c15t/next";
 import posthog from "posthog-js";
@@ -14,6 +21,17 @@ const createNoopPostHog = () =>
     init: () => {},
     capture: () => {},
   }) as unknown as typeof posthog;
+
+const PostHogReadyContext = createContext(false);
+
+/**
+ * True once the provider has initialised PostHog & opted in to capturing.
+ * Child effects run before the provider's init/opt-in effect, so identify
+ * calls must wait on this instead of reading consent directly.
+ */
+export function usePostHogReady(): boolean {
+  return useContext(PostHogReadyContext);
+}
 
 export function PostHogProvider({
   children,
@@ -36,6 +54,7 @@ export function PostHogProvider({
 
   const shouldInit = isCloud() && !!apiKey;
   const initializedRef = useRef(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!shouldInit) {
@@ -60,6 +79,8 @@ export function PostHogProvider({
     } else {
       posthog.opt_out_capturing();
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setReady(measurementGranted);
   }, [shouldInit, measurementGranted, apiKey, host, proxyPath]);
 
   const client = useMemo(
@@ -67,5 +88,11 @@ export function PostHogProvider({
     [shouldInit],
   );
 
-  return <PHProvider client={client}>{children}</PHProvider>;
+  return (
+    <PHProvider client={client}>
+      <PostHogReadyContext.Provider value={ready}>
+        {children}
+      </PostHogReadyContext.Provider>
+    </PHProvider>
+  );
 }

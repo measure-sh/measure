@@ -1,5 +1,6 @@
 "use client";
 
+import { IdentifyUser } from "@/app/components/analytics/identify_user";
 import AppBreadcrumbs from "@/app/components/app_breadcrumbs";
 import { Separator } from "@/app/components/separator";
 import {
@@ -406,6 +407,8 @@ export default function DashboardLayout({
             selectedTeam && <UsageThresholdBanner teamId={selectedTeam.id} />
           )}
         </div>
+
+        {!isSandboxTeamId(teamId) && <IdentifyUser />}
 
         <main className="flex justify-center">
           <div className="w-full max-w-400 px-4 md:px-8 xl:px-16 pb-24">

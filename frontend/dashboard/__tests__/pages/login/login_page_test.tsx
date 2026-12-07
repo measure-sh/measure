@@ -7,7 +7,6 @@ import { act, render, screen } from "@testing-library/react";
 
 const mockRouterReplace = jest.fn();
 const mockValidateInvites = jest.fn((_arg?: any) => Promise.resolve());
-const mockPosthogIdentify = jest.fn();
 const mockFetchCurrentSession = jest.fn((...args: any[]) =>
   Promise.resolve(null as any),
 );
@@ -54,10 +53,6 @@ jest.mock("next-themes", () => ({
   useTheme: () => ({ theme: "light", resolvedTheme: "light" }),
 }));
 
-jest.mock("posthog-js", () => ({
-  posthog: { identify: (...args: [...any[]]) => mockPosthogIdentify(...args) },
-}));
-
 let mockIsCloud = false;
 jest.mock("@/app/utils/env_utils", () => ({
   __esModule: true,
@@ -79,7 +74,6 @@ describe("Login Page", () => {
     mockRouterReplace.mockClear();
     mockValidateInvites.mockClear();
     mockValidateInvites.mockResolvedValue(undefined);
-    mockPosthogIdentify.mockClear();
     mockFetchCurrentSession.mockReset();
     mockFetchCurrentSession.mockResolvedValue(null);
     mockResetAllStores.mockClear();
@@ -204,40 +198,6 @@ describe("Login Page", () => {
     });
 
     expect(screen.getByText("Logging in...")).toBeInTheDocument();
-  });
-
-  it("calls posthog.identify when session exists", async () => {
-    mockFetchCurrentSession.mockResolvedValueOnce({
-      user: {
-        id: "user-1",
-        email: "test@example.com",
-        name: "Test User",
-        own_team_id: "team-1",
-      },
-    } as any);
-
-    await act(async () => {
-      render(<Login searchParams={promiseParams({})} />);
-    });
-
-    expect(mockPosthogIdentify).toHaveBeenCalledWith(
-      "user-1",
-      {
-        email: "test@example.com",
-        name: "Test User",
-      },
-      {
-        first_touch_utm_source: undefined,
-        first_touch_utm_medium: undefined,
-        first_touch_utm_campaign: undefined,
-        last_touch_utm_source: undefined,
-        last_touch_utm_medium: undefined,
-        referrer_domain: undefined,
-        signup_acquisition_source: "direct",
-        signup_is_inbound: true,
-        email_domain: "example.com",
-      },
-    );
   });
 
   it("links terms of service and privacy policy in cloud mode", async () => {
