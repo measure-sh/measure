@@ -9,7 +9,7 @@ require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
 	github.com/aws/aws-sdk-go-v2 v1.48.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.116.0
-	github.com/aws/smithy-go v1.28.9
+	github.com/aws/smithy-go v1.28.11
 	github.com/blang/semver/v4 v4.0.0
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/dustin/go-humanize v1.1.0
