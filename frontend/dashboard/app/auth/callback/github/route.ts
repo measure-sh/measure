@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   if (!code) {
     err = "GitHub login failure: no nonce";
     posthog.captureException(err, {
-      source: "github_oauth_callback",
+      properties: { source: "github_oauth_callback" },
     });
     console.log(err);
     return NextResponse.redirect(errRedirectUrl, { status: 302 });
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   if (!state) {
     err = "GitHub login failure: no state";
     posthog.captureException(err, {
-      source: "github_oauth_callback",
+      properties: { source: "github_oauth_callback" },
     });
     console.log(err);
     return NextResponse.redirect(errRedirectUrl, { status: 302 });
@@ -47,7 +47,9 @@ export async function GET(request: Request) {
     const oauthState = state.slice(4);
     if (!isOAuthState(oauthState)) {
       err = "MCP GitHub callback failure: invalid state";
-      posthog.captureException(err, { source: "github_oauth_callback" });
+      posthog.captureException(err, {
+        properties: { source: "github_oauth_callback" },
+      });
       console.log(err);
       return NextResponse.redirect(errRedirectUrl, { status: 302 });
     }
@@ -63,7 +65,9 @@ export async function GET(request: Request) {
 
     if (!mcpRes.ok) {
       err = `MCP GitHub callback failure: ${mcpRes.status}`;
-      posthog.captureException(err, { source: "github_oauth_callback" });
+      posthog.captureException(err, {
+        properties: { source: "github_oauth_callback" },
+      });
       console.log(err);
       return clearMcpBindingCookie(
         NextResponse.redirect(errRedirectUrl, { status: 302 }),
@@ -101,7 +105,7 @@ export async function GET(request: Request) {
       body = await res.json();
     } catch (error) {
       posthog.captureException(error, {
-        source: "github_oauth_callback",
+        properties: { source: "github_oauth_callback" },
       });
       console.error("Error parsing GitHub login error response JSON:", error);
       body = await res.text();
@@ -113,7 +117,7 @@ export async function GET(request: Request) {
       err = `GitHub login failure: post /auth/github returned ${res.status}`;
     }
     posthog.captureException(err, {
-      source: "github_oauth_callback",
+      properties: { source: "github_oauth_callback" },
     });
     console.log(err);
 

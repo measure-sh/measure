@@ -26,9 +26,7 @@ export async function POST(request: Request) {
   let err = "";
   if (!res.ok) {
     err = `Refresh token failure: post /auth/refresh returned ${res.status}`;
-    posthog.captureException(err, {
-      source: "refresh_token",
-    });
+    posthog.captureException(err, { properties: { source: "refresh_token" } });
     console.log(err);
     return NextResponse.redirect(errRedirectUrl, { status: 302 });
   }
@@ -36,9 +34,7 @@ export async function POST(request: Request) {
   const data = await res.json();
   if (data.error) {
     err = `Refresh token failure: post /auth/refresh returned ${data.error}`;
-    posthog.captureException(err, {
-      source: "refresh_token",
-    });
+    posthog.captureException(err, { properties: { source: "refresh_token" } });
     console.log(err);
     return NextResponse.redirect(errRedirectUrl, { status: 302 });
   }

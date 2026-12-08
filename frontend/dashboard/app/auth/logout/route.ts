@@ -23,18 +23,14 @@ export async function DELETE(request: Request) {
   let err = "";
   if (!res.ok) {
     err = `Logout failure: post /auth/signout returned ${res.status}`;
-    posthog.captureException(err, {
-      source: "logout",
-    });
+    posthog.captureException(err, { properties: { source: "logout" } });
     console.log(err);
   }
 
   const data = await res.json();
   if (data.error) {
     err = `Logout failure: post /auth/signout returned ${data.error}`;
-    posthog.captureException(err, {
-      source: "logout",
-    });
+    posthog.captureException(err, { properties: { source: "logout" } });
     console.log(err);
   }
 
