@@ -51,7 +51,9 @@ export async function GET(request: Request) {
       error === "access_denied"
         ? "Installation cancelled"
         : `Slack OAuth error: ${error}`;
-    posthog.captureException(errorMessage, { source: "slack_oauth_callback" });
+    posthog.captureException(errorMessage, {
+      properties: { source: "slack_oauth_callback" },
+    });
     return NextResponse.redirect(
       `${returnUrl}?error=${encodeURIComponent(errorMessage)}`,
       { status: 302 },
@@ -61,7 +63,7 @@ export async function GET(request: Request) {
   if (!code || !state) {
     console.log("Slack OAuth failure: missing code or state");
     posthog.captureException("Slack OAuth failure: missing code or state", {
-      source: "slack_oauth_callback",
+      properties: { source: "slack_oauth_callback" },
     });
     return NextResponse.redirect(
       `${returnUrl}?error=${encodeURIComponent("Could not connect Slack workspace")}`,
@@ -87,7 +89,9 @@ export async function GET(request: Request) {
     const errorMessage = serverErrorMessage
       ? `${baseErrorMessage}: ${serverErrorMessage}`
       : baseErrorMessage;
-    posthog.captureException(errorMessage, { source: "slack_oauth_callback" });
+    posthog.captureException(errorMessage, {
+      properties: { source: "slack_oauth_callback" },
+    });
     console.error(errorMessage);
     return NextResponse.redirect(
       `${returnUrl}?error=${encodeURIComponent(errorMessage)}`,

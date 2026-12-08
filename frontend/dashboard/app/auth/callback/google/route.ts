@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   if (!code) {
     err = "Google login failure: no code";
     posthog.captureException(err, {
-      source: "google_oauth_callback",
+      properties: { source: "google_oauth_callback" },
     });
     console.log(err);
     return NextResponse.redirect(errRedirectUrl, { status: 302 });
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   if (!state) {
     err = "Google login failure: no state";
     posthog.captureException(err, {
-      source: "google_oauth_callback",
+      properties: { source: "google_oauth_callback" },
     });
     console.log(err);
     return NextResponse.redirect(errRedirectUrl, { status: 302 });
@@ -47,7 +47,9 @@ export async function GET(request: Request) {
     const oauthState = state.slice(4);
     if (!isOAuthState(oauthState)) {
       err = "MCP Google callback failure: invalid state";
-      posthog.captureException(err, { source: "google_oauth_callback" });
+      posthog.captureException(err, {
+        properties: { source: "google_oauth_callback" },
+      });
       console.log(err);
       return NextResponse.redirect(errRedirectUrl, { status: 302 });
     }
@@ -63,7 +65,9 @@ export async function GET(request: Request) {
 
     if (!mcpRes.ok) {
       err = `MCP Google callback failure: ${mcpRes.status}`;
-      posthog.captureException(err, { source: "google_oauth_callback" });
+      posthog.captureException(err, {
+        properties: { source: "google_oauth_callback" },
+      });
       console.log(err);
       return clearMcpBindingCookie(
         NextResponse.redirect(errRedirectUrl, { status: 302 }),
@@ -111,7 +115,7 @@ export async function GET(request: Request) {
       err = `Google login failure: post /auth/google returned ${res.status}`;
     }
     posthog.captureException(err, {
-      source: "google_oauth_callback",
+      properties: { source: "google_oauth_callback" },
     });
     console.log(err);
 
