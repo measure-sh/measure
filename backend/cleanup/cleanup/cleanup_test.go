@@ -17,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/google/uuid"
 )
 
 // sqlf's Close is not idempotent. It nils the statement buffer then hands it
@@ -375,5 +376,43 @@ func TestDeleteKeysConcurrentlyRespectsLimit(t *testing.T) {
 
 	if got := peak.Load(); got != limit {
 		t.Fatalf("peak in flight = %d, want %d", got, limit)
+	}
+}
+
+func TestGroupByThreshold(t *testing.T) {
+	early := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	late := early.AddDate(0, 0, 60)
+	team1, team2 := uuid.New(), uuid.New()
+	app := func(team uuid.UUID, th time.Time) AppRetention {
+		return AppRetention{TeamID: team.String(), AppID: uuid.NewString(), Threshold: th}
+	}
+	a1, a2, a3, a4 := app(team1, late), app(team1, late), app(team2, late), app(team1, early)
+	bad := AppRetention{TeamID: team1.String(), AppID: "nope", Threshold: late}
+
+	tests := []struct {
+		name       string
+		in         []AppRetention
+		size       int
+		thresholds []time.Time
+		apps       []int
+		teams      []int
+	}{
+		{"equal merge, team dedupe", []AppRetention{a1, a2, a3}, 10, []time.Time{late}, []int{3}, []int{2}},
+		{"distinct split, sorted", []AppRetention{a1, a4}, 10, []time.Time{early, late}, []int{1, 1}, []int{1, 1}},
+		{"chunk at limit", []AppRetention{a1, a2, a3}, 2, []time.Time{late, late}, []int{2, 1}, []int{1, 1}},
+		{"bad uuid skipped", []AppRetention{a1, bad}, 10, []time.Time{late}, []int{1}, []int{1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			groups := groupByThresholdChunked(tt.in, tt.size)
+			if len(groups) != len(tt.thresholds) {
+				t.Fatalf("groups = %d, want %d", len(groups), len(tt.thresholds))
+			}
+			for i, g := range groups {
+				if !g.Threshold.Equal(tt.thresholds[i]) || len(g.AppIDs) != tt.apps[i] || len(g.TeamIDs) != tt.teams[i] {
+					t.Fatalf("group %d = %v apps %d teams %d, want %v apps %d teams %d", i, g.Threshold, len(g.AppIDs), len(g.TeamIDs), tt.thresholds[i], tt.apps[i], tt.teams[i])
+				}
+			}
+		})
 	}
 }

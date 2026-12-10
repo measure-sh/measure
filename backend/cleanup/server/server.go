@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"time"
 
 	"backend/libs/secret"
 
@@ -189,6 +190,9 @@ func Init(config *ServerConfig) {
 	chOpts, err := clickhouse.ParseDSN(config.CH.DSN)
 	if err != nil {
 		log.Printf("Unable to parse CH connection string: %v\n", err)
+	}
+	if chOpts != nil {
+		chOpts.ReadTimeout = 30 * time.Minute
 	}
 
 	chPool, err := clickhouse.Open(chOpts)

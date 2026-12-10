@@ -491,3 +491,62 @@ func TestDeleteAppEvents_PreEpochEventsAreDeleted(t *testing.T) {
 	assertEvents(t, app, 1)
 	assertKeys(t, bucket, "p/fresh")
 }
+
+// seedRetentionRows inserts one stale & one fresh row for the app into sessions_index & app_filters.
+func seedRetentionRows(t *testing.T, app testApp) {
+	t.Helper()
+	ctx := context.Background()
+	r := app.retention
+	for _, ts := range []time.Time{r.Threshold.Add(-time.Hour), r.Threshold.Add(time.Hour)} {
+		err := th.ChConn.Exec(ctx, "INSERT INTO sessions_index (team_id, app_id, session_id, first_event_timestamp, last_event_timestamp) VALUES (?, ?, ?, ?, ?)",
+			r.TeamID, r.AppID, uuid.NewString(), ts, ts)
+		if err != nil {
+			t.Fatalf("seed sessions_index: %v", err)
+		}
+		err = th.ChConn.Exec(ctx, "INSERT INTO app_filters (team_id, app_id, end_of_month) VALUES (?, ?, ?)", r.TeamID, r.AppID, ts)
+		if err != nil {
+			t.Fatalf("seed app_filters: %v", err)
+		}
+	}
+}
+
+// countRows counts the app's rows in table at or after its threshold & before it.
+func countRows(t *testing.T, table, col string, app testApp) (fresh, stale uint64) {
+	t.Helper()
+	q := fmt.Sprintf("SELECT countIf(%[1]s >= ?), countIf(%[1]s < ?) FROM %[2]s WHERE app_id = ?", col, table)
+	err := th.ChConn.QueryRow(context.Background(), q, app.retention.Threshold, app.retention.Threshold, app.retention.AppID).Scan(&fresh, &stale)
+	if err != nil {
+		t.Fatalf("count %s: %v", table, err)
+	}
+	return fresh, stale
+}
+
+func TestDeleteStaleRows_GroupedPerThreshold(t *testing.T) {
+	setupEnv(t)
+	now := time.Now().UTC()
+	apps := []testApp{newApp(t, now, 30), newApp(t, now, 30), newApp(t, now, 90)}
+	var retentions []AppRetention
+	for _, a := range apps {
+		seedRetentionRows(t, a)
+		retentions = append(retentions, a.retention)
+	}
+
+	groups := groupByThreshold(retentions)
+	if len(groups) != 2 {
+		t.Fatalf("groups = %d, want 2", len(groups))
+	}
+	tables := []staleTable{staleTables[0], staleTables[7]}
+	for _, st := range tables {
+		if f := deleteStaleRows(context.Background(), st, groups); f != 0 {
+			t.Fatalf("%s failures = %d", st.table, f)
+		}
+	}
+
+	for i, a := range apps {
+		for _, st := range tables {
+			if fresh, stale := countRows(t, st.table, st.column, a); fresh != 1 || stale != 0 {
+				t.Fatalf("app %d %s fresh = %d stale = %d, want 1 & 0", i, st.table, fresh, stale)
+			}
+		}
+	}
+}

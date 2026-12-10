@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/google/uuid"
 	"github.com/leporo/sqlf"
+	"golang.org/x/time/rate"
 )
 
 // ErrAttachmentDeleteFailure is returned when attachment objects could not be deleted.
@@ -27,7 +28,10 @@ var ErrAttachmentDeleteFailure = errors.New("attachment delete failure")
 var ErrDeletePanic = errors.New("attachment delete panicked")
 
 // gcsDeleteConcurrency is the max number of GCS object deletes in flight.
-const gcsDeleteConcurrency = 16
+const gcsDeleteConcurrency = 128
+
+// gcsDeleteRate is the max GCS object deletes per second across a run.
+const gcsDeleteRate = 500
 
 // s3DeleteBatchSize is the S3 DeleteObjects per-request key limit.
 const s3DeleteBatchSize = 1000
@@ -76,47 +80,10 @@ func DeleteStaleData(ctx context.Context) {
 		return
 	}
 
-	// delete event filters
-	failures += deleteEventFilters(ctx, appRetentions)
-
-	// delete event metrics
-	failures += deleteEventMetrics(ctx, appRetentions)
-
-	// delete span filters
-	failures += deleteSpanFilters(ctx, appRetentions)
-
-	// delete span metrics
-	failures += deleteSpanMetrics(ctx, appRetentions)
-
-	// delete user defined attributes
-	failures += deleteUserDefAttrs(ctx, appRetentions)
-
-	// delete span user defined attributes
-	failures += deleteSpanUserDefAttrs(ctx, appRetentions)
-
-	// delete bug reports
-	failures += deleteBugReports(ctx, appRetentions)
-
-	// delete sessions index
-	failures += deleteSessionsIndex(ctx, appRetentions)
-
-	// delete sessions
-	failures += deleteSessions(ctx, appRetentions)
-
-	// delete analytics events
-	failures += deleteAnalyticsEvents(ctx, appRetentions)
-
-	// delete spans
-	failures += deleteSpans(ctx, appRetentions)
-
-	// delete http events
-	failures += deleteHttpEvents(ctx, appRetentions)
-
-	// delete http metrics
-	failures += deleteHttpMetrics(ctx, appRetentions)
-
-	// delete url patterns
-	failures += deleteUrlPatterns(ctx, appRetentions)
+	groups := groupByThreshold(appRetentions)
+	for _, t := range staleTables {
+		failures += deleteStaleRows(ctx, t, groups)
+	}
 
 	// delete events and attachments
 	failures += deleteEventsAndAttachments(ctx, appRetentions)
@@ -223,169 +190,111 @@ func deleteStaleInvites(ctx context.Context) int {
 	return 0
 }
 
-// deleteEventFilters deletes stale event filters for each
-// app's retention threshold.
-func deleteEventFilters(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("app_filters").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("end_of_month < ?", retention.Threshold)
+// appDeleteChunk is the max number of apps bound into one ClickHouse DELETE.
+const appDeleteChunk = 500
 
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale event filters for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("event filters", failures))
-
-	return failures
+// retentionGroup is a set of apps sharing one retention threshold.
+type retentionGroup struct {
+	Threshold time.Time
+	TeamIDs   []uuid.UUID
+	AppIDs    []uuid.UUID
 }
 
-// deleteEventMetrics deletes stale event metrics for each
-// app's retention threshold.
-func deleteEventMetrics(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("app_metrics").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale event metrics for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("event metrics", failures))
-
-	return failures
+// staleTable names a ClickHouse table & the column compared to the threshold.
+type staleTable struct {
+	table  string
+	column string
+	what   string
 }
 
-// deleteSpanFilters deletes stale span filters for each
-// app's retention threshold.
-func deleteSpanFilters(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("span_filters").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("end_of_month < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale span filters for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("span filters", failures))
-
-	return failures
+// staleTables lists the ClickHouse tables cleaned per retention group in order.
+var staleTables = []staleTable{
+	{"app_filters", "end_of_month", "event filters"},
+	{"app_metrics", "timestamp", "event metrics"},
+	{"span_filters", "end_of_month", "span filters"},
+	{"span_metrics", "timestamp", "span metrics"},
+	{"user_def_attrs", "timestamp", "user defined attributes"},
+	{"span_user_def_attrs", "timestamp", "span user defined attributes"},
+	{"bug_reports", "timestamp", "bug reports"},
+	{"sessions_index", "first_event_timestamp", "sessions index"},
+	{"sessions", "first_event_timestamp", "sessions"},
+	{"analytics_events", "timestamp", "analytics events"},
+	{"spans", "start_time", "spans"},
+	{"http_events", "timestamp", "http events"},
+	{"http_metrics", "timestamp", "http metrics"},
+	{"url_patterns", "updated_at", "url patterns"},
 }
 
-// deleteSpanMetrics deletes stale span metrics for each
-// app's retention threshold.
-func deleteSpanMetrics(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("span_metrics").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale span metrics for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("span metrics", failures))
-
-	return failures
+// groupByThreshold groups apps by identical threshold sorted ascending
+// & splits each group into chunks of at most appDeleteChunk apps.
+func groupByThreshold(retentions []AppRetention) (groups []retentionGroup) {
+	return groupByThresholdChunked(retentions, appDeleteChunk)
 }
 
-// deleteUserDefAttrs deletes stale user defined attributes
-// for each app's retention threshold.
-func deleteUserDefAttrs(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("user_def_attrs").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale user defined attributes for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
+// groupByThresholdChunked is groupByThreshold with an explicit chunk size.
+func groupByThresholdChunked(retentions []AppRetention, size int) (groups []retentionGroup) {
+	type pair struct{ team, app uuid.UUID }
+	byThreshold := map[time.Time][]pair{}
+	for _, r := range retentions {
+		p, ok := parsePair(r)
+		if !ok {
 			continue
 		}
-
-		stmt.Close()
+		byThreshold[r.Threshold] = append(byThreshold[r.Threshold], pair{p[0], p[1]})
 	}
 
-	fmt.Println(stepMessage("user defined attributes", failures))
+	thresholds := make([]time.Time, 0, len(byThreshold))
+	for t := range byThreshold {
+		thresholds = append(thresholds, t)
+	}
+	slices.SortFunc(thresholds, func(a, b time.Time) int { return a.Compare(b) })
 
-	return failures
+	for _, t := range thresholds {
+		for chunk := range slices.Chunk(byThreshold[t], size) {
+			g := retentionGroup{Threshold: t}
+			seen := map[uuid.UUID]bool{}
+			for _, p := range chunk {
+				g.AppIDs = append(g.AppIDs, p.app)
+				if seen[p.team] {
+					continue
+				}
+				seen[p.team] = true
+				g.TeamIDs = append(g.TeamIDs, p.team)
+			}
+			groups = append(groups, g)
+		}
+	}
+	return groups
 }
 
-// deleteSpanUserDefAttrs deletes stale span user defined attributes
-// for each app's retention threshold.
-func deleteSpanUserDefAttrs(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("span_user_def_attrs").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale span user defined attributes for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
+// parsePair parses the team & app IDs of r & logs when either is invalid.
+func parsePair(r AppRetention) (ids [2]uuid.UUID, ok bool) {
+	team, err := uuid.Parse(r.TeamID)
+	if err != nil {
+		fmt.Printf("Skipping app id %q: invalid team id %q: %v\n", r.AppID, r.TeamID, err)
+		return ids, false
 	}
-
-	fmt.Println(stepMessage("span user defined attributes", failures))
-
-	return failures
+	app, err := uuid.Parse(r.AppID)
+	if err != nil {
+		fmt.Printf("Skipping app id %q: invalid app id: %v\n", r.AppID, err)
+		return ids, false
+	}
+	return [2]uuid.UUID{team, app}, true
 }
 
-// deleteBugReports deletes stale bug reports for each
-// app's retention threshold.
-func deleteBugReports(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
+// deleteStaleRows deletes rows older than each group's threshold from t
+// & returns the count of failed group deletes.
+func deleteStaleRows(ctx context.Context, t staleTable, groups []retentionGroup) (failures int) {
+	for _, g := range groups {
 		stmt := sqlf.
-			DeleteFrom("bug_reports").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
+			DeleteFrom(t.table).
+			Where("team_id IN ?", g.TeamIDs).
+			Where("app_id IN ?", g.AppIDs).
+			Where(t.column+" < ?", g.Threshold)
 
 		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
 			failures += 1
-			fmt.Printf("Failed to delete stale bug reports for app id %q: %v\n", retention.AppID, err)
+			fmt.Printf("Failed to delete stale %s older than %s for %d apps: %v\n", t.what, g.Threshold.Format(time.RFC3339), len(g.AppIDs), err)
 			stmt.Close()
 			continue
 		}
@@ -393,182 +302,7 @@ func deleteBugReports(ctx context.Context, retentions []AppRetention) (failures 
 		stmt.Close()
 	}
 
-	fmt.Println(stepMessage("bug reports", failures))
-
-	return failures
-}
-
-// deleteSessionsIndex deletes stale sessions index for each
-// app's retention threshold.
-func deleteSessionsIndex(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("sessions_index").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("first_event_timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale sessions index for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("sessions index", failures))
-
-	return failures
-}
-
-// deleteSessions deletes stale sessions for each
-// app's retention threshold.
-func deleteSessions(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("sessions").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("first_event_timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale sessions for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("sessions", failures))
-
-	return failures
-}
-
-// deleteAnalyticsEvents deletes the analytics events that are older than the
-// retention threshold of each app.
-func deleteAnalyticsEvents(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("analytics_events").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale analytics events for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("analytics events", failures))
-
-	return failures
-}
-
-// deleteSpans deletes stale spans for each
-// app's retention threshold.
-func deleteSpans(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("spans").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("start_time < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale spans for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("spans", failures))
-
-	return failures
-}
-
-// deleteHttpEvents deletes stale http events for each
-// app's retention threshold.
-func deleteHttpEvents(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("http_events").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale http events for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("http events", failures))
-
-	return failures
-}
-
-// deleteHttpMetrics deletes stale http metrics for each
-// app's retention threshold.
-func deleteHttpMetrics(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("http_metrics").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("timestamp < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale http metrics for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("http metrics", failures))
-
-	return failures
-}
-
-// deleteUrlPatterns deletes stale url patterns for each
-// app's retention threshold.
-func deleteUrlPatterns(ctx context.Context, retentions []AppRetention) (failures int) {
-	for _, retention := range retentions {
-		stmt := sqlf.
-			DeleteFrom("url_patterns").
-			Where("team_id = toUUID(?)", retention.TeamID).
-			Where("app_id = toUUID(?)", retention.AppID).
-			Where("updated_at < ?", retention.Threshold)
-
-		if err := server.Server.ChPool.Exec(ctx, stmt.String(), stmt.Args()...); err != nil {
-			failures += 1
-			fmt.Printf("Failed to delete stale url patterns for app id %q: %v\n", retention.AppID, err)
-			stmt.Close()
-			continue
-		}
-
-		stmt.Close()
-	}
-
-	fmt.Println(stepMessage("url patterns", failures))
+	fmt.Println(stepMessage(t.what, failures))
 
 	return failures
 }
@@ -774,8 +508,9 @@ func newKeyDeleter(ctx context.Context) (deleter keyDeleter, closeFn func(), err
 		return nil, nil, fmt.Errorf("%w: %w", ErrAttachmentDeleteFailure, err)
 	}
 
+	limiter := rate.NewLimiter(rate.Limit(gcsDeleteRate), 1)
 	deleter = func(ctx context.Context, keys []string) error {
-		return deleteGCSAttachments(ctx, client, config.AttachmentsBucket, keys)
+		return deleteGCSAttachments(ctx, client, config.AttachmentsBucket, keys, limiter)
 	}
 	closeFn = func() {
 		if err := client.Close(); err != nil {
@@ -822,9 +557,12 @@ func deleteS3Batch(ctx context.Context, api s3DeleteAPI, bucket string, keys []s
 	return nil
 }
 
-// deleteGCSAttachments deletes keys from GCS with retries on transient errors & treats missing objects as deleted.
-func deleteGCSAttachments(ctx context.Context, client *storage.Client, bucket string, keys []string) (err error) {
+// deleteGCSAttachments deletes keys from GCS paced by limiter with retries on transient errors & treats missing objects as deleted.
+func deleteGCSAttachments(ctx context.Context, client *storage.Client, bucket string, keys []string, limiter *rate.Limiter) (err error) {
 	del := func(ctx context.Context, key string) error {
+		if err := limiter.Wait(ctx); err != nil {
+			return err
+		}
 		obj := client.Bucket(bucket).Object(key).Retryer(storage.WithPolicy(storage.RetryAlways), storage.WithMaxAttempts(5))
 		if err := obj.Delete(ctx); err != nil && !errors.Is(err, storage.ErrObjectNotExist) {
 			fmt.Printf("Failed to delete attachment %q: %v\n", key, err)
@@ -1025,6 +763,7 @@ func fetchAppRetentions(ctx context.Context) (retentions []AppRetention, failure
 		return
 	}
 
+	now := time.Now().UTC()
 	for rows.Next() {
 		var retention AppRetention
 		var period int
@@ -1035,7 +774,7 @@ func fetchAppRetentions(ctx context.Context) (retentions []AppRetention, failure
 			continue
 		}
 
-		retention.Threshold = time.Now().UTC().AddDate(0, 0, -period)
+		retention.Threshold = now.AddDate(0, 0, -period)
 		retentions = append(retentions, retention)
 	}
 
