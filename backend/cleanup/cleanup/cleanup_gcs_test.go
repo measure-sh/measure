@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"cloud.google.com/go/storage"
+	"golang.org/x/time/rate"
 )
 
 const gcsTestBucket = "bkt"
@@ -115,15 +116,17 @@ func gcsKeys(n int) []string {
 	return keys
 }
 
+func unlimited() *rate.Limiter { return rate.NewLimiter(rate.Inf, 1) }
+
 func always(code int) func(string, int) int { return func(string, int) int { return code } }
 
 func TestGCSDeleteBoundedConcurrency(t *testing.T) {
 	f, client := newFakeGCS(t, gcsDeleteConcurrency, always(http.StatusNoContent))
-	keys := gcsKeys(100)
+	keys := gcsKeys(2 * gcsDeleteConcurrency)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	if err := deleteGCSAttachments(ctx, client, gcsTestBucket, keys); err != nil {
+	if err := deleteGCSAttachments(ctx, client, gcsTestBucket, keys, unlimited()); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range keys {
@@ -144,7 +147,7 @@ func TestGCSDeleteNotFoundIsSuccess(t *testing.T) {
 		}
 		return http.StatusNoContent
 	})
-	if err := deleteGCSAttachments(context.Background(), client, gcsTestBucket, keys); err != nil {
+	if err := deleteGCSAttachments(context.Background(), client, gcsTestBucket, keys, unlimited()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(keys[2]); n != 1 {
@@ -162,7 +165,7 @@ func TestGCSDeleteRetriesTransient503(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := deleteGCSAttachments(ctx, client, gcsTestBucket, keys); err != nil {
+	if err := deleteGCSAttachments(ctx, client, gcsTestBucket, keys, unlimited()); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.count(keys[1]); n != 2 {
@@ -177,7 +180,7 @@ func TestGCSDeleteGivesUpAfterMaxAttempts(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
-	err := deleteGCSAttachments(ctx, client, gcsTestBucket, keys)
+	err := deleteGCSAttachments(ctx, client, gcsTestBucket, keys, unlimited())
 	t.Logf("always-503 key took %v", time.Since(start))
 
 	if !errors.Is(err, ErrAttachmentDeleteFailure) {
@@ -195,7 +198,7 @@ func TestGCSDeleteGivesUpAfterMaxAttempts(t *testing.T) {
 func TestGCSDeleteDecodesSlashKeys(t *testing.T) {
 	keys := []string{"dir/sub/file.gz", "a b/c+d.gz"}
 	f, client := newFakeGCS(t, 0, always(http.StatusNoContent))
-	if err := deleteGCSAttachments(context.Background(), client, gcsTestBucket, keys); err != nil {
+	if err := deleteGCSAttachments(context.Background(), client, gcsTestBucket, keys, unlimited()); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range keys {
@@ -206,13 +209,14 @@ func TestGCSDeleteDecodesSlashKeys(t *testing.T) {
 }
 
 func TestGCSDeleteReturnsOnContextCancel(t *testing.T) {
-	// gate never opens: 16 in flight is never reached with gateAt above the worker count
+	// gate never opens: gateAt is above the worker count
 	f, client := newFakeGCS(t, 1000, always(http.StatusNoContent))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	done := make(chan error, 1)
-	go func() { done <- deleteGCSAttachments(ctx, client, gcsTestBucket, gcsKeys(100)) }()
+	n := 2 * gcsDeleteConcurrency
+	go func() { done <- deleteGCSAttachments(ctx, client, gcsTestBucket, gcsKeys(n), unlimited()) }()
 
 	for f.inflight.Load() < gcsDeleteConcurrency {
 		time.Sleep(5 * time.Millisecond)
@@ -224,8 +228,49 @@ func TestGCSDeleteReturnsOnContextCancel(t *testing.T) {
 		if !errors.Is(err, ErrAttachmentDeleteFailure) {
 			t.Fatalf("err = %v, want ErrAttachmentDeleteFailure", err)
 		}
-		if want := `0 attachments failed, 100 skipped, first key ""`; !strings.Contains(err.Error(), want) {
+		if want := fmt.Sprintf(`0 attachments failed, %d skipped, first key ""`, n); !strings.Contains(err.Error(), want) {
 			t.Fatalf("err = %q, want it to contain %q", err, want)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("deleteGCSAttachments hung after cancel")
+	}
+}
+
+func TestGCSDeleteRateLimited(t *testing.T) {
+	f, client := newFakeGCS(t, 0, always(http.StatusNoContent))
+	keys := gcsKeys(50)
+
+	start := time.Now()
+	if err := deleteGCSAttachments(context.Background(), client, gcsTestBucket, keys, rate.NewLimiter(100, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed < 450*time.Millisecond {
+		t.Fatalf("elapsed = %v, want >= 450ms", elapsed)
+	}
+	for _, k := range keys {
+		if n := f.count(k); n != 1 {
+			t.Fatalf("key %q got %d calls, want 1", k, n)
+		}
+	}
+}
+
+func TestGCSDeleteCancelWhileWaitingOnLimiter(t *testing.T) {
+	_, client := newFakeGCS(t, 0, always(http.StatusNoContent))
+	limiter := rate.NewLimiter(rate.Every(time.Hour), 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	done := make(chan error, 1)
+	n := 2 * gcsDeleteConcurrency
+	go func() { done <- deleteGCSAttachments(ctx, client, gcsTestBucket, gcsKeys(n), limiter) }()
+
+	time.Sleep(200 * time.Millisecond)
+	cancel()
+
+	select {
+	case err := <-done:
+		if want := fmt.Sprintf(`0 attachments failed, %d skipped, first key ""`, n-1); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("err = %v, want it to contain %q", err, want)
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("deleteGCSAttachments hung after cancel")
