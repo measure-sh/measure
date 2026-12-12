@@ -1,0 +1,94 @@
+---
+title: "So long CocoaPods and thanks for all the pods"
+description: "CocoaPods is deprecated and read-only since December 2, 2026. What it got right, what drove us mad and the road ahead with Swift Package Manager."
+date: "2026-12-04"
+image: /blog/assets/cocoapods-deprecated-swift-package-manager-hero.png
+author:
+  name: Abhay Sood
+  avatar: /images/profile_pics/profile_abhay.webp
+tags:
+  - ios
+---
+
+![A Podfile under a glass bell jar on a museum pedestal, with a brass label reading CocoaPods, read-only since December 2026](/blog/assets/cocoapods-deprecated-swift-package-manager-hero.png)
+
+On December 2, 2026, CocoaPods trunk became read-only. Library authors can no longer publish new pods or new versions to CocoaPods, so their updates now ship through Swift Package Manager. `pod install` can still download every pod that's already published, so your app keeps building.
+
+If you've built iOS apps for a while, you've probably run `pod install` more times than you can count (and a few of those were just to see if it would fix something). We've shipped our iOS SDK on CocoaPods since day one, so before we all migrate to Swift Package Manager, it felt right to give CocoaPods a proper send-off.
+
+## Life before the Podfile
+
+Before CocoaPods, you copied a library's source files into your project or added it as a git submodule. Then you followed its README to change build settings by hand. Updating it meant doing all of that again (and hoping the README was still right).
+
+[Eloy Durán](https://github.com/alloy) started CocoaPods in 2011 to fix this. He borrowed the idea from Bundler in the Ruby world. When someone on Hacker News asked why he didn't call it Cocoabeans, he replied, "Starts with 'J' and ends with 'ava' ;)".
+
+## CocoaPods let Xcode do the hard part
+
+Building other people's code is the hardest part of writing a package manager. Every library has its own build settings and often depends on other libraries. CocoaPods sidestepped all of that by letting Xcode do the building.
+
+When you ran `pod install`, CocoaPods put your pods into a `Pods.xcodeproj` and placed it in a workspace next to your app. Xcode then built your pods like any other project.
+
+That's what made adding a library a one-line change in your `Podfile`. Apple didn't give Xcode its own way to add dependencies until Xcode 11 in 2019, when it started supporting Swift packages. For the eight years before that, CocoaPods was, in [Orta Therox](https://orta.io)'s words, "the de-facto way to share code in the iOS and Mac community".
+
+## Was it the .xcworkspace or the .xcodeproj?
+
+Because your pods lived in their own Xcode project, your app only built from the workspace that held both projects. Most of us have opened the `.xcodeproj` out of habit and watched every pod import fail. (It's always the `.xcworkspace`.)
+
+CocoaPods also edited your app's project file. It added build phases that ran its own scripts, for example to copy frameworks into your app. When a new Xcode release changed how those scripts ran, your build broke until CocoaPods shipped a fix. That happened with both Xcode 14.3 and Xcode 15.
+
+When a build broke and nobody knew why, most of us reached for the same three commands:
+
+```sh
+rm -rf Pods ~/Library/Caches/CocoaPods ~/Library/Developer/Xcode/DerivedData
+pod deintegrate
+pod install
+```
+
+## Your iOS build needed Ruby
+
+CocoaPods is written in Ruby, so every Mac that built your app needed a working Ruby setup. The CocoaPods website told you to start with `sudo gem install cocoapods` (and a small voice in your head told you not to use `sudo`).
+
+Ruby also made CocoaPods hard to maintain. As Orta put it, the overlap between people who understand Xcode projects and people who understand complex Ruby projects is "pretty slim".
+
+## When GitHub was the CDN
+
+For years, every podspec ever published lived in a single git repo on GitHub. Running `pod repo update` fetched the latest changes to that repo. Older versions of CocoaPods did that on every `pod install` too. On a new Mac, your first `pod install` cloned the whole repo and sat on this line for minutes:
+
+```
+$ pod install
+Setting up CocoaPods master repo
+```
+
+As the repo grew to hundreds of thousands of commits, `pod repo update` became a good time to make coffee.
+
+By 2016, those fetches kept more than five of GitHub's server CPUs busy around the clock. A GitHub engineer told the maintainers, "Using GitHub as your CDN is not ideal, for anybody involved." In 2019, CocoaPods 1.8 started downloading podspecs from a CDN instead, so you no longer needed a local copy of the repo.
+
+## Swift Package Manager took the long way round
+
+Swift Package Manager builds packages itself instead of handing generated projects to Xcode. Apple had to build that whole system first, so it took four years to get from the announcement in 2015 to Xcode 11 in 2019.
+
+Since then, it has been catching up on the things CocoaPods could already do:
+
+- **Resources and binaries (Swift 5.3, 2020).** Packages can include images and storyboards. They can also ship closed-source SDKs as prebuilt XCFrameworks.
+- **Plugins (Swift 5.6, 2022).** Packages can run tools like code generators during the build. With CocoaPods, that took a custom script phase.
+- **Traits (Swift 6.1, 2025).** Packages can offer optional features that each app turns on. CocoaPods did something similar with subspecs.
+
+The one thing still missing is a central registry like CocoaPods trunk. Xcode fetches every package straight from its git repository. The [Swift Package Index](https://swiftpackageindex.com) joined Apple in June 2026 to build a registry, so that may change soon.
+
+## Migrating from CocoaPods to Swift Package Manager
+
+The maintainers plan to keep every podspec online "as long as GitHub and jsDelivr continue to exist", so there's no rush. New versions of your libraries, with their bug fixes and support for new iOS releases, will only come through Swift Package Manager.
+
+If you use Measure, version 0.18.0 is the last release of our iOS SDK on CocoaPods. These versions add it through Swift Package Manager:
+
+| SDK | Upgrade to | Requires |
+| --- | --- | --- |
+| iOS | 0.19.0 | iOS 15 |
+| Flutter | 0.10.1 | Flutter 3.41 and iOS 15 |
+| React Native | 0.7.0 | React Native 0.75 and iOS 15 |
+
+On Flutter 3.41 to 3.43, run `flutter config --enable-swift-package-manager` first. Flutter 3.44 turns it on by default, so we recommend upgrading. React Native apps keep running `pod install` as before. In Kotlin Multiplatform apps, add the iOS SDK to your iOS app with Swift Package Manager.
+
+The setup guides for [iOS](/docs/getting-started/ios), [Flutter](/docs/getting-started/flutter), [React Native](/docs/getting-started/react-native) and [Kotlin Multiplatform](/docs/getting-started/kotlin-multiplatform) have the full steps.
+
+Once your last pod is gone, you can go back to opening the `.xcodeproj` (your muscle memory will be thrilled).
