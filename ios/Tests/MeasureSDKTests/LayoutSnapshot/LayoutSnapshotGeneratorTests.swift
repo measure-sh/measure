@@ -112,9 +112,7 @@ final class BaseLayoutSnapshotGeneratorTests: XCTestCase {
     func test_ignoredView_childrenAreAlsoExcluded() {
         let window = makeWindow()
         let ignored = FloatingBarHostingViewStub(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-        let child = UILabel(frame: CGRect(x: 0, y: 0, width: 50, height: 20))
-        child.text = "should be excluded"
-        child.accessibilityLabel = "should be excluded"
+        let child = IgnoredChildStub(frame: CGRect(x: 0, y: 0, width: 50, height: 20))
         ignored.addSubview(child)
         window.addSubview(ignored)
 
@@ -124,7 +122,7 @@ final class BaseLayoutSnapshotGeneratorTests: XCTestCase {
         sut.generate(for: window, touchPoint: .zero) { _ in }
 
         let node = mockProcessor.capturedNode
-        XCTAssertFalse(containsLabel("should be excluded", in: node))
+        XCTAssertFalse(containsViewClass("IgnoredChildStub", in: node))
     }
 
     func test_buildSnapshotNode_onlyHitTestedViewIsHighlighted() {
@@ -178,21 +176,34 @@ final class BaseLayoutSnapshotGeneratorTests: XCTestCase {
         assertElementType(UIView(frame: .zero), expected: .container)
     }
 
-    func test_resolveLabel_prefersAccessibilityLabel() {
+    func test_resolveLabel_usesAccessibilityIdentifierOverAccessibilityLabel() {
         let view = UIView(frame: .zero)
-        view.accessibilityLabel = "accessibilityLabel"
-        assertLabel(view, expected: "accessibilityLabel")
+        view.accessibilityIdentifier = "chat_row"
+        view.accessibilityLabel = "Jane Doe, see you at 5"
+        assertLabel(view, expected: "chat_row", excluding: "Jane Doe, see you at 5")
     }
 
-    func test_resolveLabel_fallsBackToClassNameWhenAccessibilityLabelIsNil() {
+    func test_resolveLabel_usesClassNameWhenOnlyAccessibilityLabelIsSet() {
         let view = UIView(frame: .zero)
-        view.accessibilityLabel = nil
+        view.accessibilityLabel = "Jane Doe, see you at 5"
+        assertLabel(view, expected: "UIView", excluding: "Jane Doe, see you at 5")
+    }
+
+    func test_resolveLabel_usesClassNameForLabelWithText() {
+        let label = UILabel(frame: .zero)
+        label.text = "jane@example.com"
+        assertLabel(label, expected: "UILabel", excluding: "jane@example.com")
+    }
+
+    func test_resolveLabel_usesClassNameWhenAccessibilityIdentifierIsNil() {
+        let view = UIView(frame: .zero)
+        view.accessibilityIdentifier = nil
         assertLabel(view, expected: "UIView")
     }
 
-    func test_resolveLabel_fallsBackToClassNameWhenAccessibilityLabelIsEmpty() {
+    func test_resolveLabel_usesClassNameWhenAccessibilityIdentifierIsEmpty() {
         let view = UIView(frame: .zero)
-        view.accessibilityLabel = ""
+        view.accessibilityIdentifier = ""
         assertLabel(view, expected: "UIView")
     }
 }
@@ -255,7 +266,7 @@ private extension BaseLayoutSnapshotGeneratorTests {
         XCTAssertTrue(nodes.contains { $0.type == expected }, file: file, line: line)
     }
 
-    func assertLabel(_ view: UIView, expected: String, file: StaticString = #file, line: UInt = #line) {
+    func assertLabel(_ view: UIView, expected: String, excluding text: String? = nil, file: StaticString = #file, line: UInt = #line) {
         let window = makeWindow()
         view.frame = CGRect(x: 0, y: 0, width: 100, height: 100)
         window.addSubview(view)
@@ -266,6 +277,9 @@ private extension BaseLayoutSnapshotGeneratorTests {
 
         let nodes = allNodes(in: mockProcessor.capturedNode)
         XCTAssertTrue(nodes.contains { $0.label == expected }, file: file, line: line)
+        if let text {
+            XCTAssertFalse(nodes.contains { $0.label.contains(text) }, file: file, line: line)
+        }
     }
 
     func allNodes(in node: SnapshotNode?) -> [SnapshotNode] {
@@ -276,11 +290,8 @@ private extension BaseLayoutSnapshotGeneratorTests {
     func containsViewClass(_ className: String, in node: SnapshotNode?) -> Bool {
         allNodes(in: node).contains { $0.label.contains(className) }
     }
-
-    func containsLabel(_ label: String, in node: SnapshotNode?) -> Bool {
-        allNodes(in: node).contains { $0.label == label }
-    }
 }
 
 private class FloatingBarHostingViewStub: UIView {}
 private class FloatingBarContainerViewStub: UIView {}
+private class IgnoredChildStub: UIView {}

@@ -106,8 +106,8 @@ final class BaseLayoutSnapshotGenerator: LayoutSnapshotGenerator {
     }
 
     private func resolveLabel(for view: UIView) -> String {
-        if let label = view.accessibilityLabel, !label.isEmpty {
-            return label
+        if let identifier = view.accessibilityIdentifier, !identifier.isEmpty {
+            return identifier
         }
 
         return String(describing: type(of: view))
