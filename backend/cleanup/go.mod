@@ -7,7 +7,7 @@ require (
 	cloud.google.com/go/cloudsqlconn v1.27.2
 	cloud.google.com/go/storage v1.71.1
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
-	github.com/aws/aws-sdk-go-v2 v1.48.2
+	github.com/aws/aws-sdk-go-v2 v1.49.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
