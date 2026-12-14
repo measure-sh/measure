@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [ios-v0.19.1] - 2026-12-14
+
+### :bug: Bug fixes
+
+
+- (**ios**): Fix crash when the app backgrounds during an app hang by @adwinross in #5197
+- (**ios**): Use accessibility identifier for layout snapshot labels by @adwinross in #5187
+
 ## [ios-v0.19.0] - 2026-12-03
 
 ### :bug: Bug fixes
@@ -570,6 +578,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (**ios**): Expose API to get current session ID (#1677) by @adwinross in #1677
 - (**ios**): Initial project setup  (#1034) by @adwinross in #1034
 
+[ios-v0.19.1]: https://github.com/measure-sh/measure/compare/ios-v0.19.0..ios-v0.19.1
 [ios-v0.19.0]: https://github.com/measure-sh/measure/compare/ios-v0.18.0..ios-v0.19.0
 [ios-v0.18.0]: https://github.com/measure-sh/measure/compare/ios-v0.17.0..ios-v0.18.0
 [ios-v0.17.0]: https://github.com/measure-sh/measure/compare/ios-v0.16.0..ios-v0.17.0
