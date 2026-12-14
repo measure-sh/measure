@@ -19,7 +19,7 @@ require (
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/spf13/cobra v1.10.2
 	github.com/tidwall/gjson v1.21.3
-	github.com/tidwall/sjson v1.2.11
+	github.com/tidwall/sjson v1.2.12
 	google.golang.org/api v0.317.0
 )
 
