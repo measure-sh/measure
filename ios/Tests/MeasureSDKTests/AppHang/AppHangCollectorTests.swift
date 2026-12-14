@@ -71,6 +71,7 @@ final class AppHangCollectorTests: XCTestCase {
     }
 
     private func startHang(thresholdMs: Number = 2_000, timestamp: Number = 1_000_000) {
+        collector.enable()
         collector.onAppHangStarted(stack: makeStack(), thresholdMs: thresholdMs, timestamp: timestamp)
     }
 
@@ -258,6 +259,7 @@ final class AppHangCollectorTests: XCTestCase {
     /// Without frames a hang says only that the app froze, with nothing to attribute it to and
     /// nothing to fingerprint, so it is dropped rather than stored unactionable.
     func testHangIsDiscardedWhenTheStackCouldNotBeCaptured() {
+        collector.enable()
         collector.onAppHangStarted(stack: nil, thresholdMs: 2_000, timestamp: 1_000_000)
 
         XCTAssertNil(trackedAppHang, "A hang with no stack must not be recorded.")
@@ -266,6 +268,7 @@ final class AppHangCollectorTests: XCTestCase {
     func testHangIsDiscardedWhenTheStackHasNoFrames() {
         let empty = AppHangStack(frames: [], binaryImages: [])
 
+        collector.enable()
         collector.onAppHangStarted(stack: empty, thresholdMs: 2_000, timestamp: 1_000_000)
 
         XCTAssertNil(trackedAppHang, "A hang with an empty stack must not be recorded.")
@@ -274,6 +277,7 @@ final class AppHangCollectorTests: XCTestCase {
     /// A discarded hang leaves nothing pending, so the resolution that follows is a no-op
     /// rather than acting on the previous hang.
     func testADiscardedHangLeavesNothingPending() {
+        collector.enable()
         collector.onAppHangStarted(stack: nil, thresholdMs: 2_000, timestamp: 1_000_000)
 
         collector.onAppHangEnded(durationMs: 3_184)
@@ -564,4 +568,69 @@ final class AppHangCollectorTests: XCTestCase {
         collector.onAppHangEnded(durationMs: 3_184)
         XCTAssertEqual(try XCTUnwrap(resolvedPayload(eventId)).state, .recovered)
     }
+
+    // MARK: - Disabling during a hang
+
+    func testHangIsNotRecorded_whenCollectorIsDisabled() {
+        collector.onAppHangStarted(stack: makeStack(), thresholdMs: 2_000, timestamp: 1_000_000)
+
+        XCTAssertNil(trackedAppHang)
+    }
+
+    func testHangTrackedWhileDisabling_isDeleted() throws {
+        signalProcessor.onTrackAppHang = { [unowned self] eventId in
+            eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: eventId, type: "app_hang", pendingResolution: true))
+            collector.disable()
+        }
+
+        startHang()
+        let eventId = try XCTUnwrap(signalProcessor.trackedAppHangEventId)
+
+        XCTAssertNil(eventStore.getEvents(eventIds: [eventId]))
+
+        collector.onAppHangEnded(durationMs: 3_184)
+        XCTAssertTrue(eventStore.resolvedAppHangs.isEmpty)
+    }
+
+    func testDisableWhileDetectorReportsHangs_doesNotCrashOrDeadlock() {
+        let collector = BaseAppHangCollector(logger: NoopLogger(),
+                                             detector: detector,
+                                             signalProcessor: signalProcessor,
+                                             signalSampler: signalSampler,
+                                             eventStore: eventStore,
+                                             sessionStore: sessionStore,
+                                             configProvider: configProvider,
+                                             crashDataPersistence: crashDataPersistence,
+                                             sysCtl: sysCtl,
+                                             exporter: exporter)
+        let iterations = 100_000
+        let stack = makeStack()
+        let detectorDone = expectation(description: "detector thread finished")
+        let lifecycleDone = expectation(description: "lifecycle thread finished")
+
+        collector.enable()
+        Thread.detachNewThread {
+            for i in 0..<iterations {
+                collector.onAppHangStarted(stack: stack, thresholdMs: 2_000, timestamp: Number(i))
+            }
+            detectorDone.fulfill()
+        }
+        Thread.detachNewThread {
+            for _ in 0..<iterations {
+                collector.disable()
+                collector.enable()
+            }
+            lifecycleDone.fulfill()
+        }
+
+        wait(for: [detectorDone, lifecycleDone], timeout: 60)
+    }
+}
+
+private final class NoopLogger: Logger {
+    let enabled = false
+
+    func log(level: LogLevel, message: String, error: Error?, data: Encodable?) {}
+    func internalLog(level: LogLevel, message: String, error: Error?, data: Encodable?) {}
+    func setLogCallback(_ callback: ((LogLevel, String, Error?) -> Void)?) {}
 }

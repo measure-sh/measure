@@ -12,8 +12,9 @@ import Foundation
 final class UserAttributeProcessor: AttributeProcessor {
     private let measureDispatchQueue: MeasureDispatchQueue
     private let userDefaultStorage: UserDefaultStorage
+    private let lock = NSLock()
     private var userId: String?
-    private var loadedFromDisk = AtomicBool()
+    private var loadedFromDisk = false
 
     init(userDefaultStorage: UserDefaultStorage, measureDispatchQueue: MeasureDispatchQueue) {
         self.userDefaultStorage = userDefaultStorage
@@ -21,30 +22,45 @@ final class UserAttributeProcessor: AttributeProcessor {
     }
 
     func appendAttributes(_ attributes: Attributes) {
-        loadedFromDisk.setTrueIfFalse {
-            userId = userDefaultStorage.getUserId()
-            if let storedUserId = userId, storedUserId.count > ValidationLimits.userId {
-                clearUserId()
-            }
-        }
-        attributes.userId = userId
+        attributes.userId = getUserId()
     }
 
     func setUserId(_ userId: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        updateUserId(userId)
+    }
+
+    func getUserId() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        loadFromDiskIfNeeded()
+        return userId
+    }
+
+    func clearUserId() {
+        lock.lock()
+        defer { lock.unlock() }
+        updateUserId(nil)
+    }
+
+    private func updateUserId(_ userId: String?) {
         self.userId = userId
+        loadedFromDisk = true
         measureDispatchQueue.submit {
             self.userDefaultStorage.setUserId(userId)
         }
     }
 
-    func getUserId() -> String? {
-        return userId
-    }
+    private func loadFromDiskIfNeeded() {
+        guard !loadedFromDisk else { return }
+        loadedFromDisk = true
 
-    func clearUserId() {
-        self.userId = nil
-        measureDispatchQueue.submit {
-            self.userDefaultStorage.setUserId(nil)
+        let storedUserId = userDefaultStorage.getUserId()
+        if let storedUserId, storedUserId.count > ValidationLimits.userId {
+            updateUserId(nil)
+        } else {
+            userId = storedUserId
         }
     }
 }

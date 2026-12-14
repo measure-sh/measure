@@ -27,6 +27,7 @@ final class MockSignalProcessor: SignalProcessor {
     var trackedAppHangSessionId: String?
     var trackedAppHangEventId: String?
     var trackAppHangCallCount = 0
+    var onTrackAppHang: ((String) -> Void)?
 
     func track<T>(data: T, // swiftlint:disable:this function_parameter_count
                   timestamp: Number,
@@ -82,6 +83,7 @@ final class MockSignalProcessor: SignalProcessor {
 
         let eventId = UUID().uuidString
         trackedAppHangEventId = eventId
+        onTrackAppHang?(eventId)
         return eventId
     }
 

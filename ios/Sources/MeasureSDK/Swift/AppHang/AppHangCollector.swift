@@ -28,10 +28,15 @@ final class BaseAppHangCollector: AppHangCollector, AppHangCallbacks {
 
     private var isEnabled = AtomicBool(false)
 
-    private var pendingEventId: String?
-    private var pendingEvent: AppHang?
-    private var pendingTimestamp: Number?
-    private var pendingNeedsReporting = false
+    private struct PendingHang {
+        let eventId: String
+        var event: AppHang
+        let timestamp: Number
+        let needsReporting: Bool
+    }
+
+    private var pendingHang: PendingHang?
+    private let pendingLock = NSLock()
 
     init(logger: Logger,
          detector: AppHangDetector,
@@ -88,14 +93,20 @@ final class BaseAppHangCollector: AppHangCollector, AppHangCallbacks {
     }
 
     func disable() {
+        var didDisable = false
         isEnabled.setFalseIfTrue {
             detector.disable()
+            didDisable = true
+        }
 
+        if didDisable {
             discardPendingHang(reason: "detection was disabled before the hang resolved")
         }
     }
 
     func onAppHangStarted(stack: AppHangStack?, thresholdMs: Number, timestamp: Number) {
+        guard isEnabled.get() else { return }
+
         guard let stack, !stack.frames.isEmpty else {
             logger.log(level: .debug,
                        message: "AppHang: discarding a hang, the stack capture returned no frames.",
@@ -115,55 +126,58 @@ final class BaseAppHangCollector: AppHangCollector, AppHangCallbacks {
 
         let eventId = signalProcessor.trackAppHang(appHang,
                                                    timestamp: timestamp,
-                                                   attributes: crashDataPersistence.attribute,
+                                                   attributes: nil,
                                                    sessionId: crashDataPersistence.sessionId,
                                                    needsReporting: needsReporting)
 
-        pendingEventId = eventId
-        pendingEvent = appHang
-        pendingTimestamp = timestamp
-        pendingNeedsReporting = needsReporting
+        let isStale = withPendingLock { () -> Bool in
+            guard isEnabled.get() else { return true }
+            pendingHang = PendingHang(eventId: eventId,
+                                      event: appHang,
+                                      timestamp: timestamp,
+                                      needsReporting: needsReporting)
+            return false
+        }
+
+        if isStale {
+            eventStore.deleteEvents(eventIds: [eventId])
+        }
     }
 
     func onAppHangHeartbeat(elapsedMs: Number) {
-        guard let eventId = pendingEventId, var appHang = pendingEvent else { return }
+        let pending = withPendingLock { () -> PendingHang? in
+            pendingHang?.event.duration = elapsedMs
+            return pendingHang
+        }
 
-        appHang.duration = elapsedMs
-        pendingEvent = appHang
+        guard let pending, let payload = encode(pending.event) else { return }
 
-        guard let payload = encode(appHang) else { return }
-
-        eventStore.updateAppHangPayload(eventId: eventId, payload: payload)
+        eventStore.updateAppHangPayload(eventId: pending.eventId, payload: payload)
     }
 
     func onAppHangEnded(durationMs: Number) {
-        guard let eventId = pendingEventId, var appHang = pendingEvent, let timestamp = pendingTimestamp else {
+        guard var pending = takePendingHang() else { return }
+
+        pending.event.duration = durationMs
+        pending.event.state = .recovered
+
+        guard let payload = encode(pending.event) else {
+            deleteHang(eventId: pending.eventId, reason: "the resolved payload could not be encoded")
             return
         }
 
-        appHang.duration = durationMs
-        appHang.state = .recovered
-
-        guard let payload = encode(appHang) else {
-            discardPendingHang(reason: "the resolved payload could not be encoded")
-            return
-        }
-
-        eventStore.resolveAppHang(eventId: eventId, payload: payload)
+        eventStore.resolveAppHang(eventId: pending.eventId, payload: payload)
 
         // A hang that is not being reported must not drag a replay window into an export with it.
-        if pendingNeedsReporting && configProvider.appHangReplayEnabled {
-            eventStore.markTimelineForReporting(eventTimestampMillis: timestamp,
+        if pending.needsReporting && configProvider.appHangReplayEnabled {
+            eventStore.markTimelineForReporting(eventTimestampMillis: pending.timestamp,
                                                 durationSeconds: configProvider.appHangTimelineDurationSeconds,
                                                 sessionId: crashDataPersistence.sessionId ?? "")
         }
 
-        let needsExport = pendingNeedsReporting
-
-        clearPendingHang()
         logger.log(level: .debug, message: "AppHang: recorded a recovered hang of \(durationMs)ms.", error: nil, data: nil)
 
-        if needsExport {
+        if pending.needsReporting {
             exporter.export()
         }
     }
@@ -180,22 +194,32 @@ final class BaseAppHangCollector: AppHangCollector, AppHangCallbacks {
     }
 
     private func discardPendingHang(reason: String) {
-        guard let eventId = pendingEventId else { return }
+        guard let pending = takePendingHang() else { return }
 
+        deleteHang(eventId: pending.eventId, reason: reason)
+    }
+
+    private func deleteHang(eventId: String, reason: String) {
         eventStore.deleteEvents(eventIds: [eventId])
-        clearPendingHang()
         logger.log(level: .debug, message: "AppHang: discarded an unresolved hang, \(reason).", error: nil, data: nil)
     }
 
-    private func clearPendingHang() {
-        pendingEventId = nil
-        pendingEvent = nil
-        pendingTimestamp = nil
-        pendingNeedsReporting = false
+    private func takePendingHang() -> PendingHang? {
+        withPendingLock {
+            defer { pendingHang = nil }
+            return pendingHang
+        }
+    }
+
+    private func withPendingLock<T>(_ body: () -> T) -> T {
+        pendingLock.lock()
+        defer { pendingLock.unlock() }
+        return body()
     }
 
     func onConfigLoaded() {
         let currentSessionId = crashDataPersistence.sessionId
+        let pendingEventId = withPendingLock { pendingHang?.eventId }
         let unresolved = eventStore.getUnresolvedAppHangs()
             .filter { $0.sessionId != currentSessionId && $0.id != pendingEventId }
 

@@ -77,4 +77,30 @@ final class UserAttributeProcessorTests: XCTestCase {
 
         XCTAssertEqual(userId, attributes.userId)
     }
+
+    func testSetUserIdWhileAppendingAttributes_doesNotCrash() {
+        let iterations = 100_000
+        let processor = userAttributeProcessor!
+        let setterDone = expectation(description: "setter thread finished")
+        let readerDone = expectation(description: "reader thread finished")
+
+        Thread.detachNewThread {
+            for i in 0..<iterations {
+                if i % 2 == 0 {
+                    processor.setUserId("user-id-long-enough-for-heap-storage-\(i)")
+                } else {
+                    processor.clearUserId()
+                }
+            }
+            setterDone.fulfill()
+        }
+        Thread.detachNewThread {
+            for _ in 0..<iterations {
+                processor.appendAttributes(Attributes())
+            }
+            readerDone.fulfill()
+        }
+
+        wait(for: [setterDone, readerDone], timeout: 60)
+    }
 }

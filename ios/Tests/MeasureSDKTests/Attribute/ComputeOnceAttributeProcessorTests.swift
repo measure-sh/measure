@@ -28,4 +28,33 @@ final class ComputeOnceAttributeProcessorTests: XCTestCase {
 
         XCTAssertEqual(processor.computeAttributesCalledCount, 1)
     }
+
+    func testComputeAttributesIsOnlyCalledOnce_whenAppendedFromManyThreadsAtOnce() {
+        final class SlowComputeOnceAttributeProcessor: BaseComputeOnceAttributeProcessor {
+            private let countLock = NSLock()
+            private var count = 0
+
+            var computeAttributesCalledCount: Int {
+                countLock.lock()
+                defer { countLock.unlock() }
+                return count
+            }
+
+            override func computeAttributes() {
+                countLock.lock()
+                count += 1
+                countLock.unlock()
+                usleep(50_000)
+            }
+            override func updateAttribute(_ attribute: Attributes) {}
+        }
+
+        let processor = SlowComputeOnceAttributeProcessor()
+
+        DispatchQueue.concurrentPerform(iterations: 8) { _ in
+            processor.appendAttributes(Attributes())
+        }
+
+        XCTAssertEqual(processor.computeAttributesCalledCount, 1)
+    }
 }
