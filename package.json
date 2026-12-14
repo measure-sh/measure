@@ -5,7 +5,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.2.2",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3"
+    "lint-staged": "^17.7.0"
   },
   "scripts": {
     "prepare": "husky"
