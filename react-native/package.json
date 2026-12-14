@@ -1,10 +1,10 @@
 {
   "name": "@measuresh/react-native",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "measureIosSdk": {
-    "version": "0.19.0",
+    "version": "0.19.1",
     "spmUrl": "https://github.com/measure-sh/measure.git",
-    "revision": "4f781ccdda428773d3ce55b6814c396edce54d65"
+    "revision": "e03b0171b4ce820903f099f7ab6a630ff86239bf"
   },
   "react-native": "lib/module/index.js",
   "description": "Mobile apps break, get to the root cause faster",

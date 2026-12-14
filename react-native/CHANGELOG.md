@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [rn-v0.7.1] - 2026-12-14
+
+### :bug: Bug fixes
+
+
+- (**rn**): Update Measure iOS SDK to 0.19.1, fixing a crash when the app backgrounds during an app hang (#5197) by @adwinross
+
 ## [rn-v0.7.0] - 2026-12-04
 
 ### :bug: Bug fixes
@@ -15,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### :hammer: Misc
 
 
+- (**rn**): Prepare release 0.7.0 by @adwinross in #5129
 - (**rn**): Remove cocoapods support by @adwinross
 
 ## [rn-v0.6.0] - 2026-11-30
@@ -206,6 +214,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (**rn**): Add exception tracking (#2628) by @adwinross in #2628
 - (**rn**): Add sdk initialization api (#2505) by @adwinross in #2505
 
+[rn-v0.7.1]: https://github.com/measure-sh/measure/compare/rn-v0.7.0..rn-v0.7.1
 [rn-v0.7.0]: https://github.com/measure-sh/measure/compare/rn-v0.6.0..rn-v0.7.0
 [rn-v0.6.0]: https://github.com/measure-sh/measure/compare/rn-v0.5.1..rn-v0.6.0
 [rn-v0.5.1]: https://github.com/measure-sh/measure/compare/rn-v0.5.0..rn-v0.5.1
