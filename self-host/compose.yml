@@ -679,7 +679,7 @@ services:
       - minio-data:/data
 
   dbmate-postgres:
-    image: ghcr.io/amacneil/dbmate:2.38.2
+    image: ghcr.io/amacneil/dbmate:2.39.0
     profiles:
       - migrate
     environment:
@@ -698,7 +698,7 @@ services:
     command: ["migrate"]
 
   dbmate-clickhouse:
-    image: ghcr.io/amacneil/dbmate:2.38.2
+    image: ghcr.io/amacneil/dbmate:2.39.0
     profiles:
       - migrate
     environment:
