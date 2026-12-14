@@ -12,7 +12,10 @@ import Foundation
 /// Generates the network state attributes. These attributes are expected to change during the session.
 /// This class computes the attributes every time appendAttributes is called.
 final class NetworkStateAttributeProcessor: AttributeProcessor {
-    private var cachedAttributes: (type: NetworkType, gen: NetworkGeneration, provider: String)?
+    private typealias NetworkState = (type: NetworkType, gen: NetworkGeneration, provider: String)
+
+    private let lock = NSLock()
+    private var cachedAttributes: NetworkState?
     private var lastUpdateTime: Date?
     private let measureDispatchQueue: MeasureDispatchQueue
 
@@ -21,39 +24,52 @@ final class NetworkStateAttributeProcessor: AttributeProcessor {
     }
 
     func appendAttributes(_ attributes: Attributes) {
-        if cachedAttributes == nil {
-            let newCache = (
-                type: getNetworkType(),
-                gen: getNetworkGeneration(),
-                provider: getNetworkProvider()
-            )
-            cachedAttributes = newCache
-            lastUpdateTime = Date()
-            attributes.networkType = newCache.type
-            attributes.networkGeneration = newCache.gen
-            attributes.networkProvider = newCache.provider
-        } else if let cache = cachedAttributes {
-            attributes.networkType = cache.type
-            attributes.networkGeneration = cache.gen
-            attributes.networkProvider = cache.provider
-        }
+        let state = cachedOrCurrentState()
+        attributes.networkType = state.type
+        attributes.networkGeneration = state.gen
+        attributes.networkProvider = state.provider
 
         measureDispatchQueue.submit { [weak self] in
-            guard let self else { return }
-            if shouldUpdateCache() {
-                cachedAttributes = (
-                    type: getNetworkType(),
-                    gen: getNetworkGeneration(),
-                    provider: getNetworkProvider()
-                )
-                lastUpdateTime = Date()
-            }
+            self?.refreshCacheIfStale()
+        }
+    }
+
+    private func cachedOrCurrentState() -> NetworkState {
+        if let cached = withLock({ cachedAttributes }) {
+            return cached
+        }
+
+        let current = currentState()
+        withLock {
+            cachedAttributes = current
+            lastUpdateTime = Date()
+        }
+        return current
+    }
+
+    private func refreshCacheIfStale() {
+        guard withLock({ shouldUpdateCache() }) else { return }
+
+        let current = currentState()
+        withLock {
+            cachedAttributes = current
+            lastUpdateTime = Date()
         }
     }
 
     private func shouldUpdateCache() -> Bool {
         guard let last = lastUpdateTime else { return true }
         return Date().timeIntervalSince(last) > 10
+    }
+
+    private func currentState() -> NetworkState {
+        (type: getNetworkType(), gen: getNetworkGeneration(), provider: getNetworkProvider())
+    }
+
+    private func withLock<T>(_ body: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return body()
     }
 
     private func getNetworkType() -> NetworkType {

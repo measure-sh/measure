@@ -46,4 +46,27 @@ final class PatchAttributeProcessorTests: XCTestCase {
         XCTAssertEqual("patch-id", attributes.patchId)
         XCTAssertNil(attributes.patchVersion)
     }
+
+    func testSetPatchWhileAppendingAttributes_doesNotCrash() {
+        let iterations = 100_000
+        let processor = patchAttributeProcessor!
+        let setterDone = expectation(description: "setter thread finished")
+        let readerDone = expectation(description: "reader thread finished")
+
+        Thread.detachNewThread {
+            for i in 0..<iterations {
+                processor.setPatch("patch-id-long-enough-for-heap-storage-\(i)",
+                                   patchVersion: "patch-version-long-enough-for-heap-\(i)")
+            }
+            setterDone.fulfill()
+        }
+        Thread.detachNewThread {
+            for _ in 0..<iterations {
+                processor.appendAttributes(Attributes())
+            }
+            readerDone.fulfill()
+        }
+
+        wait(for: [setterDone, readerDone], timeout: 60)
+    }
 }

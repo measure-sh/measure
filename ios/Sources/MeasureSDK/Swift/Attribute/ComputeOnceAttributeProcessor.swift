@@ -19,6 +19,7 @@ protocol ComputeOnceAttributeProcessor {
 /// Implementations should override [computeAttributes, updateAttribute] to compute the attributes and do not need to override [appendAttributes].
 ///
 class BaseComputeOnceAttributeProcessor: AttributeProcessor, ComputeOnceAttributeProcessor {
+    private let computeLock = NSLock()
     private var isComputed = false
 
     func appendAttributes(_ attribute: Attributes) {
@@ -27,6 +28,9 @@ class BaseComputeOnceAttributeProcessor: AttributeProcessor, ComputeOnceAttribut
     }
 
     func warmUp() {
+        computeLock.lock()
+        defer { computeLock.unlock() }
+
         guard !isComputed else { return }
         computeAttributes()
         isComputed = true
