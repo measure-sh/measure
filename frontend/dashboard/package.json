@@ -68,7 +68,7 @@
     "lottie-react": "^3.1.2",
     "lucide-react": "^1.85.0",
     "luxon": "^3.7.2",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "next-themes": "^0.4.6",
     "postcss": "^8.5.34",
     "posthog-js": "^1.456.2",
