@@ -12,13 +12,18 @@ protocol FloatingButtonViewControllerDelegate: AnyObject {
 }
 
 final class FloatingButtonViewController: UIViewController {
+    private enum Corner: CaseIterable {
+        case topLeft, topRight, bottomLeft, bottomRight
+    }
+
     private let button = UIButton(type: .custom)
     private let badgeLabel = UILabel()
     private let screenshotGenerator: ScreenshotGenerator
     private let cancelButton = UIButton(type: .system)
     private let bugReportConfig: BugReportConfig
-    private let bottomSafeArea: CGFloat = 30
-    private let topSafeArea: CGFloat = 60
+    private let buttonSize: CGFloat = 50
+    private let buttonPadding: CGFloat = 16
+    private var buttonCorner: Corner = .bottomRight
     private var attachments = [MsrAttachment]()
     private let configProvider: ConfigProvider
     private let systemFileManager: SystemFileManager
@@ -26,7 +31,10 @@ final class FloatingButtonViewController: UIViewController {
     private var lastKnownBounds: CGRect = .zero
 
     override func loadView() {
-        self.view = FloatingButtonContainerView(cancelButton: cancelButton, floatingButton: button)
+        let view = FloatingButtonContainerView(cancelButton: cancelButton, floatingButton: button)
+        // Follow the window's size, e.g. when a foldable is opened or closed.
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        self.view = view
     }
 
     init(screenshotGenerator: ScreenshotGenerator,
@@ -49,16 +57,8 @@ final class FloatingButtonViewController: UIViewController {
         button.layer.shadowOpacity = 0.8
         button.layer.shadowOffset = .zero
 
-        // Set initial position to bottom right
-        let screenBounds = UIScreen.main.bounds
-        let buttonSize: CGFloat = 50
-        let padding: CGFloat = 16
-        button.frame = CGRect(
-            x: screenBounds.maxX - buttonSize - padding,
-            y: screenBounds.maxY - buttonSize - bottomSafeArea - padding,
-            width: buttonSize,
-            height: buttonSize
-        )
+        // Positioned in the bottom right corner in viewDidLayoutSubviews.
+        button.frame.size = CGSize(width: buttonSize, height: buttonSize)
 
         // Setup badge label
         badgeLabel.backgroundColor = bugReportConfig.colors.badgeColor
@@ -114,8 +114,13 @@ final class FloatingButtonViewController: UIViewController {
         view.addSubview(cancelButton)
         view.addSubview(button)
 
-        // Initial manual layout
-        layoutCancelButton()
+        cancelButton.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            cancelButton.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cancelButton.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            cancelButton.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: bugReportConfig.dimensions.topPadding),
+            cancelButton.heightAnchor.constraint(equalToConstant: 24)
+        ])
 
         // Add gesture recognizers
         let panGesture = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
@@ -175,34 +180,32 @@ final class FloatingButtonViewController: UIViewController {
     }
 
     private func snapToEdge() {
-        let screenBounds = UIScreen.main.bounds
-        let buttonFrame = button.frame
-        let buttonSize = buttonFrame.size
-        let padding: CGFloat = 16
-
-        // Calculate distances to each corner with padding
-        let topLeftDistance = sqrt(pow(buttonFrame.minX - padding, 2) + pow(buttonFrame.minY - (topSafeArea + padding), 2))
-        let topRightDistance = sqrt(pow(screenBounds.maxX - buttonFrame.maxX - padding, 2) + pow(buttonFrame.minY - (topSafeArea + padding), 2))
-        let bottomLeftDistance = sqrt(pow(buttonFrame.minX - padding, 2) + pow(screenBounds.maxY - buttonFrame.maxY - (bottomSafeArea + padding), 2))
-        let bottomRightDistance = sqrt(pow(screenBounds.maxX - buttonFrame.maxX - padding, 2) + pow(screenBounds.maxY - buttonFrame.maxY - (bottomSafeArea + padding), 2))
-
-        // Find the closest corner
-        let minDistance = min(topLeftDistance, topRightDistance, bottomLeftDistance, bottomRightDistance)
+        let origin = button.frame.origin
+        buttonCorner = Corner.allCases.min { first, second in
+            distance(origin, buttonOrigin(for: first)) < distance(origin, buttonOrigin(for: second))
+        } ?? buttonCorner
 
         UIView.animate(withDuration: 0.3) {
-            switch minDistance {
-            case topLeftDistance:
-                self.button.frame.origin = CGPoint(x: padding, y: self.topSafeArea + padding)
-            case topRightDistance:
-                self.button.frame.origin = CGPoint(x: screenBounds.maxX - buttonSize.width - padding, y: self.topSafeArea + padding)
-            case bottomLeftDistance:
-                self.button.frame.origin = CGPoint(x: padding, y: screenBounds.maxY - buttonSize.height - (self.bottomSafeArea + padding))
-            case bottomRightDistance:
-                self.button.frame.origin = CGPoint(x: screenBounds.maxX - buttonSize.width - padding, y: screenBounds.maxY - buttonSize.height - (self.bottomSafeArea + padding))
-            default:
-                break
-            }
+            self.button.frame.origin = self.buttonOrigin(for: self.buttonCorner)
         }
+    }
+
+    private func buttonOrigin(for corner: Corner) -> CGPoint {
+        let area = view.bounds.inset(by: view.safeAreaInsets).insetBy(dx: buttonPadding, dy: buttonPadding)
+        switch corner {
+        case .topLeft:
+            return CGPoint(x: area.minX, y: area.minY)
+        case .topRight:
+            return CGPoint(x: area.maxX - buttonSize, y: area.minY)
+        case .bottomLeft:
+            return CGPoint(x: area.minX, y: area.maxY - buttonSize)
+        case .bottomRight:
+            return CGPoint(x: area.maxX - buttonSize, y: area.maxY - buttonSize)
+        }
+    }
+
+    private func distance(_ first: CGPoint, _ second: CGPoint) -> CGFloat {
+        hypot(first.x - second.x, first.y - second.y)
     }
 
     private func updateBadge() {
@@ -217,35 +220,18 @@ final class FloatingButtonViewController: UIViewController {
         )
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        NotificationCenter.default.addObserver(self, selector: #selector(handleOrientationOrBoundsChange), name: UIDevice.orientationDidChangeNotification, object: nil)
-    }
-
-    @objc private func handleOrientationOrBoundsChange() {
-        DispatchQueue.main.async {
-            self.snapToEdge()
-            self.layoutCancelButton()
-        }
-    }
-
-    private func layoutCancelButton() {
-        let buttonHeight: CGFloat = 24
-        self.cancelButton.frame = CGRect(x: 0,
-                                         y: self.view.safeAreaInsets.top + self.bugReportConfig.dimensions.topPadding,
-                                         width: UIScreen.main.bounds.width,
-                                         height: buttonHeight)
-        self.cancelButton.setNeedsLayout()
-        self.cancelButton.layoutIfNeeded()
-    }
-
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        layoutCancelButton()
+        // Keep the button in its corner when the view is resized, e.g. on rotation or when a foldable is opened.
+        guard view.bounds != lastKnownBounds else { return }
+        lastKnownBounds = view.bounds
+        button.frame.origin = buttonOrigin(for: buttonCorner)
     }
 
-    deinit {
-        NotificationCenter.default.removeObserver(self)
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        lastKnownBounds = .zero
+        view.setNeedsLayout()
     }
 }
 
