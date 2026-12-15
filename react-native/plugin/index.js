@@ -9,18 +9,11 @@ const {
 } = require('@expo/config-plugins');
 const { mergeContents, removeContents } = require('@expo/config-plugins/build/utils/generateCode');
 
-// When installed, this file lives at:
-//   node_modules/@measuresh/react-native/plugin/index.js
-// So the package root is one directory up from __dirname.
-// From the iOS project (ios/) the package is at ../node_modules/@measuresh/react-native.
 const PACKAGE_NAME = '@measuresh/react-native';
-const IOS_POD_PATH = `../node_modules/${PACKAGE_NAME}`;
 
-const MEASURE_POD_TAG = `# ${PACKAGE_NAME}`;
-const MEASURE_POD_LINES = `
-  ${MEASURE_POD_TAG}
-  pod 'MeasureReactNative', :path => '${IOS_POD_PATH}'
-`;
+// Older plugin versions added the pod to the Podfile. Autolinking already adds
+// it, and under pnpm from a different path, which fails `pod install`.
+const LEGACY_POD_LINES = /\n*[ \t]*# @measuresh\/react-native\n[ \t]*pod 'MeasureReactNative', :path => '[^'\n]*'\n/;
 
 const BUNDLE_PHASE_NAME = 'Bundle React Native code and images';
 const UPLOAD_PHASE_NAME = 'Upload Measure Symbol Files';
@@ -149,19 +142,9 @@ function sdkOptionsFor(platform, sdkConfig) {
 
 // ─── iOS: Podfile ────────────────────────────────────────────────────────────
 
-function injectMeasurePods(contents) {
-  if (!contents.includes(MEASURE_POD_TAG)) {
-    return contents.replace(
-      /use_react_native!\([\s\S]*?\)/,
-      (match) => `${match}\n\n${MEASURE_POD_LINES}`
-    );
-  }
-  return contents;
-}
-
 function withMeasureIos(config) {
   return withPodfile(config, (config) => {
-    config.modResults.contents = injectMeasurePods(config.modResults.contents);
+    config.modResults.contents = config.modResults.contents.replace(LEGACY_POD_LINES, '\n');
     return config;
   });
 }
@@ -479,7 +462,6 @@ function withMeasureAppBuildGradle(config, { uploadSymbolsForVariants }) {
 // ─── Android: MainApplication ────────────────────────────────────────────────
 
 const ANDROID_IMPORTS = [
-  'import sh.measure.rn.MeasurePackage',
   'import sh.measure.android.Measure',
   'import sh.measure.android.config.MeasureConfig',
   'import okhttp3.OkHttpClient',
@@ -488,8 +470,6 @@ const ANDROID_IMPORTS = [
   'import sh.measure.android.okhttp.MeasureOkHttpApplicationInterceptor',
   'import sh.measure.android.okhttp.MeasureEventListenerFactory',
 ].join('\n');
-
-const ANDROID_PACKAGE_REGISTRATION = 'packages.add(MeasurePackage())';
 
 const androidMeasureInit = (sdkConfig) => [
   '    Measure.init(',
@@ -520,28 +500,12 @@ function withMeasureMainApplication(config, { sdkConfig, initSdk }) {
       comment: '//',
     }).contents;
 
-    // Register MeasurePackage — supports both the legacy `return packages` pattern
-    // (older RN / Expo) and the newer `PackageList(this).packages.apply {}` pattern
-    // (Expo 56+ / RN 0.85+).
-    if (mod.modResults.contents.includes('PackageList(this).packages.apply')) {
-      mod.modResults.contents = mergeContents({
-        src: mod.modResults.contents,
-        newSrc: '          add(MeasurePackage())',
-        tag: 'measure-package',
-        anchor: /PackageList\(this\)\.packages\.apply\s*\{/,
-        offset: 1,
-        comment: '//',
-      }).contents;
-    } else {
-      mod.modResults.contents = mergeContents({
-        src: mod.modResults.contents,
-        newSrc: `            ${ANDROID_PACKAGE_REGISTRATION}`,
-        tag: 'measure-package',
-        anchor: /return\s+packages/,
-        offset: 0,
-        comment: '//',
-      }).contents;
-    }
+    // Older plugin versions registered MeasurePackage here. Autolinking already
+    // adds it to PackageList, so the second copy is removed.
+    mod.modResults.contents = removeContents({
+      src: mod.modResults.contents,
+      tag: 'measure-package',
+    }).contents;
 
     // Inject Measure.init + OkHttp setup after super.onCreate()
     if (initSdk) {
