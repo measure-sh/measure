@@ -1,6 +1,6 @@
 {
   "name": "@measuresh/react-native",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "measureIosSdk": {
     "version": "0.19.1",
     "spmUrl": "https://github.com/measure-sh/measure.git",
