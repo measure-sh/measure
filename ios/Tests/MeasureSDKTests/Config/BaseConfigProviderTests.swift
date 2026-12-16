@@ -186,24 +186,11 @@ final class ConfigProviderTests: XCTestCase {
         XCTAssertTrue(provider.shouldTrackHttpUrl(url: "https://api.example.com/pathquery=value"))
     }
 
-    func testShouldTrackHttpUrl_blocksDomainFromDefaultBlocklist() {
+    func testShouldTrackHttpUrl_tracksCloudStorageUrls() {
         provider = BaseConfigProvider(defaultConfig: defaultConfig)
 
-        XCTAssertFalse(
-            provider.shouldTrackHttpUrl(
-                url: "https://storage.googleapis.com/msr/file.svg"
-            )
-        )
-    }
-
-    func testShouldTrackHttpUrl_domainBlocklistIsCaseInsensitive() {
-        provider = BaseConfigProvider(defaultConfig: defaultConfig)
-
-        XCTAssertFalse(
-            provider.shouldTrackHttpUrl(
-                url: "https://STORAGE.GOOGLEAPIS.COM/file"
-            )
-        )
+        XCTAssertTrue(provider.shouldTrackHttpUrl(url: "https://storage.googleapis.com/bucket/file.png"))
+        XCTAssertTrue(provider.shouldTrackHttpUrl(url: "https://bucket.s3.amazonaws.com/file.png"))
     }
 
     func testShouldTrackHttpUrl_doesNotBlockOtherDomains() {

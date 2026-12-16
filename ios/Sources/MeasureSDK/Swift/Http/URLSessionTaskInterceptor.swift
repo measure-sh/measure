@@ -31,7 +31,7 @@ final class URLSessionTaskInterceptor {
     }
 
     func urlSessionTask(_ task: URLSessionTask, setState state: URLSessionTask.State) {
-        guard !MSRNetworkInterceptor.isEnabled else { return }
+        guard !MSRNetworkInterceptor.isEnabled, !task.msr_isSdkRequest else { return }
 
         let currentTime = UnsignedNumber(self.timeProvider?.millisTime ?? 0)
         let capturedRequest = task.currentRequest

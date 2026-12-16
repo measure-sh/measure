@@ -22,10 +22,10 @@ final class BaseHttpClient: HttpClient {
     private let session: URLSession
     private let configProvider: ConfigProvider
 
-    init(logger: Logger, configProvider: ConfigProvider) {
+    init(logger: Logger, configProvider: ConfigProvider, sessionConfiguration: URLSessionConfiguration = .default) {
         self.logger = logger
         self.configProvider = configProvider
-        let configuration = URLSessionConfiguration.default
+        let configuration = sessionConfiguration
         configuration.timeoutIntervalForRequest = configProvider.timeoutIntervalForRequest
         self.session = URLSession(configuration: configuration)
     }
@@ -53,6 +53,7 @@ final class BaseHttpClient: HttpClient {
             semaphore.signal()
         }
 
+        task.msr_isSdkRequest = true
         task.resume()
         semaphore.wait()
 
@@ -91,6 +92,7 @@ final class BaseHttpClient: HttpClient {
             semaphore.signal()
         }
 
+        task.msr_isSdkRequest = true
         task.resume()
         semaphore.wait()
 

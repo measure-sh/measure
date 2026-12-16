@@ -109,12 +109,18 @@ private class URLSessionTaskSearch {
 
 private var isHandlingStateKey: UInt8 = 0
 private var startTimeKey: UInt8 = 0
+private var isSdkRequestKey: UInt8 = 0
 private let isHandlingStateSentinel = NSObject()
 
 extension URLSessionTask {
     var msr_startTime: UInt64? { // swiftlint:disable:this identifier_name
         get { objc_getAssociatedObject(self, &startTimeKey) as? UInt64 }
         set { objc_setAssociatedObject(self, &startTimeKey, newValue, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
+    }
+
+    var msr_isSdkRequest: Bool { // swiftlint:disable:this identifier_name
+        get { objc_getAssociatedObject(self, &isSdkRequestKey) as? Bool ?? false }
+        set { objc_setAssociatedObject(self, &isSdkRequestKey, newValue, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
     }
 
     @objc fileprivate func setStateSwizzled(state: URLSessionTask.State) {

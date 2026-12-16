@@ -80,4 +80,35 @@ class HttpClientTests: XCTestCase {
         XCTAssertNil(customHeader!["Authorization"])
         XCTAssertNil(customHeader!["authorization"])
     }
+
+    func testRequests_areMarkedAsSdkRequests() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [SdkRequestRecordingProtocol.self]
+        let client = BaseHttpClient(logger: logger, configProvider: configProvider, sessionConfiguration: configuration)
+        SdkRequestRecordingProtocol.sdkRequestFlags = []
+        let url = URL(string: "https://example.com/upload")!
+
+        _ = client.sendJsonRequest(url: url, method: .put, headers: [:], jsonBody: Data("{}".utf8))
+        _ = client.uploadFile(url: url, method: .put, contentType: "image/png", contentEncoding: nil, headers: [:], fileData: Data([1]))
+
+        XCTAssertEqual(SdkRequestRecordingProtocol.sdkRequestFlags, [true, true])
+    }
+}
+
+private final class SdkRequestRecordingProtocol: URLProtocol {
+    static var sdkRequestFlags: [Bool] = []
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.sdkRequestFlags.append(task?.msr_isSdkRequest ?? false)
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data())
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

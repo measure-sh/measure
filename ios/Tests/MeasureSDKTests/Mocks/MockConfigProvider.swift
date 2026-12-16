@@ -202,7 +202,7 @@ final class MockConfigProvider: ConfigProvider {
             "WWW-Authenticate",
             "X-Api-Key",
          ],
-         httpUrlBlocklist: [String] = ["https://storage.googleapis.com/"]) {
+         httpUrlBlocklist: [String] = []) {
         self.enableLogging = enableLogging
         self.autoStart = autoStart
         self.enableFullCollectionMode = enableFullCollectionMode

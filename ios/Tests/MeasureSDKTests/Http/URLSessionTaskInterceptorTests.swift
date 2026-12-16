@@ -131,6 +131,35 @@ class URLSessionTaskInterceptorTests: XCTestCase {
         }
     }
 
+    func test_urlSessionTask_skipsSdkRequests() {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let appTask = session.dataTask(with: URL(string: uniqueUrl())!)
+        let sdkTask = session.dataTask(with: URL(string: uniqueUrl())!)
+        sdkTask.msr_isSdkRequest = true
+
+        let sdkUrl = sdkTask.currentRequest!.url!.absoluteString
+        let appUrl = appTask.currentRequest!.url!.absoluteString
+        let appRecorded = expectation(description: "app request recorded")
+        let sdkRecorded = expectation(description: "SDK request recorded")
+        sdkRecorded.isInverted = true
+        let callbacks = HttpInterceptorCallbacks()
+        callbacks.httpDataCallback = { data in
+            if data.url == appUrl { appRecorded.fulfill() }
+            if data.url == sdkUrl { sdkRecorded.fulfill() }
+        }
+        interceptor.setHttpInterceptorCallbacks(callbacks)
+        interceptor.setConfigProvider(MockConfigProvider())
+        interceptor.setTimeProvider(MockTimeProvider())
+
+        for task in [sdkTask, appTask] {
+            interceptor.urlSessionTask(task, setState: .running)
+            interceptor.urlSessionTask(task, setState: .completed)
+        }
+
+        wait(for: [appRecorded, sdkRecorded], timeout: 1)
+    }
+
     private func uniqueUrl() -> String {
         "https://example.com/\(UUID().uuidString)"
     }
