@@ -1617,6 +1617,46 @@ func mcpTextResult(text string) *mcpsdk.CallToolResult {
 	}
 }
 
+// mcpListLimit caps the number of rows a list tool returns, keeping each
+// result small enough for the model to read.
+func mcpListLimit(limit int) int {
+	if limit <= 0 {
+		return 10
+	}
+	return min(limit, 30)
+}
+
+func mcpParseID(raw, name string) (uuid.UUID, error) {
+	if raw == "" {
+		return uuid.UUID{}, fmt.Errorf("%s is required", name)
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.UUID{}, fmt.Errorf("%s is not a valid UUID", name)
+	}
+	return id, nil
+}
+
+// mcpResolveWriteAccess checks whether the caller can change data covered by
+// the scope. Every member of an app's team can read its funnels,
+// but only some roles can change them. things is the term used in the error
+// message for the data covered by the scope.
+func (c *Config) mcpResolveWriteAccess(ctx context.Context, rawAppID string, scope measure.Scope, things string) (appID, teamID uuid.UUID, err error) {
+	appID, teamID, err = c.mcpResolveAppAccess(ctx, rawAppID)
+	if err != nil {
+		return uuid.UUID{}, uuid.UUID{}, err
+	}
+	userID, _ := UserIDFromContext(ctx)
+	allowed, err := measure.PerformAuthz(c.Deps.PgPool, userID, teamID.String(), scope)
+	if err != nil {
+		return uuid.UUID{}, uuid.UUID{}, fmt.Errorf("failed to perform authorization: %v", err)
+	}
+	if !allowed {
+		return uuid.UUID{}, uuid.UUID{}, fmt.Errorf("you are not authorized to change %s; ask a team admin for access", things)
+	}
+	return appID, teamID, nil
+}
+
 // mcpResolveAppAccess validates app_id, checks user access, and returns appID + teamID.
 func (c *Config) mcpResolveAppAccess(ctx context.Context, rawAppID string) (uuid.UUID, uuid.UUID, error) {
 	deps := c.Deps
@@ -2772,7 +2812,7 @@ func (c *Config) mcpPrepareJourneySelection(ctx context.Context, rawAppID, nodeI
 		return nil, selection, fmt.Errorf("node_id or a path of two or more node ids is required")
 	}
 	_, _, flt, err := c.mcpPrepareFilter(ctx, filter.JourneysEntity, rawAppID, from, to, filterExpr, func(flt *filter.Filter) {
-		flt.Limit = mcpFunnelLimit(limit)
+		flt.Limit = mcpListLimit(limit)
 		flt.Offset = offset
 	})
 	if err != nil {
@@ -3200,28 +3240,8 @@ func (c *Config) mcpGetNetworkTimeline(ctx context.Context, in mcpGetNetworkTime
 // Funnel tool helpers & handlers
 // --------------------------------------------------------------------------
 
-// mcpFunnelLimit caps how many rows a funnel list tool returns, so one
-// result stays small enough for the model to read.
-func mcpFunnelLimit(limit int) int {
-	if limit <= 0 {
-		return 10
-	}
-	return min(limit, 30)
-}
-
-func mcpParseFunnelID(rawFunnelID string) (uuid.UUID, error) {
-	if rawFunnelID == "" {
-		return uuid.UUID{}, fmt.Errorf("funnel_id is required")
-	}
-	funnelID, err := uuid.Parse(rawFunnelID)
-	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("funnel_id is not a valid UUID")
-	}
-	return funnelID, nil
-}
-
 func (c *Config) mcpLoadFunnel(ctx context.Context, appID uuid.UUID, rawFunnelID string) (measure.Funnel, error) {
-	funnelID, err := mcpParseFunnelID(rawFunnelID)
+	funnelID, err := mcpParseID(rawFunnelID, "funnel_id")
 	if err != nil {
 		return measure.Funnel{}, err
 	}
@@ -3233,24 +3253,6 @@ func (c *Config) mcpLoadFunnel(ctx context.Context, appID uuid.UUID, rawFunnelID
 		return measure.Funnel{}, fmt.Errorf("failed to get funnel: %v", err)
 	}
 	return funnel, nil
-}
-
-// Every member of an app's team can read its funnels, but only some roles can
-// change them.
-func (c *Config) mcpResolveFunnelWriteAccess(ctx context.Context, rawAppID string) (uuid.UUID, error) {
-	appID, teamID, err := c.mcpResolveAppAccess(ctx, rawAppID)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	userID, _ := UserIDFromContext(ctx)
-	allowed, err := measure.PerformAuthz(c.Deps.PgPool, userID, teamID.String(), *measure.ScopeFunnelAll)
-	if err != nil {
-		return uuid.UUID{}, fmt.Errorf("failed to perform authorization: %v", err)
-	}
-	if !allowed {
-		return uuid.UUID{}, fmt.Errorf("you are not authorized to change funnels; ask a team admin for access")
-	}
-	return appID, nil
 }
 
 // mcpFunnelStepResult names the two steps a step tool covered next to its
@@ -3267,7 +3269,7 @@ func mcpFunnelStepResult(funnel measure.Funnel, stepRange measure.FunnelStepRang
 
 func (c *Config) mcpPrepareFunnelStep(ctx context.Context, rawAppID, rawFunnelID string, step *int, from, to, filterExpr string, samplePercent float64, limit, offset int) (measure.Funnel, *filter.Filter, measure.FunnelStepRange, error) {
 	appID, _, flt, err := c.mcpPrepareFilter(ctx, filter.FunnelsEntity, rawAppID, from, to, filterExpr, func(flt *filter.Filter) {
-		flt.Limit = mcpFunnelLimit(limit)
+		flt.Limit = mcpListLimit(limit)
 		flt.Offset = offset
 	})
 	if err != nil {
@@ -3316,7 +3318,7 @@ func (c *Config) mcpGetFunnels(ctx context.Context, in mcpGetFunnelsInput) (*mcp
 	if err != nil {
 		return nil, nil, err
 	}
-	funnels, _, _, err := measure.GetFunnels(ctx, c.Deps.PgPool, appID, in.Search, mcpFunnelLimit(in.Limit), in.Offset)
+	funnels, _, _, err := measure.GetFunnels(ctx, c.Deps.PgPool, appID, in.Search, mcpListLimit(in.Limit), in.Offset)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get funnels: %v", err)
 	}
@@ -3505,7 +3507,7 @@ func (c *Config) mcpGetFunnelStepSessions(ctx context.Context, in mcpGetFunnelSt
 }
 
 func (c *Config) mcpCreateFunnel(ctx context.Context, in mcpCreateFunnelInput) (*mcpsdk.CallToolResult, any, error) {
-	appID, err := c.mcpResolveFunnelWriteAccess(ctx, in.AppID)
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeFunnelAll, "funnels")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -3530,7 +3532,7 @@ func (c *Config) mcpUpdateFunnel(ctx context.Context, in mcpUpdateFunnelInput) (
 	if in.Name == nil && in.Steps == nil && in.ConversionWindowSeconds == nil {
 		return nil, nil, fmt.Errorf("give at least one of name, steps or conversion_window_seconds to change")
 	}
-	appID, err := c.mcpResolveFunnelWriteAccess(ctx, in.AppID)
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeFunnelAll, "funnels")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -3569,11 +3571,11 @@ func (c *Config) mcpUpdateFunnel(ctx context.Context, in mcpUpdateFunnelInput) (
 }
 
 func (c *Config) mcpDeleteFunnel(ctx context.Context, in mcpDeleteFunnelInput) (*mcpsdk.CallToolResult, any, error) {
-	funnelID, err := mcpParseFunnelID(in.FunnelID)
+	funnelID, err := mcpParseID(in.FunnelID, "funnel_id")
 	if err != nil {
 		return nil, nil, err
 	}
-	appID, err := c.mcpResolveFunnelWriteAccess(ctx, in.AppID)
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeFunnelAll, "funnels")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -3591,11 +3593,11 @@ func (c *Config) mcpSetFunnelPinned(ctx context.Context, in mcpSetFunnelPinnedIn
 	if in.Pinned == nil {
 		return nil, nil, fmt.Errorf("pinned is required (true to pin, false to unpin)")
 	}
-	funnelID, err := mcpParseFunnelID(in.FunnelID)
+	funnelID, err := mcpParseID(in.FunnelID, "funnel_id")
 	if err != nil {
 		return nil, nil, err
 	}
-	appID, err := c.mcpResolveFunnelWriteAccess(ctx, in.AppID)
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeFunnelAll, "funnels")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -3624,7 +3626,7 @@ func (c *Config) mcpReorderPinnedFunnels(ctx context.Context, in mcpReorderPinne
 		}
 		funnelIDs[i] = id
 	}
-	appID, err := c.mcpResolveFunnelWriteAccess(ctx, in.AppID)
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeFunnelAll, "funnels")
 	if err != nil {
 		return nil, nil, err
 	}
