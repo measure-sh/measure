@@ -666,7 +666,7 @@ func CreatePersonalTeam(ctx context.Context, pg *pgxpool.Pool, billingEnabled bo
 		return nil, err
 	}
 
-	FireTeamCreatedEvent(ctx, u, team)
+	FireTeamCreatedEvent(ctx, u, team, true)
 
 	return team, nil
 }
@@ -763,7 +763,7 @@ func EnsureDefaultTeam(ctx context.Context, pg *pgxpool.Pool, billingEnabled boo
 		return nil, err
 	}
 
-	FireTeamCreatedEvent(ctx, u, team)
+	FireTeamCreatedEvent(ctx, u, team, true)
 
 	return team, nil
 }

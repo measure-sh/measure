@@ -303,6 +303,9 @@ func TestCreatePersonalTeamRecordsTeamCreated(t *testing.T) {
 		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
 	}
 	props, _ := evt["properties"].(map[string]any)
+	if props["is_default_team"] != true {
+		t.Errorf("is_default_team = %v, want true", props["is_default_team"])
+	}
 	testinfra.ExpectPostHogTeamGroup(t, props, *team.ID)
 }
 
@@ -509,6 +512,9 @@ func TestEnsureDefaultTeamRecordsTeamCreated(t *testing.T) {
 		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
 	}
 	props, _ := evt["properties"].(map[string]any)
+	if props["is_default_team"] != true {
+		t.Errorf("is_default_team = %v, want true", props["is_default_team"])
+	}
 	testinfra.ExpectPostHogTeamGroup(t, props, *team.ID)
 }
 

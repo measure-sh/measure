@@ -82,9 +82,11 @@ func lookupOwnerForAnalytics(ctx context.Context, pg *pgxpool.Pool, teamID uuid.
 	return owner, true
 }
 
-// FireTeamCreatedEvent fires the PostHog `team_created` event after a team
-// is successfully created during signup or via the dashboard.
-func FireTeamCreatedEvent(ctx context.Context, user *User, team *Team) {
+// FireTeamCreatedEvent fires the PostHog `team_created` event after a team is
+// successfully created during signup or from the dashboard. isDefault indicates
+// that the team is the user's personal team, created at signup or when they
+// have no remaining teams.
+func FireTeamCreatedEvent(ctx context.Context, user *User, team *Team, isDefault bool) {
 	if user == nil || user.ID == nil || team == nil || team.ID == nil {
 		return
 	}
@@ -94,9 +96,10 @@ func FireTeamCreatedEvent(ctx context.Context, user *User, team *Team) {
 		teamName = *team.Name
 	}
 	posthog.Capture(*user.ID, "team_created", map[string]any{
-		"schema_version": "v1",
-		"team_id":        teamID,
-		"team_name":      teamName,
+		"schema_version":  "v2",
+		"team_id":         teamID,
+		"team_name":       teamName,
+		"is_default_team": isDefault,
 	}, map[string]string{"team": teamID})
 }
 

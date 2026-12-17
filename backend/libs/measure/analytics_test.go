@@ -26,7 +26,7 @@ func TestFireTeamCreatedEvent(t *testing.T) {
 	teamID := uuid.New()
 	teamName := "Acme"
 
-	FireTeamCreatedEvent(context.Background(), &User{ID: &userID}, &Team{ID: &teamID, Name: &teamName})
+	FireTeamCreatedEvent(context.Background(), &User{ID: &userID}, &Team{ID: &teamID, Name: &teamName}, true)
 	posthog.Close()
 
 	evt, found := stub.FindEvent("team_created")
@@ -37,14 +37,17 @@ func TestFireTeamCreatedEvent(t *testing.T) {
 		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
 	}
 	props, _ := evt["properties"].(map[string]any)
-	if props["schema_version"] != "v1" {
-		t.Errorf("schema_version = %v, want v1", props["schema_version"])
+	if props["schema_version"] != "v2" {
+		t.Errorf("schema_version = %v, want v2", props["schema_version"])
 	}
 	if props["team_id"] != teamID.String() {
 		t.Errorf("team_id = %v, want %s", props["team_id"], teamID)
 	}
 	if props["team_name"] != teamName {
 		t.Errorf("team_name = %v, want %s", props["team_name"], teamName)
+	}
+	if props["is_default_team"] != true {
+		t.Errorf("is_default_team = %v, want true", props["is_default_team"])
 	}
 	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }
