@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/posthog"
+	"backend/testinfra"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -275,6 +278,34 @@ func TestCreatePersonalTeam(t *testing.T) {
 	})
 }
 
+func TestCreatePersonalTeamRecordsTeamCreated(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID := uuid.New().String()
+	seedUser(ctx, t, userID, "ada@example.com")
+
+	team, err := CreatePersonalTeam(ctx, deps.PgPool, false, &User{ID: &userID})
+	if err != nil {
+		t.Fatalf("CreatePersonalTeam: %v", err)
+	}
+	posthog.Close()
+
+	evt, found := stub.FindEvent("team_created")
+	if !found {
+		t.Fatal("team_created event not captured")
+	}
+	if evt["distinct_id"] != userID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	testinfra.ExpectPostHogTeamGroup(t, props, *team.ID)
+}
+
 func TestGetDefaultTeam(t *testing.T) {
 	ctx := context.Background()
 
@@ -452,6 +483,34 @@ func readTeamName(ctx context.Context, t *testing.T, teamID uuid.UUID) string {
 // --------------------------------------------------------------------------
 // GetApps
 // --------------------------------------------------------------------------
+
+func TestEnsureDefaultTeamRecordsTeamCreated(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID := uuid.New().String()
+	seedUser(ctx, t, userID, "teamless@example.com")
+
+	team, err := EnsureDefaultTeam(ctx, deps.PgPool, false, &User{ID: &userID})
+	if err != nil {
+		t.Fatalf("EnsureDefaultTeam: %v", err)
+	}
+	posthog.Close()
+
+	evt, found := stub.FindEvent("team_created")
+	if !found {
+		t.Fatal("team_created event not captured")
+	}
+	if evt["distinct_id"] != userID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	testinfra.ExpectPostHogTeamGroup(t, props, *team.ID)
+}
 
 func TestGetApps(t *testing.T) {
 	ctx := context.Background()

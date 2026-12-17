@@ -14,7 +14,10 @@ import (
 	"backend/ingest-worker/server"
 	"backend/libs/artdump"
 	"backend/libs/event"
+	"backend/libs/inet"
+	"backend/libs/posthog"
 	"backend/libs/span"
+	"backend/testinfra"
 
 	"github.com/google/uuid"
 )
@@ -386,6 +389,55 @@ func TestIngestStacktraceANRStoresNoThreadDump(t *testing.T) {
 	if fingerprint == "" {
 		t.Error("Expected a fingerprint")
 	}
+}
+
+func TestProcessIngestBatchSyncRecordsFirstEventIngested(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	if err := inet.Init(); err != nil {
+		t.Fatalf("inet.Init: %v", err)
+	}
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	teamID := uuid.New()
+	appID := uuid.New()
+	ownerID := uuid.New().String()
+	seedTeam(ctx, t, teamID, "first-ingest-team")
+	th.SeedUser(ctx, t, ownerID, "owner@example.com")
+	th.SeedTeamMembership(ctx, t, teamID.String(), ownerID, "owner")
+	seedApp(ctx, t, appID, teamID, 30)
+	if _, err := th.PgPool.Exec(ctx, `UPDATE apps SET onboarded = false, onboarded_at = null WHERE id = $1`, appID); err != nil {
+		t.Fatalf("mark app not onboarded: %v", err)
+	}
+
+	eventReq, _, _ := makeANRThreadDumpRequest(t, appID, teamID)
+	eventReq.events[0].Attribute.NetworkType = event.NetworkTypeUnknown
+	eventReq.events[0].Attribute.NetworkGeneration = event.NetworkGenerationUnknown
+	batch := IngestBatch{
+		BatchID:  uuid.New().String(),
+		AppID:    appID.String(),
+		TeamID:   teamID.String(),
+		OsName:   "android",
+		ClientIP: "127.0.0.1",
+		Events:   eventReq.events,
+	}
+	if err := processIngestBatchSync(ctx, batch); err != nil {
+		t.Fatalf("processIngestBatchSync: %v", err)
+	}
+	posthog.Close()
+
+	evt, found := stub.FindEvent("first_event_ingested")
+	if !found {
+		t.Fatal("first_event_ingested event not captured")
+	}
+	if evt["distinct_id"] != ownerID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], ownerID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }
 
 func TestEventReqTruncateMessages(t *testing.T) {
