@@ -33,7 +33,7 @@ import DateRangeSelect, {
   isValidDateRange,
   pickDateRange,
   toDateSelection,
-} from "@/app/components/filter_bar/date_range_select";
+} from "@/app/components/date_range_select";
 
 const noStoredRange: DateSelection = {
   dateRange: "",

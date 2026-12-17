@@ -1,7 +1,6 @@
 "use client";
 
 import { type LineCustomCanvasLayer, ResponsiveLineCanvas } from "@nivo/line";
-import { DateTime } from "luxon";
 import React, { useCallback, useMemo } from "react";
 import {
   CHART_DATE_TICK_COUNT,
@@ -23,6 +22,7 @@ import { numberToKMB } from "../utils/number_utils";
 import {
   formatMillisToHumanReadable,
   formatPlotTooltipDate,
+  formatTimeTick,
   getPlotTimeGroupNivoConfig,
   type PlotTimeGroup,
 } from "../utils/time_utils";
@@ -50,20 +50,6 @@ export function formatDurationTick(millis: number) {
   return millis < 1000
     ? `${Number(millis.toFixed(2))}ms`
     : formatMillisToHumanReadable(millis);
-}
-
-// Ticks fall on round times, so each label shows only what changes at its
-// tick: the month for month-grouped ranges, otherwise the date at midnight and
-// the time within a day.
-function formatTimeTick(value: Date, plotTimeGroup: PlotTimeGroup) {
-  const date = DateTime.fromJSDate(value);
-  if (plotTimeGroup === "months") {
-    return date.toFormat("MMM yyyy");
-  }
-  if (date.hour === 0 && date.minute === 0) {
-    return date.toFormat("MMM dd");
-  }
-  return date.toFormat("HH:mm");
 }
 
 function parseRangeDate(value: string | undefined) {

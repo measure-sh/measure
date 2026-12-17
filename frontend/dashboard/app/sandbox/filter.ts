@@ -3,7 +3,7 @@ import type {
   ExprTreeCondition,
   FilterOperator,
 } from "../api/filter_types";
-import { parseFilterExpr } from "../components/filter_bar/parse";
+import { parseFilterExpr } from "../components/dynamic_query/parse";
 import { unitInterval } from "./query";
 import { deviceMemoryTier } from "./device_memory";
 import type { GeneratedEvent, SessionDetail } from "./catalog";

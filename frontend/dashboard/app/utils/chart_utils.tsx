@@ -7,6 +7,8 @@ export const CHART_TICK_PADDING = 8;
 const CHART_AXIS_TITLE_GAP = 42;
 // Fits a four-character count label like "150K".
 export const COUNT_TICK_LABEL_WIDTH = 26;
+// Fits a memory label like "512.0 MB".
+export const MEMORY_TICK_LABEL_WIDTH = 46;
 export const CHART_VALUE_TICK_COUNT = 5;
 export const CHART_DATE_TICK_COUNT = 6;
 // Fits the widest date tick label, "Oct 2026".

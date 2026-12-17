@@ -17,7 +17,7 @@ import DropdownSelect, {
   DropdownSelectType,
 } from "@/app/components/dropdown_select";
 import FilterBar from "@/app/components/filter_bar/filter_bar";
-import { formatFilterExpr } from "@/app/components/filter_bar/parse";
+import { formatFilterExpr } from "@/app/components/dynamic_query/parse";
 import { useFilterPage } from "@/app/components/filter_bar/use_filter_page";
 import { useDateRangeParams } from "@/app/components/funnel/step_list";
 import { SkeletonListPage } from "@/app/components/skeleton";

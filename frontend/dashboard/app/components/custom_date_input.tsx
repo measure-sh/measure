@@ -5,8 +5,8 @@ import { useState } from "react";
 import {
   formatIsoDateForDateTimeInputField,
   isValidTimestamp,
-} from "../../utils/time_utils";
-import { Input } from "../input";
+} from "../utils/time_utils";
+import { Input } from "./input";
 
 export default function CustomDateTimeInput({
   timestamp,

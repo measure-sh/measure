@@ -7,15 +7,13 @@ import {
 } from "@/app/query/hooks";
 import { MemoryStick } from "lucide-react";
 import { useMemo, useState } from "react";
+import { MEMORY_TICK_LABEL_WIDTH } from "../utils/chart_utils";
 import { formatMemoryKilobytes } from "../utils/number_utils";
 import { getPlotTimeGroupForRange } from "../utils/time_utils";
 import EmptyState from "./empty_state";
 import { SkeletonPlot } from "./skeleton";
 import TabSelect from "./tab_select";
 import TimeSeriesPlot from "./time_series_plot";
-
-// Fits a memory label like "512.0 MB".
-const MEMORY_TICK_LABEL_WIDTH = 46;
 
 export default function MemoryUsagePlot({
   startDate,

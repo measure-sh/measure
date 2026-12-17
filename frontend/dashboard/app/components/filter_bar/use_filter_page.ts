@@ -6,7 +6,7 @@ import {
   DateRange,
   toDateSelection,
   type UncheckedDateRange,
-} from "@/app/components/filter_bar/date_range_select";
+} from "@/app/components/date_range_select";
 import type {
   FilterChange,
   FilterSelection,
@@ -14,7 +14,7 @@ import type {
 import {
   customKeyNamesIn,
   parseFilterExpr,
-} from "@/app/components/filter_bar/parse";
+} from "@/app/components/dynamic_query/parse";
 import {
   resolveApp,
   resolveFilters,

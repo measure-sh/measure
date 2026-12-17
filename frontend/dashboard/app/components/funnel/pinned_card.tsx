@@ -22,7 +22,7 @@ import { numberToKMB } from "../../utils/number_utils";
 import { formatMillisToHumanReadable } from "../../utils/time_utils";
 import { Button } from "../button";
 import { Card } from "../card";
-import { DateRange } from "../filter_bar/date_range_select";
+import { DateRange } from "../date_range_select";
 import FunnelSteps from "./steps";
 import Pill from "../pill";
 import {

@@ -1,7 +1,7 @@
 "use client";
 
 import { DateTime, type DurationLikeObject } from "luxon";
-import DropdownSelect, { DropdownSelectType } from "../dropdown_select";
+import DropdownSelect, { DropdownSelectType } from "./dropdown_select";
 import CustomDateTimeInput from "./custom_date_input";
 
 export enum DateRange {

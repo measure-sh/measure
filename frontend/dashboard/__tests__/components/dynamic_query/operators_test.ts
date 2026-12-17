@@ -6,7 +6,7 @@ import {
   operatorTakesTypedText,
   operatorTakesValues,
   valuesAfterOperatorChange,
-} from "@/app/components/filter_bar/operators";
+} from "@/app/components/dynamic_query/operators";
 
 describe("what a condition keeps when its operator changes", () => {
   const versions = [{ text: "1.0" }, { text: "1.1" }, { text: "1.2" }];

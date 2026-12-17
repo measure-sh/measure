@@ -12,8 +12,8 @@ import {
   isRowComplete,
   updateGroup,
   updateRow,
-} from "@/app/components/filter_bar/conditions";
-import { formatFilterExpr } from "@/app/components/filter_bar/parse";
+} from "@/app/components/dynamic_query/conditions";
+import { formatFilterExpr } from "@/app/components/dynamic_query/parse";
 
 function key(name: string, operators: FilterOperator[]): FilterKey {
   return {

@@ -3,7 +3,7 @@ import { DateTime } from "luxon";
 import { handleSandboxRequest } from "@/app/sandbox/handlers";
 import { catalog } from "@/app/sandbox/catalog";
 import type { AppBundle } from "@/app/sandbox/catalog";
-import { formatFilterExpr } from "@/app/components/filter_bar/parse";
+import { formatFilterExpr } from "@/app/components/dynamic_query/parse";
 import type {
   DeviceDurationRow,
   DeviceErrorsRow,

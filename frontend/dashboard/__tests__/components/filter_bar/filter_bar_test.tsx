@@ -67,9 +67,9 @@ jest.mock("@/app/components/filter_bar/app_select", () => ({
   ),
 }));
 
-jest.mock("@/app/components/filter_bar/date_range_select", () => {
+jest.mock("@/app/components/date_range_select", () => {
   const actual = jest.requireActual(
-    "@/app/components/filter_bar/date_range_select",
+    "@/app/components/date_range_select",
   ) as any;
   return {
     __esModule: true,
@@ -105,7 +105,7 @@ jest.mock("@/app/components/filter_bar/date_range_select", () => {
   };
 });
 
-jest.mock("@/app/components/filter_bar/key_picker", () => ({
+jest.mock("@/app/components/dynamic_query/key_picker", () => ({
   __esModule: true,
   default: ({
     keys,
@@ -178,7 +178,7 @@ jest.mock("@/app/components/filter_bar/key_picker", () => ({
   ),
 }));
 
-jest.mock("@/app/components/filter_bar/value_picker", () => ({
+jest.mock("@/app/components/dynamic_query/value_picker", () => ({
   __esModule: true,
   default: ({ selected, onChange, open, onOpenChange, trigger }: any) => (
     <div data-testid="value-picker" data-open={String(open)}>
@@ -216,12 +216,12 @@ jest.mock("@/app/components/filter_bar/value_picker", () => ({
 
 import type { App } from "@/app/api/api_calls";
 import type { FilterKey } from "@/app/api/filter_types";
-import { toDateSelection } from "@/app/components/filter_bar/date_range_select";
+import { toDateSelection } from "@/app/components/date_range_select";
 import FilterBar, {
   type FilterChange,
   type FilterSelection,
 } from "@/app/components/filter_bar/filter_bar";
-import { MAX_CONDITIONS } from "@/app/components/filter_bar/limits";
+import { MAX_CONDITIONS } from "@/app/components/dynamic_query/limits";
 
 const app = (id: string, name: string) => ({ id, name }) as App;
 const apps = [app("app-1", "Checkout"), app("app-2", "Wallet")];
