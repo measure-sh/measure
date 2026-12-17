@@ -329,39 +329,6 @@ const MaxPinnedFunnels = 10
 
 var ErrPinnedFunnelsFull = fmt.Errorf("an app can have at most %d pinned funnels", MaxPinnedFunnels)
 
-// funnelPinsLockClass is the first key of the two-key advisory lock around
-// changes to an app's pinned funnels; the second key is a hash of the app id.
-// The fixed first key keeps these locks apart from advisory locks other
-// features take. It encodes the ASCII letters "msfp" (measure funnel pins).
-const funnelPinsLockClass int32 = 0x6d736670
-
-// withPinsLock runs fn in a transaction that holds the app's pins lock. A pin
-// computes its position from the positions taken so far, and a reorder checks
-// the pinned set before rewriting it, so two changes running at once would
-// each act on a set the other is changing.
-func withPinsLock(ctx context.Context, pg *pgxpool.Pool, appID uuid.UUID, fn func(tx pgx.Tx) error) error {
-	tx, err := pg.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	stmt := sqlf.PostgreSQL.
-		Select("pg_advisory_xact_lock(?::int4, hashtext(?))", funnelPinsLockClass, appID.String())
-	defer stmt.Close()
-
-	lockCtx, lockSpan := startFunnelSpan(ctx, "funnel.pins_lock", appID)
-	_, err = tx.Exec(lockCtx, stmt.String(), stmt.Args()...)
-	endFunnelSpan(lockSpan, err)
-	if err != nil {
-		return err
-	}
-	if err := fn(tx); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
 // GetPinnedFunnels returns an app's pinned funnels in their pinned order.
 func GetPinnedFunnels(ctx context.Context, pg *pgxpool.Pool, appID uuid.UUID) (funnels []Funnel, err error) {
 	ctx, span := startFunnelSpan(ctx, "funnel.pinned", appID)
@@ -431,7 +398,7 @@ func SetFunnelPinned(ctx context.Context, pg *pgxpool.Pool, appID, funnelID uuid
 	}
 	defer stmt.Close()
 
-	err = withPinsLock(ctx, pg, appID, func(tx pgx.Tx) error {
+	err = withPinsLock(ctx, pg, funnelPinsLockClass, "funnel", appID, func(tx pgx.Tx) error {
 		var pinOrder *int
 		err := tx.QueryRow(ctx, pinOrderStmt.String(), pinOrderStmt.Args()...).Scan(&pinOrder)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -490,7 +457,7 @@ func ReorderPinnedFunnels(ctx context.Context, pg *pgxpool.Pool, appID uuid.UUID
 		Where("pin_order is not null")
 	defer reorderStmt.Close()
 
-	if err := withPinsLock(ctx, pg, appID, func(tx pgx.Tx) error {
+	if err := withPinsLock(ctx, pg, funnelPinsLockClass, "funnel", appID, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, pinnedStmt.String(), pinnedStmt.Args()...)
 		if err != nil {
 			return err
