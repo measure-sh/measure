@@ -90,7 +90,7 @@ const K = {
   errorType: key(
     "error_type",
     "Error Type",
-    "Fatal or Non-fatal error types",
+    "Crash, ANR, handled error, unhandled error or app hang.",
     "Error",
     "enum",
     ["in", "not_in"],
@@ -99,7 +99,7 @@ const K = {
   memoryError: key(
     "memory_error",
     "Memory error",
-    "Filter native Android errors caught by GWP-ASan or MTE.",
+    "Whether the error is a native Android memory error caught by GWP-ASan or MTE.",
     "Error",
     "bool",
     ["eq"],

@@ -229,7 +229,7 @@ var (
 	errorType = Key{
 		Name:                "error_type",
 		Label:               "Error Type",
-		Description:         "Fatal or Non-fatal error types",
+		Description:         "Crash, ANR, handled error, unhandled error or app hang.",
 		KeyGroup:            KeyGroupError,
 		ValueType:           ValueTypeEnum,
 		Operators:           []Operator{OperatorIn, OperatorNotIn},
@@ -244,7 +244,7 @@ var (
 	memoryError = Key{
 		Name:                "memory_error",
 		Label:               "Memory error",
-		Description:         "Filter native Android errors caught by GWP-ASan or MTE.",
+		Description:         "Whether the error is a native Android memory error caught by GWP-ASan or MTE.",
 		KeyGroup:            KeyGroupError,
 		ValueType:           ValueTypeBool,
 		Operators:           []Operator{OperatorEq},
