@@ -1065,7 +1065,7 @@ describe("Funnel Details (MSW integration)", () => {
         HttpResponse.json(
           {
             error:
-              "This query is larger than the current processing limits allow. Try a shorter date range or narrower filters, or run it again later.",
+              "This query is larger than the current processing limits allow. Try a shorter date range or narrower filters.",
           },
           { status: 422 },
         ),
@@ -1074,7 +1074,7 @@ describe("Funnel Details (MSW integration)", () => {
 
       expect(
         await screen.findByText(
-          "This query is larger than the current processing limits allow. Try a shorter date range or narrower filters, or run it again later.",
+          "This query is larger than the current processing limits allow. Try a shorter date range or narrower filters.",
           {},
           { timeout: 5000 },
         ),
