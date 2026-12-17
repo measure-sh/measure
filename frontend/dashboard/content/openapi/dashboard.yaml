@@ -49,6 +49,8 @@ tags:
     description: Alerts raised for an app.
   - name: Funnels
     description: Funnels, their conversion, trends and what happens between their steps.
+  - name: Dashboards
+    description: Dashboards, their tiles and the data of each tile.
   - name: Network Requests
     description: Network request domains, paths, trends and plots.
   - name: Teams
@@ -7047,6 +7049,1024 @@ paths:
           description: Rate limit of the requester has crossed maximum limits.
         "500":
           description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards:
+    get:
+      operationId: getDashboards
+      tags:
+        - Dashboards
+      summary: List an app's dashboards
+      description: |
+        Returns a page of dashboards, ordered by most recently updated first. Each dashboard includes its top-left tile as `preview_tile`.
+      parameters:
+        - &dashboardAppId
+          name: id
+          in: path
+          required: true
+          description: App's UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          description: Filter dashboards by text in their name, ignoring case.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of dashboards to return.
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 1000
+        - name: offset
+          in: query
+          description: Number of dashboards to skip.
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - results
+                  - meta
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardListItem"
+                  meta:
+                    type: object
+                    required:
+                      - next
+                      - previous
+                    properties:
+                      next:
+                        type: boolean
+                      previous:
+                        type: boolean
+              example:
+                results:
+                  - &dashboardListExample
+                    id: 5d8e1a3c-7b2f-4e9a-b6c1-3f0d2e4a9b17
+                    app_id: 2b7ddad4-40a6-42a7-9e21-a90577e08263
+                    name: Release health
+                    description: Crashes and launches of the latest versions.
+                    pinned: true
+                    pin_order: 0
+                    created_by: 9c1f2a7e-3b4d-4e5f-8a6b-7c8d9e0f1a2b
+                    created_by_email: dev@example.com
+                    created_at: 2026-11-10T10:00:00Z
+                    updated_at: 2026-11-12T08:30:00Z
+                    preview_tile: &tileExample
+                      id: 8c4f2e1a-9d3b-4a7c-b5e6-1f2a3b4c5d6e
+                      dashboard_id: 5d8e1a3c-7b2f-4e9a-b6c1-3f0d2e4a9b17
+                      name: Crashes by version
+                      description: ""
+                      spec: &tileSpecExample
+                        chart_type: line_time
+                        calculations:
+                          - name: crashes
+                            collection: errors
+                            op: count
+                            where:
+                              condition:
+                                key_name: error_type
+                                operator: in
+                                values:
+                                  - text: Crash
+                        breakdowns:
+                          - version_name
+                        controls:
+                          - version_name
+                      layout:
+                        x: 0
+                        y: 0
+                        w: 6
+                        h: 4
+                      updated_at: 2026-11-12T08:30:00Z
+                meta:
+                  next: false
+                  previous: false
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+    post:
+      operationId: createDashboard
+      tags:
+        - Dashboards
+      summary: Create a dashboard
+      description: |
+        Creates a dashboard with no tiles. Needs a role that can change dashboards.
+      parameters:
+        - *dashboardAppId
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardDraft"
+            example:
+              name: Release health
+              description: Crashes and launches of the latest versions.
+      responses:
+        "201":
+          description: Dashboard created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+              example:
+                id: 5d8e1a3c-7b2f-4e9a-b6c1-3f0d2e4a9b17
+                app_id: 2b7ddad4-40a6-42a7-9e21-a90577e08263
+                name: Release health
+                description: Crashes and launches of the latest versions.
+                pinned: false
+                pin_order: null
+                created_by: 9c1f2a7e-3b4d-4e5f-8a6b-7c8d9e0f1a2b
+                created_by_email: dev@example.com
+                created_at: 2026-11-10T10:00:00Z
+                updated_at: 2026-11-10T10:00:00Z
+                tiles: []
+        "400":
+          description: Request body is malformed or the dashboard is invalid. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/pinned:
+    get:
+      operationId: getPinnedDashboards
+      tags:
+        - Dashboards
+      summary: List an app's pinned dashboards
+      description: |
+        Returns the app's pinned dashboards in pin order. Each dashboard includes its top-left tile as `preview_tile`.
+      parameters:
+        - *dashboardAppId
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema: &pinnedDashboardsResponse
+                type: object
+                required:
+                  - results
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardListItem"
+              example: &pinnedDashboardsExample
+                results:
+                  - *dashboardListExample
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+    put:
+      operationId: reorderPinnedDashboards
+      tags:
+        - Dashboards
+      summary: Reorder an app's pinned dashboards
+      description: |
+        Sets the order of the app's pinned dashboards and returns them in that order. Needs a role that can change dashboards.
+
+        `dashboard_ids` must include each currently pinned dashboard exactly once. If a dashboard was pinned or unpinned after the list was read, the request fails with a 409.
+      parameters:
+        - *dashboardAppId
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - dashboard_ids
+              properties:
+                dashboard_ids:
+                  type: array
+                  description: The pinned dashboard IDs in their new order.
+                  items:
+                    type: string
+                    format: uuid
+            example:
+              dashboard_ids:
+                - 5d8e1a3c-7b2f-4e9a-b6c1-3f0d2e4a9b17
+                - 1e7c3a9f-2b4d-4f6e-8a1c-5d9b7e3f2a40
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema: *pinnedDashboardsResponse
+              example: *pinnedDashboardsExample
+        "400":
+          description: Request body is malformed. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "409":
+          description: "`dashboard_ids` is not the app's current set of pinned dashboards."
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/query:
+    post:
+      operationId: previewDashboardQuery
+      tags:
+        - Dashboards
+      summary: Run a tile spec
+      description: |
+        Runs an unsaved tile spec and returns data in the same shape as a saved tile. Use this endpoint to try a spec before adding it to a dashboard.
+
+        - The spec is checked against the app's data. If it cannot run, the request fails with a 400; the `error` field explains why.
+        - Filter rows using the spec's controls with `filter_expr`. A filter on a field that is not a control returns a 400 response.
+        - If a query exceeds the dashboard's time or memory limit, the request fails with a 422.
+      parameters:
+        - *dashboardAppId
+        - &tileFrom
+          name: from
+          in: query
+          required: true
+          description: "Start of the date range, as an ISO 8601 time. For example, `2026-11-01T18:30:00.000Z`."
+          schema:
+            type: string
+            format: date-time
+        - &tileTo
+          name: to
+          in: query
+          required: true
+          description: "End of the date range, as an ISO 8601 time. Must be later than `from`."
+          schema:
+            type: string
+            format: date-time
+        - &tileTimezone
+          name: timezone
+          in: query
+          required: true
+          description: "IANA time zone used for time buckets and row times. For example, `Asia/Kolkata`."
+          schema:
+            type: string
+        - &tileFilterExpr
+          name: filter_expr
+          in: query
+          required: false
+          description: |
+            The values selected for the spec's controls, in the `filter_expr` format used by other filter endpoints. For example: `version_name:in:[1.2.0,1.1.9] AND foreground:eq:true`. The filter can use only fields listed in the spec's controls and the operators listed for each field by the fields endpoint.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - spec
+              properties:
+                spec:
+                  $ref: "#/components/schemas/DashboardTileSpec"
+            example:
+              spec: *tileSpecExample
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardTileResult"
+              example: &tileResultExample
+                columns:
+                  - name: time
+                    kind: time
+                  - name: version_name
+                    kind: breakdown
+                  - name: crashes
+                    kind: value
+                rows:
+                  - ["2026-11-20T10:00:00", "1.1.9", 31]
+                  - ["2026-11-20T10:00:00", "1.2.0", 14]
+                  - ["2026-11-20T11:00:00", "1.1.9", 27]
+                  - ["2026-11-20T11:00:00", "1.2.0", 9]
+                bucket:
+                  unit: second
+                  size: 3600
+        "400":
+          description: The date range, time zone, `filter_expr` or spec is invalid. See the `error` field for details. If `filter_expr` is rejected, `error` is `invalid_filter_expr` and `filter_expr_issues` lists the issues.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "422":
+          description: The query needed more memory or time than the server allows. Try a shorter time range or narrower filters, or try again later.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/collections:
+    get:
+      operationId: getDashboardCollections
+      tags:
+        - Dashboards
+      summary: List collections for tile specs
+      description: |
+        Returns the collections available to a tile's calculations. Each collection is a set of rows, such as errors or HTTP requests.
+      parameters:
+        - *dashboardAppId
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - collections
+                properties:
+                  collections:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardCollection"
+              example:
+                collections:
+                  - name: events
+                    label: All events
+                    group: General
+                    description: All events, with the fields that each event has.
+                  - name: errors
+                    label: Errors
+                    group: Errors
+                    description: Crashes, ANRs, handled and unhandled errors, and app hangs.
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/fields:
+    get:
+      operationId: getDashboardFields
+      tags:
+        - Dashboards
+      summary: List fields for tile specs
+      description: |
+        Returns the fields shared by all the given collections. Filters, breakdowns and controls apply to every collection used by a tile's calculations, so they can use only these shared fields.
+
+        - Field flags show where a spec can use the field. Every field can be used in a filter.
+        - The list includes up to 50 custom fields. If `custom_fields_truncated` is true, use `search` or `name` to find others.
+        - A field with a `name_prefix` represents a group of fields, such as request headers or span checkpoints. Append a name to the prefix to use a field, such as `request_header.X-Region` or `checkpoint.vc_view_did_appear`.
+      parameters:
+        - *dashboardAppId
+        - &dashboardCollectionParam
+          name: collection
+          in: query
+          required: true
+          description: Collection name. Repeat this parameter for each collection.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+        - name: search
+          in: query
+          description: Filter custom fields by text in their name, ignoring case.
+          schema:
+            type: string
+        - name: name
+          in: query
+          description: |
+            Name of a custom or prefix field used by the spec. The list includes each custom field specified here. `name_errors` lists prefix fields unavailable in the collections. Repeat this parameter for each field.
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - fields
+                  - field_groups
+                  - custom_fields_truncated
+                  - name_errors
+                properties:
+                  fields:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/DashboardTileField"
+                  field_groups:
+                    type: array
+                    description: Field groups, in the order they first appear in `fields`.
+                    items:
+                      type: string
+                  custom_fields_truncated:
+                    type: boolean
+                    description: True if the app has more custom fields than the list includes.
+                  name_errors:
+                    type: array
+                    description: Prefix fields specified with `name` that are unavailable in the collections.
+                    items:
+                      type: object
+                      required:
+                        - name
+                        - message
+                      properties:
+                        name:
+                          type: string
+                        message:
+                          type: string
+              example:
+                fields:
+                  - name: version_name
+                    label: App version
+                    description: The version of the app.
+                    group: Version
+                    value_type: string
+                    operators:
+                      - in
+                      - not_in
+                      - contains
+                      - starts_with
+                    value_suggestion_mode: sample
+                    breakdown: true
+                    calculate: false
+                    count_distinct: true
+                    control: true
+                  - name: error_type
+                    label: Error type
+                    description: Crash, ANR, handled error, unhandled error or app hang.
+                    group: Error
+                    value_type: enum
+                    operators:
+                      - in
+                      - not_in
+                    value_suggestion_mode: full_list
+                    values:
+                      - Crash
+                      - ANR
+                      - Handled Error
+                      - Unhandled Error
+                      - App Hang
+                    breakdown: true
+                    calculate: false
+                    count_distinct: true
+                    control: true
+                field_groups:
+                  - Version
+                  - Error
+                custom_fields_truncated: false
+                name_errors: []
+        "400":
+          description: A collection is unknown or missing. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/fields/values:
+    get:
+      operationId: getDashboardFieldValues
+      tags:
+        - Dashboards
+      summary: List field values
+      description: |
+        Returns a single list of values for a field that a filter or control can select, merging values from all given collections without duplicates. Fields with a fixed set of values return the full set; other fields return values recently sent by the app.
+      parameters:
+        - *dashboardAppId
+        - *dashboardCollectionParam
+        - name: field
+          in: query
+          required: true
+          description: Field name. The field must have `control` set in the fields list.
+          schema:
+            type: string
+        - name: search
+          in: query
+          description: Filter values by text, ignoring case.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Maximum number of values to return.
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - values
+                  - truncated
+                properties:
+                  values:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/FilterValue"
+                  truncated:
+                    type: boolean
+                    description: True if more values matched than were returned.
+              example:
+                values:
+                  - text: 1.2.0
+                  - text: 1.1.9
+                  - text: 1.1.8
+                truncated: false
+        "400":
+          description: A collection is unknown, or a collection has no field with this name or no values for it. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/{dashboardId}:
+    get:
+      operationId: getDashboard
+      tags:
+        - Dashboards
+      summary: Fetch a dashboard
+      description: |
+        Returns a dashboard with all its tiles, ordered from top to bottom and left to right.
+      parameters:
+        - *dashboardAppId
+        - &dashboardId
+          name: dashboardId
+          in: path
+          required: true
+          description: Dashboard UUID.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+              example: &dashboardExample
+                id: 5d8e1a3c-7b2f-4e9a-b6c1-3f0d2e4a9b17
+                app_id: 2b7ddad4-40a6-42a7-9e21-a90577e08263
+                name: Release health
+                description: Crashes and launches of the latest versions.
+                pinned: true
+                pin_order: 0
+                created_by: 9c1f2a7e-3b4d-4e5f-8a6b-7c8d9e0f1a2b
+                created_by_email: dev@example.com
+                created_at: 2026-11-10T10:00:00Z
+                updated_at: 2026-11-12T08:30:00Z
+                tiles:
+                  - *tileExample
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+    patch:
+      operationId: updateDashboard
+      tags:
+        - Dashboards
+      summary: Update a dashboard
+      description: |
+        Replaces the dashboard's name and description. Tiles are unchanged. Needs a role that can change dashboards.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardDraft"
+            example:
+              name: Release health
+              description: Crashes and launches of the latest versions.
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+              example: *dashboardExample
+        "400":
+          description: Request body is malformed or the dashboard is invalid. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+    delete:
+      operationId: deleteDashboard
+      tags:
+        - Dashboards
+      summary: Delete a dashboard
+      description: |
+        Deletes a dashboard and its tiles. Needs a role that can change dashboards.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: string
+              example:
+                ok: done
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/{dashboardId}/pin:
+    put:
+      operationId: pinDashboard
+      tags:
+        - Dashboards
+      summary: Pin a dashboard
+      description: |
+        Pins the dashboard after the app's other pinned dashboards. Pinning an already pinned dashboard has no effect. Needs a role that can change dashboards.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+              example: *dashboardExample
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "409":
+          description: The app has as many pinned dashboards as it can have. Unpin one to pin another.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+    delete:
+      operationId: unpinDashboard
+      tags:
+        - Dashboards
+      summary: Unpin a dashboard
+      description: |
+        Unpins the dashboard. Unpinning a dashboard that is not pinned has no effect. Needs a role that can change dashboards.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+              example:
+                id: 5d8e1a3c-7b2f-4e9a-b6c1-3f0d2e4a9b17
+                app_id: 2b7ddad4-40a6-42a7-9e21-a90577e08263
+                name: Release health
+                description: Crashes and launches of the latest versions.
+                pinned: false
+                pin_order: null
+                created_by: 9c1f2a7e-3b4d-4e5f-8a6b-7c8d9e0f1a2b
+                created_by_email: dev@example.com
+                created_at: 2026-11-10T10:00:00Z
+                updated_at: 2026-11-12T08:30:00Z
+                tiles:
+                  - *tileExample
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/{dashboardId}/layout:
+    put:
+      operationId: setDashboardLayout
+      tags:
+        - Dashboards
+      summary: Set a dashboard's layout
+      description: |
+        Sets the position and size of every tile on the dashboard. Needs a role that can change dashboards.
+
+        `tiles` must list every tile on the dashboard exactly once. The request fails with a 409 if a tile was added or deleted after the dashboard was read.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tiles
+              properties:
+                tiles:
+                  type: array
+                  maxItems: 10
+                  items:
+                    allOf:
+                      - type: object
+                        required:
+                          - id
+                        properties:
+                          id:
+                            type: string
+                            format: uuid
+                            description: Tile UUID.
+                      - $ref: "#/components/schemas/DashboardTileLayout"
+            example:
+              tiles:
+                - id: 8c4f2e1a-9d3b-4a7c-b5e6-1f2a3b4c5d6e
+                  x: 0
+                  y: 0
+                  w: 6
+                  h: 4
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+              example: *dashboardExample
+        "400":
+          description: The request body is malformed or a position is outside the grid. Check the `error` field for details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "409":
+          description: "`tiles` is not the dashboard's current set of tiles."
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/{dashboardId}/tiles:
+    post:
+      operationId: createDashboardTile
+      tags:
+        - Dashboards
+      summary: Add a tile to a dashboard
+      description: |
+        Adds a tile to the dashboard, which can have up to 10 tiles. Needs a role that can change dashboards.
+
+        - The spec is checked against the app's data. If it cannot run, the request fails with a 400; the `error` field explains why.
+        - If `layout` is omitted, the tile is placed below the lowest tile, at the left edge, 6 columns wide and 4 rows high.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/DashboardTileDraft"
+                - type: object
+                  properties:
+                    layout:
+                      $ref: "#/components/schemas/DashboardTileLayout"
+            example:
+              name: Crashes by version
+              description: ""
+              spec: *tileSpecExample
+      responses:
+        "201":
+          description: Tile created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardTile"
+              example: *tileExample
+        "400":
+          description: The request body is malformed, or the tile or its spec is invalid. Check the `error` field for details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Dashboard does not exist in this app.
+        "409":
+          description: The dashboard is at its tile limit, or `layout` overlaps an existing tile.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/{dashboardId}/tiles/{tileId}:
+    patch:
+      operationId: updateDashboardTile
+      tags:
+        - Dashboards
+      summary: Update a tile
+      description: |
+        Replaces the tile's name, description and spec. Include the name and spec in the request body. The layout is unchanged. Needs a role that can change dashboards.
+
+        The spec is checked against the app's data. If it cannot run, the request fails with a 400; the `error` field explains why.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+        - &tileId
+          name: tileId
+          in: path
+          required: true
+          description: Tile UUID.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardTileDraft"
+            example:
+              name: Crashes by version
+              description: ""
+              spec: *tileSpecExample
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardTile"
+              example: *tileExample
+        "400":
+          description: Request body is malformed, or the tile or its spec is invalid. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Tile does not exist in this dashboard.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+    delete:
+      operationId: deleteDashboardTile
+      tags:
+        - Dashboards
+      summary: Delete a tile
+      description: |
+        Deletes a tile from the dashboard. Needs a role that can change dashboards.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+        - *tileId
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: string
+              example:
+                ok: done
+        "400":
+          description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Tile does not exist in this dashboard.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
+  /apps/{id}/dashboards/{dashboardId}/tiles/{tileId}/data:
+    get:
+      operationId: getDashboardTileData
+      tags:
+        - Dashboards
+      summary: Fetch a tile's data
+      description: |
+        Runs the tile's spec for the date range and returns the rows shown by the tile.
+
+        - Filter rows using the spec's controls with `filter_expr`. A filter on a field that is not a control returns a 400 response.
+        - If a query exceeds the dashboard's time or memory limit, the request fails with a 422.
+      parameters:
+        - *dashboardAppId
+        - *dashboardId
+        - *tileId
+        - *tileFrom
+        - *tileTo
+        - *tileTimezone
+        - *tileFilterExpr
+      responses:
+        "200":
+          description: Successful response, no errors.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardTileResult"
+              example: *tileResultExample
+        "400":
+          description: The date range, time zone or `filter_expr` is invalid, or the saved spec cannot run on the app's data. See the `error` field for details. If `filter_expr` is rejected, `error` is `invalid_filter_expr` and `filter_expr_issues` lists the issues.
+        "401":
+          description: Either the user's access token is invalid or has expired.
+        "403":
+          description: Requester does not have access to this resource.
+        "404":
+          description: Tile does not exist in this dashboard.
+        "422":
+          description: The query needed more memory or time than the server allows. Try a shorter time range or narrower filters, or try again later.
+        "429":
+          description: Rate limit of the requester has crossed maximum limits.
+        "500":
+          description: Measure server encountered an unfortunate error. Report this to your server administrator.
   /teams:
     post:
       operationId: createTeam
@@ -9226,6 +10246,537 @@ components:
             - number
             - "null"
           description: Median time from the step before, for users that reached this step. Steps sent in the same millisecond as the step before are left out. Null for the first step and when no time is left to take the median of.
+    DashboardDraft:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          description: The dashboard name. Leading and trailing spaces are trimmed.
+        description:
+          type: string
+          maxLength: 256
+          description: The dashboard description. Leading and trailing spaces are trimmed.
+    DashboardInfo:
+      type: object
+      description: Dashboard details without tiles.
+      required:
+        - id
+        - app_id
+        - name
+        - description
+        - pinned
+        - pin_order
+        - created_by
+        - created_by_email
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        app_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        pinned:
+          type: boolean
+        pin_order:
+          type:
+            - integer
+            - "null"
+          description: The dashboard's position among pinned dashboards in the app, with the lowest position first. Null if the dashboard is not pinned.
+        created_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The ID of the user who created the dashboard, or null if that user no longer exists.
+        created_by_email:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    Dashboard:
+      description: Dashboard details with all tiles.
+      allOf:
+        - $ref: "#/components/schemas/DashboardInfo"
+        - type: object
+          required:
+            - tiles
+          properties:
+            tiles:
+              type: array
+              description: The dashboard's tiles, ordered from top to bottom and left to right.
+              items:
+                $ref: "#/components/schemas/DashboardTile"
+    DashboardListItem:
+      description: A dashboard list item with a preview tile.
+      allOf:
+        - $ref: "#/components/schemas/DashboardInfo"
+        - type: object
+          required:
+            - preview_tile
+          properties:
+            preview_tile:
+              description: The dashboard's top-left tile, shown on its card on the dashboards page. Null if the dashboard has no tiles.
+              oneOf:
+                - $ref: "#/components/schemas/DashboardTile"
+                - type: "null"
+    DashboardTileLayout:
+      type: object
+      description: The position and size of a tile on the dashboard's 12-column grid. Tiles cannot overlap; place each tile in free space. Each tile is saved moved up until it touches a tile above it or the top row, so its saved y may be smaller than the y provided. The result shows the saved layout.
+      required:
+        - x
+        - y
+        - w
+        - h
+      properties:
+        x:
+          type: integer
+          minimum: 0
+          maximum: 11
+          description: Column at the tile's left edge.
+        y:
+          type: integer
+          minimum: 0
+          description: Row at the tile's top edge.
+        w:
+          type: integer
+          minimum: 4
+          maximum: 12
+          description: Width in columns. The tile must fit inside the grid, so `x` plus `w` cannot exceed 12.
+        h:
+          type: integer
+          minimum: 3
+          maximum: 20
+          description: Height in rows.
+    DashboardTileDraft:
+      type: object
+      required:
+        - name
+        - spec
+      properties:
+        name:
+          type: string
+          maxLength: 256
+          description: The tile name. Leading and trailing spaces are trimmed.
+        description:
+          type: string
+          maxLength: 256
+          description: The tile description. Leading and trailing spaces are trimmed.
+        spec:
+          $ref: "#/components/schemas/DashboardTileSpec"
+    DashboardTile:
+      type: object
+      required:
+        - id
+        - dashboard_id
+        - name
+        - description
+        - spec
+        - layout
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        dashboard_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        spec:
+          $ref: "#/components/schemas/DashboardTileSpec"
+        layout:
+          $ref: "#/components/schemas/DashboardTileLayout"
+        updated_at:
+          type: string
+          format: date-time
+    DashboardTileSpec:
+      type: object
+      description: |
+        Defines a tile's query and chart. Any key not defined in the spec schema is an error.
+
+        - If the spec includes formulas, the chart shows those formulas; otherwise, it shows the calculations.
+        - Give each calculation, formula and breakdown a unique name.
+        - `stat`, `stat_sparkline` and `pie_categorical` each show one value: one calculation or one formula.
+        - `stat` and `stat_sparkline` do not support breakdowns. `pie_categorical` requires at least one breakdown and shows each group as a slice.
+        - Use the fields endpoint to see which fields are available and how they can be used.
+      required:
+        - chart_type
+        - calculations
+      additionalProperties: false
+      properties:
+        chart_type:
+          type: string
+          description: |
+            The chart to display. A `_time` chart groups rows by time bucket and breakdowns; a `_categorical` chart groups rows by breakdowns only. `stat` shows one value for the date range, while `stat_sparkline` also shows that value over time.
+          enum:
+            - line_time
+            - bar_clustered_time
+            - bar_stacked_time
+            - bar_clustered_categorical
+            - bar_stacked_categorical
+            - pie_categorical
+            - table_categorical
+            - stat
+            - stat_sparkline
+        calculations:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/DashboardTileCalculation"
+        formulas:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardTileFormula"
+        filters:
+          description: Conditions that every row in every collection must match.
+          allOf:
+            - $ref: "#/components/schemas/DashboardExprTree"
+        breakdowns:
+          type: array
+          description: Fields used to group rows. Each field must have `breakdown` set in the fields list.
+          items:
+            type: string
+        granularity:
+          type: integer
+          minimum: 1
+          description: |
+            Time bucket size in seconds, used only by `_time` charts and `stat_sparkline`. If omitted, the size is chosen based on the date range: 1 minute for ranges up to a day, 1 hour for ranges up to 7 days, 1 day for ranges up to 90 days, and 1 month for longer ranges. If the requested size exceeds the range, a single bucket is used. If it would produce more than 1000 buckets, the size is increased.
+        orders:
+          type: array
+          description: Sorts the rows. Rows tied on the specified orders are sorted by breakdowns in ascending order. `_time` charts sort by time first.
+          items:
+            type: object
+            required:
+              - by
+              - direction
+            properties:
+              by:
+                type: string
+                description: Name of a calculation, formula or breakdown.
+              direction:
+                type: string
+                enum:
+                  - asc
+                  - desc
+        limit:
+          type: integer
+          minimum: 1
+          description: |
+            Maximum number of groups to show. Groups are selected in the order specified by `orders`, so a `_time` chart keeps whole lines. `stat` and `stat_sparkline` do not use a limit.
+
+            - `_time` charts show up to 50 series, one for each group and value. The limit is at most 50 divided by the number of values, and defaults to that maximum.
+            - `bar_clustered_categorical` and `bar_stacked_categorical` show up to 25 bars. The limit is at most 25 divided by the number of values, and defaults to that maximum.
+            - `pie_categorical` shows up to 25 slices. The default is 25.
+            - `table_categorical` shows up to 1000 rows. The default is 100.
+        havings:
+          type: array
+          description: Conditions on each group's values. Groups that do not match are omitted. On a `_time` chart, each condition applies to the group's value across the whole range.
+          items:
+            type: object
+            required:
+              - by
+              - operator
+              - value
+            properties:
+              by:
+                type: string
+                description: Name of a calculation or formula.
+              operator:
+                type: string
+                enum:
+                  - eq
+                  - neq
+                  - gt
+                  - gte
+                  - lt
+                  - lte
+              value:
+                type: number
+        controls:
+          type: array
+          description: Fields viewers can use to narrow the tile. Each field must have `control` set in the fields list and may appear only once. Pass selected values in the `filter_expr` parameter.
+          items:
+            type: string
+    DashboardTileCalculation:
+      type: object
+      description: An aggregate over the rows of a collection.
+      required:
+        - name
+        - collection
+        - op
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          description: Name used for the value in result columns and in formulas as `$name`.
+        collection:
+          type: string
+          description: Name of a collection from the collections endpoint.
+        op:
+          type: string
+          description: |
+            The aggregate to calculate. `count` counts rows and does not take a field. `count_distinct` counts distinct values of a field marked `count_distinct` in the fields list. Other operations require a field marked `calculate`. For groups with no rows, `count`, `count_distinct` and `sum` return 0; other operations return null.
+          enum:
+            - count
+            - count_distinct
+            - sum
+            - avg
+            - min
+            - max
+            - p50
+            - p75
+            - p90
+            - p95
+            - p99
+        field:
+          type: string
+          description: Field to aggregate.
+        where:
+          description: Conditions that calculation rows must match, in addition to the spec's `filters`.
+          allOf:
+            - $ref: "#/components/schemas/DashboardExprTree"
+        label:
+          $ref: "#/components/schemas/DashboardTileLabel"
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Number of decimal places shown on the dashboard.
+    DashboardTileFormula:
+      type: object
+      description: A value calculated from the spec's calculations.
+      required:
+        - name
+        - expression
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          description: Name used for the value in result columns.
+        expression:
+          type: string
+          maxLength: 1000
+          description: |
+            Use numbers, calculations as `$name`, `+`, `-`, `*`, `/` and parentheses; for example, `$crashes / $sessions * 100`. Division by zero returns null.
+        unit:
+          type: string
+          description: Unit used to format the result. Use a label for other units.
+          enum:
+            - milliseconds
+            - kibibytes
+        label:
+          $ref: "#/components/schemas/DashboardTileLabel"
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Number of decimal places shown on the dashboard.
+    DashboardTileLabel:
+      type: object
+      description: Text shown before or after a number, such as `%`.
+      required:
+        - text
+        - position
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 64
+        position:
+          type: string
+          enum:
+            - before
+            - after
+    DashboardExprTree:
+      type: object
+      description: |
+        A condition or a group of conditions and other groups joined by `and` or `or`. Each field supports the operators in its `operators` list.
+      properties:
+        logical_operator:
+          type: string
+          description: Operator used to join the conditions in a group.
+          enum:
+            - and
+            - or
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/DashboardExprTree"
+        condition:
+          type: object
+          required:
+            - key_name
+            - operator
+          properties:
+            key_name:
+              type: string
+              description: Name of the field.
+            operator:
+              type: string
+            values:
+              type: array
+              items:
+                $ref: "#/components/schemas/FilterValue"
+    DashboardTileResult:
+      type: object
+      required:
+        - columns
+        - rows
+      properties:
+        columns:
+          type: array
+          description: "Lists the contents of each row's columns, in order: time bucket, breakdowns, then values."
+          items:
+            type: object
+            required:
+              - name
+              - kind
+            properties:
+              name:
+                type: string
+                description: "`time`, or the name of a breakdown, calculation or formula."
+              kind:
+                type: string
+                enum:
+                  - time
+                  - breakdown
+                  - value
+              unit:
+                type: string
+                enum:
+                  - milliseconds
+                  - kibibytes
+              label:
+                $ref: "#/components/schemas/DashboardTileLabel"
+              decimals:
+                type: integer
+        rows:
+          type: array
+          description: |
+            Each row contains one value for each column and represents a group, or a group in a time bucket for `_time` charts and `stat_sparkline`. The time value marks the start of the bucket in the request's time zone. It is formatted as `YYYY-MM-DD` for whole-day or month buckets and `YYYY-MM-DDTHH:mm:ss` for other buckets. Values may be null.
+          items:
+            type: array
+            items: {}
+        total:
+          type: array
+          description: The value across the whole range, included only for `stat_sparkline`. Its rows contain the sparkline buckets.
+          items: {}
+        bucket:
+          type: object
+          description: Time bucket size, included only for `_time` charts and `stat_sparkline`.
+          required:
+            - unit
+            - size
+          properties:
+            unit:
+              type: string
+              enum:
+                - second
+                - month
+            size:
+              type: integer
+    DashboardCollection:
+      type: object
+      required:
+        - name
+        - label
+        - group
+        - description
+      properties:
+        name:
+          type: string
+          description: Name used by a calculation's `collection` field.
+        label:
+          type: string
+        group:
+          type: string
+        description:
+          type: string
+    DashboardTileField:
+      type: object
+      description: A field available for use in a tile spec.
+      required:
+        - name
+        - label
+        - description
+        - group
+        - value_type
+        - operators
+        - value_suggestion_mode
+        - breakdown
+        - calculate
+        - count_distinct
+        - control
+      properties:
+        name:
+          type: string
+          description: Name used for the field in a spec. Custom fields start with `custom.`.
+        label:
+          type: string
+        description:
+          type: string
+        group:
+          type: string
+          description: Group the field belongs to, as listed in `field_groups`.
+        value_type:
+          type: string
+          description: Kind of value held by the field.
+        operators:
+          type: array
+          description: Operators supported by conditions on this field.
+          items:
+            type: string
+        value_suggestion_mode:
+          type: string
+          description: |
+            Source of the field's suggested values. `full_list` uses a fixed set listed in `values`; `sample` uses values most recently sent by the app; `none` provides no suggested values.
+          enum:
+            - full_list
+            - sample
+            - none
+        values:
+          type: array
+          description: Fixed values for a `full_list` field.
+          items:
+            type: string
+        unit:
+          type: string
+          enum:
+            - milliseconds
+            - kibibytes
+        breakdown:
+          type: boolean
+          description: True if the field can be used as a breakdown.
+        calculate:
+          type: boolean
+          description: True if the field can be used by `sum`, `avg`, `min`, `max` or a percentile operation.
+        count_distinct:
+          type: boolean
+          description: True if the field can be used by `count_distinct`.
+        control:
+          type: boolean
+          description: True if the field can be used for a control.
+        name_prefix:
+          type: string
+          description: Set for a field that represents a group of fields, such as `request_header.`. Append a field name to the prefix to use a field in the group.
   securitySchemes:
     bearerAuth:
       type: http

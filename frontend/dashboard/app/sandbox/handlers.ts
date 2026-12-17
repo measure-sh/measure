@@ -1,5 +1,6 @@
 import { jsonResponse, SandboxRoute } from "./query";
 import { bugReportsRoutes } from "./bug_reports";
+import { dashboardsRoutes } from "./dashboards";
 import { devicesRoutes } from "./devices";
 import { errorsRoutes } from "./errors";
 import { funnelsRoutes } from "./funnels";
@@ -18,6 +19,7 @@ const routes: SandboxRoute[] = [
   ...sessionsRoutes,
   ...errorsRoutes,
   ...funnelsRoutes,
+  ...dashboardsRoutes,
   ...journeyRoutes,
   ...bugReportsRoutes,
   ...tracesRoutes,

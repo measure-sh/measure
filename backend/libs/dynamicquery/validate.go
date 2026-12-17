@@ -142,8 +142,16 @@ func checkValueType(key Field, operator Operator, value Value) error {
 		return checkInteger(key, value.Text, math.MinInt32, math.MaxInt32)
 	case ValueTypeInt64:
 		return checkInteger(key, value.Text, math.MinInt64, math.MaxInt64)
+	case ValueTypeUInt8:
+		return checkInteger(key, value.Text, 0, math.MaxUint8)
+	case ValueTypeUInt16:
+		return checkInteger(key, value.Text, 0, math.MaxUint16)
 	case ValueTypeUInt32:
 		return checkInteger(key, value.Text, 0, math.MaxUint32)
+	case ValueTypeUInt64:
+		if _, err := strconv.ParseUint(value.Text, 10, 64); err != nil {
+			return fmt.Errorf("Key %q takes a whole number of 0 or more, got %q", key.Name, value.Text)
+		}
 	case ValueTypeFloat64:
 		if _, err := strconv.ParseFloat(value.Text, 64); err != nil {
 			return fmt.Errorf("Key %q takes a number, got %q", key.Name, value.Text)

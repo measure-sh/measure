@@ -38,6 +38,9 @@ export type FilterKey = {
   value_type: string;
   operators: FilterOperator[];
   value_suggestion_mode: ValueSuggestionMode;
+  // Marks a key that stands for multiple keys, such as request headers. The
+  // user adds a name after the prefix to form the full key name.
+  name_prefix?: string;
 };
 
 // The keys available for an entity's filters. `key_groups` gives the order

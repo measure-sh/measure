@@ -37,6 +37,16 @@ var plotTimeGroups = []string{
 	PlotTimeGroupMonths,
 }
 
+// PlotTimeGroupDatetimeFormats maps each plot time group to the ClickHouse
+// format used for bucket times returned by a plot endpoint. Dashboard charts
+// parse the times using the same formats.
+var PlotTimeGroupDatetimeFormats = map[string]string{
+	PlotTimeGroupMinutes: "%Y-%m-%dT%H:%i:%S",
+	PlotTimeGroupHours:   "%Y-%m-%dT%H:%i:%S",
+	PlotTimeGroupDays:    "%Y-%m-%d",
+	PlotTimeGroupMonths:  "%Y-%m-01",
+}
+
 // Filter is one filter a query applies: the app and time window it covers,
 // paging and plot bucketing, and the filter expression that narrows the rows,
 // held both as the text a request carries and as the tree parsed from it.

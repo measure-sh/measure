@@ -1,6 +1,7 @@
 package dynamicquery
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -54,6 +55,15 @@ func TestOperatorTablesAgree(t *testing.T) {
 		for _, operator := range []Operator{OperatorIn, OperatorEq, OperatorBefore} {
 			if isTextMatch(operator) {
 				t.Errorf("want %q not a text match", operator)
+			}
+		}
+	})
+
+	t.Run("number types", func(t *testing.T) {
+		for valueType := range operatorsByValueType {
+			want := !strings.Contains("string enum uuid bool datetime", string(valueType))
+			if valueType.IsNumber() != want {
+				t.Errorf("%q: want IsNumber %v", valueType, want)
 			}
 		}
 	})

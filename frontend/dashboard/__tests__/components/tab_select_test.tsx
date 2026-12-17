@@ -15,6 +15,13 @@ describe("TabSelect", () => {
       expect(screen.getByText("Tab C")).toBeInTheDocument();
     });
 
+    it("makes the tabs non-submitting buttons inside a form", () => {
+      render(<TabSelect items={items} selected="Tab A" />);
+      screen
+        .getAllByRole("button")
+        .forEach((button) => expect(button).toHaveAttribute("type", "button"));
+    });
+
     it("applies small text class by default", () => {
       const { container } = render(
         <TabSelect items={items} selected="Tab A" />,

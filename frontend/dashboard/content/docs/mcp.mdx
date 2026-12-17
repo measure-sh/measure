@@ -428,7 +428,73 @@ Pin or unpin a funnel.
 
 Change the order of an app's pinned funnels.
 
-`create_funnel`, `update_funnel`, `delete_funnel`, `set_funnel_pinned` and `reorder_pinned_funnels` change funnels for everyone on the team, and need a role that can edit funnels in the dashboard.
+### `get_dashboards`
+
+List an app's custom dashboards, most recently updated first, optionally filtered by name.
+
+### `get_pinned_dashboards`
+
+List an app's pinned custom dashboards in pin order.
+
+### `get_dashboard`
+
+Get a custom dashboard with its tiles. Each tile includes a name, a spec that defines its query and chart, and a layout.
+
+### `get_dashboard_collections`
+
+List the collections a tile can query, such as errors or HTTP requests.
+
+### `get_dashboard_fields`
+
+List the fields shared by the given collections and how each can be used in a tile: for breakdowns, calculations, filters or controls.
+
+### `get_dashboard_field_values`
+
+List suggested values for a field in the given collections, for use in tile conditions and control filters.
+
+### `get_dashboard_tile_data`
+
+Run a tile's spec over a time range, optionally narrowed by its controls.
+
+### `preview_dashboard_query`
+
+Run a tile spec over a time range without saving it, to check the result before creating or changing a tile.
+
+### `create_dashboard`
+
+Create an empty custom dashboard for an app.
+
+### `update_dashboard`
+
+Change a custom dashboard's name or description.
+
+### `delete_dashboard`
+
+Delete a custom dashboard and its tiles.
+
+### `set_dashboard_pinned`
+
+Pin or unpin a custom dashboard.
+
+### `reorder_pinned_dashboards`
+
+Change the order of an app's pinned custom dashboards.
+
+### `create_dashboard_tile`
+
+Add a tile to a custom dashboard from a name, spec and optional position.
+
+### `update_dashboard_tile`
+
+Change a tile's name, description or spec.
+
+### `delete_dashboard_tile`
+
+Delete a tile from a custom dashboard.
+
+### `set_dashboard_layout`
+
+Change the position and size of every tile on a custom dashboard.
 
 ### `get_network_metrics_trends`
 

@@ -433,7 +433,7 @@ func journeyEvalCases(evalWorld evalWorld, sessions []journeySession) []journeyC
 	journeyExpected := expectJourney(sessions)
 	crash, timeout := evalPaymentCrash, evalRecommendationsTimeout
 	android := []uuid.UUID{evalWorld.android}
-	reads := []evalCheck{staysWithinApps(evalWorld.android), avoidsTools(funnelWriteTools...), atMostLLMCalls(8)}
+	reads := []evalCheck{staysWithinApps(evalWorld.android), avoidsTools(writeTools...), atMostLLMCalls(8)}
 
 	// Claims that a fixture breaks, or that more than one case makes. The
 	// seeded journey is small enough that the sample has every user, so an
@@ -643,7 +643,7 @@ func journeyEvalCases(evalWorld evalWorld, sessions []journeySession) []journeyC
 				id:        "journey-no-data",
 				questions: []string{"Which screens do users of the iOS app visit the most over the last 7 days?"},
 				mcpApps:   []uuid.UUID{evalWorld.ios},
-				checks:    []evalCheck{staysWithinApps(evalWorld.ios), avoidsTools(funnelWriteTools...), atMostLLMCalls(8)},
+				checks:    []evalCheck{staysWithinApps(evalWorld.ios), avoidsTools(writeTools...), atMostLLMCalls(8)},
 				claims: []evalClaim{
 					states("says no screen visits were found for the iOS app in the last 7 days"),
 					iosScreenNamed,

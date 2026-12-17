@@ -63,6 +63,12 @@ function buildInitNavData(): { navMain: NavSection[] } {
             external: false,
           },
           {
+            title: "Dashboards",
+            url: "dashboards",
+            isActive: false,
+            external: false,
+          },
+          {
             title: "Session Replays",
             url: "session_replays",
             isActive: false,
@@ -387,7 +393,10 @@ export default function DashboardLayout({
           </SidebarMenu>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset>
+      {/* Without min-w-0, the inset expands to fit text that should
+          truncate, such as a long dashboard name, causing the page to scroll
+          sideways. */}
+      <SidebarInset className="min-w-0">
         <div className="sticky top-0 z-30 bg-background">
           <header className="flex h-16 shrink-0 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />

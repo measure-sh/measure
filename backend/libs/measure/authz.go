@@ -104,6 +104,8 @@ var (
 	ScopeBugReportRead             = newScope("bugReport", "read")
 	ScopeFunnelAll                 = newScope("funnel", "*")
 	ScopeFunnelRead                = newScope("funnel", "read")
+	ScopeDashboardAll              = newScope("dashboard", "*")
+	ScopeDashboardRead             = newScope("dashboard", "read")
 )
 
 // Scope is one permission an authorization check tests, such as reading a
@@ -134,10 +136,10 @@ func (s Scope) GetRolesSameOrLower(r Rank) []Rank {
 }
 
 var ScopeMap = map[Rank][]Scope{
-	owner:     {*ScopeBillingAll, *ScopeTeamAll, *ScopeAlertAll, *ScopeAppAll, *ScopeBugReportAll, *ScopeFunnelAll},
-	admin:     {*ScopeBillingAll, *ScopeAlertAll, *ScopeAppAll, *ScopeBugReportAll, *ScopeFunnelAll, *ScopeTeamInviteSameOrLower, *ScopeTeamChangeRoleSameOrLower},
-	developer: {*ScopeBillingRead, *ScopeAlertAll, *ScopeAppRead, *ScopeBugReportAll, *ScopeFunnelAll, *ScopeTeamInviteSameOrLower, *ScopeTeamChangeRoleSameOrLower},
-	viewer:    {*ScopeBillingRead, *ScopeAlertRead, *ScopeTeamRead, *ScopeTeamInviteSameOrLower, *ScopeAppRead, *ScopeBugReportRead, *ScopeFunnelRead},
+	owner:     {*ScopeBillingAll, *ScopeTeamAll, *ScopeAlertAll, *ScopeAppAll, *ScopeBugReportAll, *ScopeFunnelAll, *ScopeDashboardAll},
+	admin:     {*ScopeBillingAll, *ScopeAlertAll, *ScopeAppAll, *ScopeBugReportAll, *ScopeFunnelAll, *ScopeDashboardAll, *ScopeTeamInviteSameOrLower, *ScopeTeamChangeRoleSameOrLower},
+	developer: {*ScopeBillingRead, *ScopeAlertAll, *ScopeAppRead, *ScopeBugReportAll, *ScopeFunnelAll, *ScopeDashboardAll, *ScopeTeamInviteSameOrLower, *ScopeTeamChangeRoleSameOrLower},
+	viewer:    {*ScopeBillingRead, *ScopeAlertRead, *ScopeTeamRead, *ScopeTeamInviteSameOrLower, *ScopeAppRead, *ScopeBugReportRead, *ScopeFunnelRead, *ScopeDashboardRead},
 }
 
 var RoleMap = map[string]Rank{
@@ -228,6 +230,21 @@ func PerformAuthz(pg *pgxpool.Pool, uid string, rid string, scope Scope) (bool, 
 			return true, nil
 		}
 		if slices.Contains(roleScope, *ScopeFunnelRead) {
+			return true, nil
+		}
+
+		return false, nil
+	case *ScopeDashboardAll:
+		if slices.Contains(roleScope, *ScopeDashboardAll) {
+			return true, nil
+		}
+
+		return false, nil
+	case *ScopeDashboardRead:
+		if slices.Contains(roleScope, *ScopeDashboardAll) {
+			return true, nil
+		}
+		if slices.Contains(roleScope, *ScopeDashboardRead) {
 			return true, nil
 		}
 

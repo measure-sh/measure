@@ -59,6 +59,7 @@ function sandboxAuthzAndMembers() {
     can_update_bug_reports: false,
     // The sandbox keeps pins in memory, so visitors can pin and reorder funnels.
     can_change_funnels: true,
+    can_change_dashboards: true,
     can_change_billing: false,
     can_create_app: false,
     can_rename_app: false,

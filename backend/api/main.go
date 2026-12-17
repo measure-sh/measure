@@ -179,6 +179,26 @@ func main() {
 		apps.PUT(":id/funnels/:funnelId/pin", hdl.PinFunnel)
 		apps.DELETE(":id/funnels/:funnelId/pin", hdl.UnpinFunnel)
 
+		// dashboards
+		apps.GET(":id/dashboards", hdl.GetDashboards)
+		apps.POST(":id/dashboards", hdl.CreateDashboard)
+		apps.GET(":id/dashboards/pinned", hdl.GetPinnedDashboards)
+		apps.PUT(":id/dashboards/pinned", hdl.ReorderPinnedDashboards)
+		apps.POST(":id/dashboards/query", hdl.PreviewDashboardQuery)
+		apps.GET(":id/dashboards/collections", hdl.GetDashboardCollections)
+		apps.GET(":id/dashboards/fields", hdl.GetDashboardFields)
+		apps.GET(":id/dashboards/fields/values", hdl.GetDashboardFieldValues)
+		apps.GET(":id/dashboards/:dashboardId", hdl.GetDashboard)
+		apps.PATCH(":id/dashboards/:dashboardId", hdl.UpdateDashboard)
+		apps.DELETE(":id/dashboards/:dashboardId", hdl.DeleteDashboard)
+		apps.PUT(":id/dashboards/:dashboardId/pin", hdl.PinDashboard)
+		apps.DELETE(":id/dashboards/:dashboardId/pin", hdl.UnpinDashboard)
+		apps.PUT(":id/dashboards/:dashboardId/layout", hdl.SetDashboardLayout)
+		apps.POST(":id/dashboards/:dashboardId/tiles", hdl.CreateDashboardTile)
+		apps.PATCH(":id/dashboards/:dashboardId/tiles/:tileId", hdl.UpdateDashboardTile)
+		apps.DELETE(":id/dashboards/:dashboardId/tiles/:tileId", hdl.DeleteDashboardTile)
+		apps.GET(":id/dashboards/:dashboardId/tiles/:tileId/data", hdl.GetDashboardTileData)
+
 		// journeys
 		apps.GET(":id/journey", hdl.GetJourney)
 		apps.GET(":id/journey/path", hdl.GetJourneyPathUsers)

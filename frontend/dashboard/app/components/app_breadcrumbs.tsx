@@ -8,7 +8,9 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/app/components/breadcrumb";
+import { Badge } from "@/app/components/badge";
 import InfoTooltip from "@/app/components/info_tooltip";
+import SimpleTooltip from "@/app/components/simple_tooltip";
 import { isCloud } from "@/app/utils/env_utils";
 import { underlineLinkStyle } from "@/app/utils/shared_styles";
 import Link from "next/link";
@@ -20,6 +22,7 @@ const sectionTitles: Record<string, string> = {
   session_replays: "Session Replays",
   journeys: "Journeys",
   funnels: "Funnels",
+  dashboards: "Dashboards",
   errors: "Errors",
   bug_reports: "Bug Reports",
   alerts: "Alerts",
@@ -92,6 +95,12 @@ const sectionInfo: Record<string, ReactNode> = {
   ),
 };
 
+// Tooltip text shown when a beta badge beside a section title is hovered.
+const sectionBetaInfo: Record<string, ReactNode> = {
+  dashboards:
+    "Dashboards are in beta. Your saved queries might require updates in the future.",
+};
+
 export default function AppBreadcrumbs() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -136,6 +145,13 @@ export default function AppBreadcrumbs() {
                 className="h-3.5 w-3.5 text-foreground"
                 content={sectionInfo[sectionSlug]}
               />
+            ) : null}
+            {sectionBetaInfo[sectionSlug] ? (
+              <SimpleTooltip content={sectionBetaInfo[sectionSlug]}>
+                <Badge variant="outline" className="select-none">
+                  Beta
+                </Badge>
+              </SimpleTooltip>
             ) : null}
           </BreadcrumbItem>
         ) : (

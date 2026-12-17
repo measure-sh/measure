@@ -237,20 +237,24 @@ func (ec evalCase) grade(ctx context.Context, evalJudge *evalJudge, evalRun eval
 	return evalJudge.grade(ctx, ec.describeText(), evalRun.answer, claims)
 }
 
-// answer, toolCalls, toolResults and llmCalls are for the last question;
-// tokens, cost and duration add up every question in the case. funnels are
-// the funnels of the app a funnel eval's write case changes, read after the
-// last question.
+// answer, toolCalls, toolResults, and llmCalls are for the last question;
+// tokens, cost, and duration add up across every question in the case.
+// funnels are the funnels of the app a funnel eval's write case changes,
+// read after the last question. dashboards and dashboardTileRows are the
+// same for a dashboard eval's write case, with the rows each tile shows,
+// by tile id.
 type evalRun struct {
-	answer      string
-	err         error
-	toolCalls   []chatToolCall
-	toolResults map[string]string
-	llmCalls    int
-	tokens      int
-	cost        float64
-	duration    time.Duration
-	funnels     []measure.Funnel
+	answer            string
+	err               error
+	toolCalls         []chatToolCall
+	toolResults       map[string]string
+	llmCalls          int
+	tokens            int
+	cost              float64
+	duration          time.Duration
+	funnels           []measure.Funnel
+	dashboards        []measure.Dashboard
+	dashboardTileRows map[uuid.UUID]string
 }
 
 // A run with ungraded reasons and no failures could not be graded, because a

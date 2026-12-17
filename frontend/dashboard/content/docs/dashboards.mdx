@@ -1,0 +1,660 @@
+---
+title: "Dashboards"
+seoTitle: "Custom Dashboards for Mobile Apps"
+description: "Build custom visualizations and track data unique to your app context."
+---
+
+Dashboards help you group tiles, arrange them and track data that makes sense for your app's context. A tile can be a chart, table or a number. For example, you could track orders placed this week, revenue growth over time or p95 duration of a trace broken down by app versions.
+
+## Create a dashboard
+
+The fastest way to create dashboards is to just tell your agent to create one via our [MCP server](/docs/mcp). To do so manually, open Dashboards and create a dashboard with a name and, optionally, a description.
+
+Name and description are restricted to 256 characters. Owners, admins and developers can create, edit, delete and pin dashboards. Viewers can see them.
+
+## Add a tile
+
+On a dashboard, click **Add Tile**. Give the tile a name and, optionally, a description, then build its query in the builder. Press **Run** to preview the result, then save the tile.
+
+The builder creates the tile's [spec](#tile-spec), a JSON definition of its query and chart. The sections below explain each part of the spec.
+
+![Tile builder](/docs/assets/dashboards-tile-builder.webp)
+
+Drag a tile by its name to move it, or drag its corner to resize it.
+
+A tile's name and optional description can each be up to 256 characters. A dashboard can have up to 10 tiles.
+
+## Controls
+
+Each tile has a date range control. Tiles can also have other controls: fields such as app version or country, used by viewers to narrow the data to selected values.
+
+**Sync shared controls across tiles** is on by default. With this setting on, changing a control value updates all tiles that have that control. Turn it off to set each tile's controls separately.
+
+![Dashboard](/docs/assets/dashboards-dashboard.webp)
+
+## Pinned dashboards
+
+Pin up to 10 dashboards to show them at the top of the Dashboards page. Each pinned dashboard shows its first tile, the one nearest the top left, for the last 6 hours. Click a pinned dashboard to open it.
+
+Reorder pinned dashboards to change their order. Pinned dashboards and their order are shared by the whole team.
+
+![Pinned dashboards](/docs/assets/dashboards-pinned.webp)
+
+## Tile spec
+
+A spec is a JSON object. This example shows the crash rate of the 5 Android app versions with the highest crash rate, for versions with at least 10 sessions:
+
+```json
+{
+  "chart_type": "line_time",
+  "calculations": [
+    {
+      "name": "crashes",
+      "collection": "errors",
+      "op": "count",
+      "where": {
+        "condition": {
+          "key_name": "error_type",
+          "operator": "in",
+          "values": [{ "text": "Crash" }]
+        }
+      }
+    },
+    {
+      "name": "sessions",
+      "collection": "events",
+      "op": "count_distinct",
+      "field": "session_id"
+    }
+  ],
+  "formulas": [
+    {
+      "name": "crash_rate",
+      "expression": "$crashes / $sessions * 100",
+      "label": { "text": "%", "position": "after" },
+      "decimals": 2
+    }
+  ],
+  "filters": {
+    "condition": {
+      "key_name": "os_name",
+      "operator": "in",
+      "values": [{ "text": "android" }]
+    }
+  },
+  "breakdowns": ["version_name"],
+  "orders": [{ "by": "crash_rate", "direction": "desc" }],
+  "limit": 5,
+  "havings": [{ "by": "sessions", "operator": "gte", "value": 10 }],
+  "controls": ["country", "device_manufacturer"]
+}
+```
+
+| Key | Required | Description |
+| --- | --- | --- |
+| `chart_type` | Yes | The chart used by the tile. See [Chart types](#chart-types). |
+| `calculations` | Yes | The values to calculate. See [Calculations](#calculations). |
+| `formulas` | No | Arithmetic on the calculations. See [Formulas](#formulas). |
+| `filters` | No | A condition applied to the rows of every collection. See [Conditions](#conditions). |
+| `breakdowns` | No | The fields used to group the rows. See [Breakdowns](#breakdowns). |
+| `granularity` | No | The size of a time bucket, in seconds. See [Granularity](#granularity). |
+| `orders` | No | The sort order of the groups. See [Orders, limit and havings](#orders-limit-and-havings). |
+| `limit` | No | The maximum number of groups to show. |
+| `havings` | No | Conditions applied to the values of each group. |
+| `controls` | No | The fields used by viewers to narrow the tile. See [Controls](#controls). |
+
+### Names
+
+Calculation and formula names start with a lowercase letter, followed by up to 63 lowercase letters, digits or underscores. A breakdown uses its field name. Each calculation, formula and breakdown in a spec must have a different name.
+
+### Calculations
+
+A calculation aggregates rows from one [collection](#collections-and-fields). It has these keys:
+
+* `name`: the calculation's name.
+* `collection`: the collection to read, such as `errors` or `http`.
+* `op`: the aggregate to apply.
+* `field`: the field to aggregate. Every op except `count` needs a field.
+* `where`: optional. A [condition](#conditions) applied to the rows of this calculation, using fields from the calculation's collection.
+* `label` and `decimals`: optional. See [Labels and decimals](#labels-and-decimals).
+
+| Op | Field |
+| --- | --- |
+| `count` | No field. Counts the rows. |
+| `count_distinct` | A field that can be counted, such as `session_id`. Counts its distinct values. |
+| `sum`, `avg`, `min`, `max` | A number field, such as `duration`. |
+| `p50`, `p75`, `p90`, `p95`, `p99` | A number field. Gives the percentile of its values. |
+
+A calculation on a number field with a unit, such as milliseconds, shows values in that unit. `count` and `count_distinct` have no unit.
+
+A spec can calculate values from different collections. Each collection is aggregated separately, then the results are joined on the time bucket and breakdowns. If a group has no rows in a collection, `count`, `count_distinct` and `sum` give 0 for that group; the other ops give no value.
+
+### Formulas
+
+A formula combines calculations with arithmetic. It has these keys:
+
+* `name`: the formula's name.
+* `expression`: numbers, calculations written as `$name`, `+`, `-`, `*`, `/` and parentheses, such as `$crashes / $sessions * 100`. It can have up to 1000 characters. Division by zero gives no value, so the chart shows a gap.
+* `unit`: optional. `milliseconds` or `kibibytes`. For other units, use a label.
+* `label` and `decimals`: optional. See [Labels and decimals](#labels-and-decimals).
+
+When a spec has formulas, the chart shows the formulas instead of the calculations.
+
+### Labels and decimals
+
+A label is text shown with each number, such as `%`. Its `text` must be 1 to 64 characters, and its `position` must be `before` or `after`. `decimals` sets the number of decimal places to show, from 0 to 6. A value with a unit and no label uses that unit's format, such as `1.235s` or `12.3 MB`; `decimals` has no effect on it. A label replaces the unit format, so the number is shown with `decimals` applied and the label before or after it. Values with no unit or label also use `decimals`.
+
+### Conditions
+
+`filters` and a calculation's `where` are condition trees. A tree can contain a single condition:
+
+```json
+{
+  "condition": {
+    "key_name": "os_name",
+    "operator": "in",
+    "values": [{ "text": "android" }]
+  }
+}
+```
+
+It can also contain a group of condition trees joined with `and` or `or`:
+
+```json
+{
+  "logical_operator": "and",
+  "children": [
+    { "condition": { "key_name": "os_name", "operator": "in", "values": [{ "text": "android" }] } },
+    { "condition": { "key_name": "duration", "operator": "gt", "values": [{ "text": "1000" }] } }
+  ]
+}
+```
+
+`key_name` is a field name. The operators available depend on the field:
+
+| Operator | Values |
+| --- | --- |
+| `in`, `not_in` | One or more values. |
+| `contains`, `not_contains`, `starts_with`, `ends_with` | One value. |
+| `eq`, `neq`, `gt`, `gte`, `lt`, `lte` | One value. |
+| `is_set`, `is_not_set` | No values. |
+
+The builder shows which operators each field supports.
+
+`filters` applies to every collection in the spec, so it can use only fields shared by all those collections. `where` applies to one calculation and can use any field in that calculation's collection.
+
+### Breakdowns
+
+`breakdowns` lists the fields to group rows by, such as `["version_name", "os_name"]`. The chart shows a series, bar, slice or row for each group. A breakdown can use only fields that can be breakdowns and that are shared by every collection in the spec.
+
+### Granularity
+
+Charts that show values over time put rows into time buckets. `granularity` sets the bucket size in seconds, such as `3600` for an hour. `granularity` must be a multiple of `60`, a whole number of minutes. If it isn't set, the size depends on the date range:
+
+* 1 minute, for a date range up to 1 day
+* 1 hour, for a date range up to 7 days
+* 1 day, for a date range up to 90 days
+* 1 month, for a longer date range
+
+When `granularity` is set, a bucket size that would create more than 1000 buckets is rounded up to a larger size. Without `granularity`, the default bucket sizes above apply and may produce more than 1000 buckets. Because buckets start at fixed times in the viewer's time zone, a range that starts between those times can span two buckets.
+
+### Orders, limit and havings
+
+`orders` sorts groups. Each order has a `by`, which is a calculation, formula or breakdown name, and a `direction` of `asc` or `desc`. Groups tied on the orders are sorted by their breakdowns. Without orders, groups are sorted by their breakdowns.
+
+`limit` sets the maximum number of groups to show. The tile shows the first groups in sort order, so order by a value in `desc` order to show the groups with the highest values. See [Chart types](#chart-types) for each chart's limits.
+
+`havings` removes groups whose values don't match. Each having has a `by`, which is a calculation or formula name, an `operator` of `eq`, `neq`, `gt`, `gte`, `lt` or `lte`, and a number `value`.
+
+For time charts, groups are chosen using each calculation or formula across the whole date range, not separately for each time bucket. `limit` keeps or removes an entire series. A having compares its calculation or formula over the whole range: for `count` and `sum`, that's the total; for `avg`, `min`, `max`, and percentiles, it's that operation applied across the range.
+
+### Controls
+
+`controls` lists fields used by viewers to narrow the tile, such as `["version_name", "country"]`. List each field once. A control can use only fields that can be controls and that are shared by every collection in the spec. Viewers pick values from a list, and the tile shows only rows with those values.
+
+### Chart types
+
+| Chart type | In the builder | Groups by | Values | Breakdowns | `limit` |
+| --- | --- | --- | --- | --- | --- |
+| `line_time` | Line over time | Time and breakdowns | 1 or more | 0 or more | 50 series in total |
+| `bar_clustered_time` | Clustered bars over time | Time and breakdowns | 1 or more | 0 or more | 50 series in total |
+| `bar_stacked_time` | Stacked bars over time | Time and breakdowns | 1 or more | 0 or more | 50 series in total |
+| `bar_clustered_categorical` | Clustered bars | Breakdowns | 1 or more | 0 or more | 25 bars in total |
+| `bar_stacked_categorical` | Stacked bars | Breakdowns | 1 or more | 0 or more | 25 bars in total |
+| `pie_categorical` | Pie | Breakdowns | 1 | 1 or more | 1 to 25 slices |
+| `table_categorical` | Table | Breakdowns | 1 or more | 0 or more | 1 to 1000 rows, 100 by default |
+| `stat` | Number | Nothing | 1 | 0 | No limit |
+| `stat_sparkline` | Number with sparkline | Time | 1 | 0 | No limit |
+
+The number of values is the number of formulas, or the number of calculations if the spec has no formulas.
+
+Time and bar charts draw one series or bar for each group and value. The maximum `limit` is the total divided by the number of values. For example, a `line_time` tile with 2 values can show up to 25 groups. If `limit` isn't set, these charts show the maximum number of groups.
+
+`stat` shows one number for the date range. `stat_sparkline` also shows that value in each time bucket.
+
+## Collections and fields
+
+A collection is a set of rows read by a calculation, such as errors or HTTP requests. Each calculation specifies its collection in `collection`.
+
+A field is a value on each row, such as `version_name` or `duration`. The spec uses field names, while the builder shows each field's label, such as App version. Every field can be used in `filters` and `where`. The uses column lists other places where a field can be used:
+
+* **breakdown**: in `breakdowns`
+* **calculate**: as the field of `sum`, `avg`, `min`, `max` and the percentiles
+* **count distinct**: as the field of `count_distinct`
+* **control**: in `controls`
+
+Custom fields are attributes your app sets on events, spans and bug reports. They're named `custom.<name>`, such as `custom.plan`. They support the operators for their type, as well as `is_set` and `is_not_set`. Where they can be used depends on their type:
+
+* string and boolean: breakdown, count distinct, control
+* int64 and float64: breakdown, calculate, count distinct
+
+### `events`
+
+All events, with the fields of each event.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+
+### `errors`
+
+Crashes, ANRs, handled and unhandled errors, and app hangs.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `error_type` | Crash, ANR, handled error, unhandled error or app hang. Values: `Crash`, `ANR`, `Handled Error`, `Unhandled Error` or `App Hang`. | breakdown, count distinct, control |
+| `foreground` | Whether the app was in the foreground. | breakdown, count distinct, control |
+| `memory_error` | Whether the error is a native Android memory error caught by GWP-ASan or MTE. | breakdown, count distinct, control |
+| `app_hang_state` | Whether the app was killed during the hang or recovered from it. Empty on exceptions and ANRs. Values: `Killed` or `Recovered`. | breakdown, count distinct, control |
+| `app_hang_duration` | The duration of the app hang. Null on exceptions and ANRs. Unit: milliseconds. | calculate, count distinct |
+| `error_code` | The error code sent by the SDK or the app. Empty on ANRs and app hangs. | breakdown, count distinct, control |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+
+### `http`
+
+HTTP requests made by the app.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `duration` | The time from the start of the request to the end of the response. Unit: milliseconds. | calculate, count distinct |
+| `status_code` | The HTTP status code. 0 when the request failed with no response. | breakdown, count distinct |
+| `status_code_bucket` | The class of the status code, such as 4xx. Values: `1xx`, `2xx`, `3xx`, `4xx`, `5xx` or `unknown`. | breakdown, count distinct, control |
+| `http_method` | The HTTP method of the request. Values: `get`, `post`, `put`, `patch` or `delete`. | breakdown, count distinct, control |
+| `domain` | The domain of the URL. | breakdown, count distinct, control |
+| `path` | The path of the URL, with its IDs. | breakdown, count distinct, control |
+| `protocol` | The protocol of the URL, such as https. | breakdown, count distinct, control |
+| `port` | The port of the URL. | breakdown, count distinct |
+| `request_body` | The body of the request. | count distinct |
+| `response_body` | The body of the response. | count distinct |
+| `request_header.<name>` | A header sent with the request, such as `request_header.X-Region`. The name matches in any case. | breakdown, count distinct |
+| `response_header.<name>` | A header sent with the response. The name matches in any case. | breakdown, count distinct |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+### `spans`
+
+The spans traced by the app.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `span_name` | The name of the span. | breakdown, count distinct, control |
+| `duration` | The time from the start to the end of the span. Unit: milliseconds. | calculate, count distinct |
+| `span_status` | Status of the span. Values: `unset`, `ok` or `error`. | breakdown, count distinct, control |
+| `is_root` | Whether the span is the root span of a trace. | breakdown, count distinct, control |
+| `trace_id` | The id of the trace. | count distinct |
+| `checkpoint.<name>` | The time from the start of the span to the checkpoint, in milliseconds. A span without the checkpoint has no value. | calculate, count distinct |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+
+### `custom_events`
+
+The [custom events](/docs/custom-events) tracked by the app.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `event_name` | The name of the custom event. | breakdown, count distinct, control |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+
+### `screen_views`
+
+The [screen views](/docs/api-reference#track-a-screen-view) tracked by the app.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `screen_name` | The name of the screen. | breakdown, count distinct, control |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+
+### `app_launches`
+
+The cold, warm and hot app launches tracked by the SDK.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `launch_type` | Cold, warm or hot launch. Values: `cold`, `warm` or `hot`. | breakdown, count distinct, control |
+| `duration` | The duration of the launch. Null outside the limits used by the overview page. Unit: milliseconds. | calculate, count distinct |
+| `launched_activity` | The Android activity opened by the launch. Empty on iOS. | breakdown, count distinct, control |
+| `has_saved_state` | Whether Android restored the activity from a saved state. False on iOS. | breakdown, count distinct, control |
+| `is_lukewarm` | An Android warm launch where the process was running but the app had no activity. | breakdown, count distinct, control |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+### `memory_usage`
+
+The memory samples taken by the SDK while the app runs.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `usage` | The memory used by the app, as on the memory page. Unit: kibibytes. | calculate, count distinct |
+| `device_memory_tier` | The memory tier of the device, as on the memory page. Values: `0-4gb`, `5-6gb`, `7-8gb`, `9-12gb`, `13-16gb`, `17-32gb`, `33gb+` or `unknown`. | breakdown, count distinct, control |
+| `app_state` | Whether the app was in the foreground, running a user-perceived service, or in the background. Android only, ignored for iOS. Values: `foreground`, `user_service` or `background`. | control |
+| `java_heap_used` | The Android Java heap used by the app. Null on iOS. Unit: kibibytes. | calculate, count distinct |
+| `java_heap_max` | The Java heap limit of the Android process. Null on iOS. Unit: kibibytes. | calculate, count distinct |
+| `native_heap_used` | The Android native heap used by the app. Null on iOS. Unit: kibibytes. | calculate, count distinct |
+| `available_memory` | The memory available to the app before iOS ends it. Null on Android. Unit: kibibytes. | calculate, count distinct |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+### `bug_reports`
+
+The bug reports sent by app users.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `bug_report_status` | Whether the bug report is open or closed. Values: `open` or `closed`. | breakdown, count distinct, control |
+| `bug_report_description` | The bug report description written by the reporter. | count distinct |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+
+### `cpu_usage`
+
+The CPU samples taken by the SDK while the app runs.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `usage` | The percent of CPU used by the app in the interval. iOS values can go over 100. | calculate, count distinct |
+| `num_cores` | The number of CPU cores of the device. | breakdown, count distinct |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+### `gestures`
+
+The taps, long presses and scrolls collected by the SDK.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `gesture_type` | Click, long click or scroll. Values: `click`, `long_click` or `scroll`. | breakdown, count distinct, control |
+| `target` | The class of the view. | breakdown, count distinct, control |
+| `target_id` | The ID of the view. Empty when the view has no ID. | breakdown, count distinct, control |
+| `label` | The text of the view. Empty on scrolls. | breakdown, count distinct, control |
+| `semantic_label` | The accessibility label of the view. Empty on scrolls. | breakdown, count distinct, control |
+| `scroll_direction` | The direction of a scroll. Empty on taps and long presses. Values: `up`, `down`, `left` or `right`. | breakdown, count distinct, control |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+### `lifecycle_events`
+
+The lifecycle changes of the app and its screens.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `component` | The part of the app that changed. Values: `activity`, `fragment`, `view_controller`, `swift_ui` or `app`. | breakdown, count distinct, control |
+| `lifecycle_type` | The state change. The values depend on the component. Values: `created`, `resumed`, `paused`, `destroyed`, `attached`, `detached`, `loadView`, `viewDidLoad`, `viewWillAppear`, `viewDidAppear`, `viewWillDisappear`, `viewDidDisappear`, `didReceiveMemoryWarning`, `initWithNibName`, `initWithCoder`, `vcDeinit`, `on_appear`, `on_disappear`, `background`, `foreground` or `terminated`. | breakdown, count distinct, control |
+| `class_name` | The class of the screen. Empty for app changes. | breakdown, count distinct, control |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+### `logs`
+
+The log messages sent by the app with the SDK.
+
+| Field | Description | Uses |
+| --- | --- | --- |
+| `severity` | The severity band of the log message. Values: `debug`, `info`, `warning`, `error` or `fatal`. | breakdown, count distinct, control |
+| `message` | The text of the log message. | count distinct |
+| `session_id` | The id of the session. | count distinct |
+| `user_id` | The user id of the session. | count distinct, control |
+| `installation_id` | The id of the app installation. | count distinct |
+| `version_name` | The version of the app. | breakdown, count distinct, control |
+| `version_code` | The build number (Version Code on Android, Bundle Version on iOS). | breakdown, count distinct, control |
+| `patch_version` | The version of an Over-The-Air patch. | breakdown, count distinct, control |
+| `patch_id` | The id of an Over-The-Air patch. | breakdown, count distinct, control |
+| `os_name` | The name of the operating system. | breakdown, count distinct, control |
+| `os_version` | The version of the operating system. | breakdown, count distinct, control |
+| `device_manufacturer` | The manufacturer of the device. | breakdown, count distinct, control |
+| `device_model` | The model of the device, such as Pixel 8 or iPhone 15. | breakdown, count distinct, control |
+| `device_name` | The name of the device. | breakdown, count distinct, control |
+| `locale` | The device locale. | breakdown, count distinct, control |
+| `network_type` | The kind of network connection: wifi, cellular and so on. | breakdown, count distinct, control |
+| `network_generation` | The cellular network generation: 2g, 3g, 4g and so on. | breakdown, count distinct, control |
+| `network_provider` | The name of the network service provider. | breakdown, count distinct, control |
+| `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
+| `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
+| `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
+| `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
+
+## Query limits
+
+Each tile query can use a limited amount of time and memory. If a query exceeds those limits, the dashboard stops it and the tile shows an error. To reduce the query, choose a shorter date range, add filters or use fewer breakdowns.

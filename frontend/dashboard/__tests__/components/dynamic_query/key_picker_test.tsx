@@ -84,6 +84,7 @@ jest.mock("@/app/components/skeleton", () => ({
 }));
 
 const mockUseFilterKeysQuery = jest.fn();
+const mockUseTileFieldsQuery = jest.fn();
 jest.mock("@/app/query/hooks", () => ({
   __esModule: true,
   useFilterKeysQuery: (
@@ -92,6 +93,12 @@ jest.mock("@/app/query/hooks", () => ({
     keyNames: string[],
     search: string,
   ) => mockUseFilterKeysQuery(appId, entity, keyNames, search),
+  useTileFieldsQuery: (
+    appId: string,
+    collections: string[] | null,
+    keyNames: string[],
+    search: string,
+  ) => mockUseTileFieldsQuery(appId, collections, keyNames, search),
 }));
 
 import type { FilterKey } from "@/app/api/filter_types";
@@ -132,7 +139,7 @@ function openPicker(
   render(
     <KeyPicker
       appId="app-1"
-      entity="sessions"
+      source={{ entity: "sessions" }}
       keys={keys}
       keyGroups={keyGroups}
       customKeysTruncated={false}
@@ -195,7 +202,7 @@ describe("KeyPicker", () => {
     render(
       <KeyPicker
         appId="app-1"
-        entity="sessions"
+        source={{ entity: "sessions" }}
         keys={keys}
         keyGroups={keyGroups}
         customKeysTruncated={false}
@@ -249,7 +256,7 @@ describe("KeyPicker", () => {
     const { rerender } = render(
       <KeyPicker
         appId="app-1"
-        entity="sessions"
+        source={{ entity: "sessions" }}
         keys={keys}
         keyGroups={keyGroups}
         customKeysTruncated={false}
@@ -265,7 +272,7 @@ describe("KeyPicker", () => {
     rerender(
       <KeyPicker
         appId="app-1"
-        entity="sessions"
+        source={{ entity: "sessions" }}
         keys={keys.filter((k) => k.key_group === "Version")}
         keyGroups={["Version"]}
         customKeysTruncated={false}
@@ -318,7 +325,7 @@ describe("KeyPicker", () => {
     render(
       <KeyPicker
         appId="app-1"
-        entity="sessions"
+        source={{ entity: "sessions" }}
         keys={keys.filter((k) => k.key_group === "Build")}
         keyGroups={["Build"]}
         customKeysTruncated={false}
@@ -341,6 +348,33 @@ describe("KeyPicker", () => {
 
     expect(onSelect).toHaveBeenCalledWith(keys[0]);
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it("asks for a name to complete a prefixed key", () => {
+    const header = {
+      ...key("request_header", "Request header", "Version", "A header"),
+      name_prefix: "request_header.",
+    };
+    const { onSelect } = openPicker({ keys: [...keys, header] });
+
+    fireEvent.click(screen.getByTestId("filter-key-request_header"));
+    const name = screen.getByLabelText("Request header name");
+    const done = screen.getByRole("button", { name: "Done" });
+    expect(done).toBeDisabled();
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.change(name, { target: { value: " X-Region " } });
+    expect(done).toBeEnabled();
+    fireEvent.keyDown(name, { key: "Enter" });
+
+    expect(onSelect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "request_header.X-Region",
+        label: "Request header: X-Region",
+        name_prefix: undefined,
+      }),
+    );
   });
 
   it("stays open when the left button goes down inside the chip it was given", () => {
@@ -367,7 +401,7 @@ describe("KeyPicker", () => {
           </button>
           <KeyPicker
             appId="app-1"
-            entity="sessions"
+            source={{ entity: "sessions" }}
             keys={keys}
             keyGroups={keyGroups}
             customKeysTruncated={false}
@@ -399,7 +433,7 @@ describe("KeyPicker", () => {
           <input data-testid="value-input" />
           <KeyPicker
             appId="app-1"
-            entity="sessions"
+            source={{ entity: "sessions" }}
             keys={keys}
             keyGroups={keyGroups}
             customKeysTruncated={false}
@@ -671,6 +705,125 @@ describe("KeyPicker", () => {
         ),
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe("KeyPicker for tile fields", () => {
+  const fieldKey = (name: string) =>
+    key(name, name, "Custom", "A user-defined attribute");
+  const fieldKeys = [...keys, fieldKey("custom.plan")];
+  const fieldGroups = [...keyGroups, "Custom"];
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockUseFilterKeysQuery.mockReset();
+    mockUseFilterKeysQuery.mockReturnValue(customKeysPending);
+    mockUseTileFieldsQuery.mockReset();
+    mockUseTileFieldsQuery.mockReturnValue(customKeysPending);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function openFieldPicker(props = {}) {
+    return openPicker({
+      source: { collections: ["sessions"] },
+      keys: fieldKeys,
+      keyGroups: fieldGroups,
+      noun: "fields",
+      ...props,
+    });
+  }
+
+  it("searches collection fields for custom keys", () => {
+    mockUseTileFieldsQuery.mockImplementation((_app, collections) =>
+      collections === null
+        ? customKeysPending
+        : {
+            data: {
+              keys: [fieldKey("custom.zone"), fieldKey("custom.zip")],
+              key_groups: fieldGroups,
+            },
+            isPending: false,
+            isPlaceholderData: false,
+            isError: false,
+            isSuccess: true,
+          },
+    );
+    openFieldPicker({ usable: (k: FilterKey) => k.name !== "custom.zip" });
+
+    search("z");
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+
+    expect(mockUseTileFieldsQuery).toHaveBeenLastCalledWith(
+      "app-1",
+      ["sessions"],
+      [],
+      "z",
+    );
+    expect(mockUseFilterKeysQuery).not.toHaveBeenCalledWith(
+      "app-1",
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+    expect(screen.getByText("custom.zone")).toBeInTheDocument();
+    expect(screen.queryByText("custom.zip")).not.toBeInTheDocument();
+  });
+
+  it("uses the supplied noun in the search placeholder and empty state", () => {
+    openPicker({ noun: "fields" });
+
+    expect(screen.getByPlaceholderText("Search fields...")).toBeInTheDocument();
+    search("nothing goes by this");
+
+    expect(screen.getByText("No fields found")).toBeInTheDocument();
+  });
+});
+
+describe("KeyPicker extras", () => {
+  const header = {
+    ...key("request_header", "Request header", "Version", "A header"),
+    name_prefix: "request_header.",
+  };
+
+  beforeEach(() => {
+    mockUseFilterKeysQuery.mockReturnValue(customKeysPending);
+  });
+
+  it.each([true, false])(
+    "shows Add Group only when an onAddGroup handler is provided: %s",
+    (withHandler) => {
+      const onAddGroup = jest.fn();
+      openPicker(withHandler ? { onAddGroup } : {});
+
+      const addGroup = screen.queryByTestId("filter-add-group");
+      expect(addGroup !== null).toBe(withHandler);
+      if (addGroup) {
+        fireEvent.click(addGroup);
+        expect(onAddGroup).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
+
+  it("prefills the name step with the selected key's name and returns to the key list", () => {
+    const { onSelect } = openPicker({
+      keys: [header],
+      keyGroups: ["Version"],
+      selected: { ...header, name: "request_header.X-Region" },
+    });
+
+    fireEvent.click(screen.getByTestId("filter-key-request_header"));
+    expect(screen.getByLabelText("Request header name")).toHaveValue(
+      "X-Region",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Request header/ }));
+    expect(screen.getByTestId("filter-key-request_header")).toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 });
 

@@ -52,7 +52,10 @@ const (
 	ValueTypeDatetime ValueType = "datetime"
 	ValueTypeInt32    ValueType = "int32"
 	ValueTypeInt64    ValueType = "int64"
+	ValueTypeUInt8    ValueType = "uint8"
+	ValueTypeUInt16   ValueType = "uint16"
 	ValueTypeUInt32   ValueType = "uint32"
+	ValueTypeUInt64   ValueType = "uint64"
 	ValueTypeFloat64  ValueType = "float64"
 )
 
@@ -71,10 +74,22 @@ var operatorsByValueType = map[ValueType][]Operator{
 	ValueTypeUUID:     {OperatorIn, OperatorNotIn, OperatorIsSet, OperatorIsNotSet},
 	ValueTypeInt32:    numericOperators,
 	ValueTypeInt64:    numericOperators,
+	ValueTypeUInt8:    numericOperators,
+	ValueTypeUInt16:   numericOperators,
 	ValueTypeUInt32:   numericOperators,
+	ValueTypeUInt64:   numericOperators,
 	ValueTypeFloat64:  numericOperators,
 	ValueTypeBool:     {OperatorEq},
 	ValueTypeDatetime: {OperatorBefore, OperatorAfter, OperatorBetween},
+}
+
+// IsNumber reports whether values of the type are numbers.
+func (valueType ValueType) IsNumber() bool {
+	switch valueType {
+	case ValueTypeInt32, ValueTypeInt64, ValueTypeUInt8, ValueTypeUInt16, ValueTypeUInt32, ValueTypeUInt64, ValueTypeFloat64:
+		return true
+	}
+	return false
 }
 
 func AllowedOperatorsFor(valueType ValueType) []Operator {

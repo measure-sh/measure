@@ -153,7 +153,7 @@ function Highlighted({
           isMarked(token) ? marked : ""
         }`}
       >
-        {token.text}
+        {slice(token.start, token.end)}
       </span>,
     );
     at = token.end;

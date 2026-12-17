@@ -1327,6 +1327,7 @@ export function makeAuthzFixture(overrides: Record<string, any> = {}) {
     can_create_app: true,
     can_update_bug_reports: true,
     can_change_funnels: true,
+    can_change_dashboards: true,
     can_rename_app: true,
     can_change_retention: true,
     can_rotate_api_key: true,
@@ -1421,6 +1422,7 @@ export function makeAuthzAndMembersFixture(
     can_create_app: true,
     can_update_bug_reports: true,
     can_change_funnels: true,
+    can_change_dashboards: true,
     can_rename_app: true,
     can_change_retention: true,
     can_rotate_api_key: true,
@@ -2486,5 +2488,111 @@ export function makeFunnelStepSessionsFixture(
       },
     ],
     ...overrides,
+  };
+}
+
+// --- Custom dashboards (GET /apps/:appId/dashboards...) ---
+// Go struct: handlers.dashboardResponse in backend/api/handlers/dashboard.go
+
+export function makeDashboardTileFixture(overrides: Record<string, any> = {}) {
+  return {
+    id: "tile-001",
+    dashboard_id: "dashboard-001",
+    name: "Events",
+    description: "All events",
+    spec: {
+      chart_type: "stat",
+      calculations: [{ name: "events", collection: "events", op: "count" }],
+    },
+    layout: { x: 0, y: 0, w: 6, h: 4 },
+    updated_at: "2026-04-04T09:30:00Z",
+    ...overrides,
+  };
+}
+
+export function makeDashboardFixture(overrides: Record<string, any> = {}) {
+  return {
+    id: "dashboard-001",
+    app_id: "b5f3e8a1-6c2d-4f9a-8e7b-1a2b3c4d5e6f",
+    name: "Release health",
+    description: "",
+    pinned: true,
+    created_by: "user-001",
+    created_by_email: "test@example.com",
+    created_at: "2026-03-01T00:00:00Z",
+    updated_at: "2026-04-04T09:30:00Z",
+    tiles: [makeDashboardTileFixture()],
+    ...overrides,
+  };
+}
+
+export function makeNetworkDashboardFixture(
+  overrides: Record<string, any> = {},
+) {
+  return makeDashboardFixture({
+    id: "dashboard-002",
+    name: "Network health",
+    pinned: false,
+    updated_at: "2026-04-01T00:00:00Z",
+    tiles: [],
+    ...overrides,
+  });
+}
+
+// A list item has the first tile as its preview and no tiles.
+export function makeDashboardListItemFixture(
+  dashboard: ReturnType<typeof makeDashboardFixture>,
+) {
+  const { tiles, ...info } = dashboard;
+  return { ...info, preview_tile: tiles[0] ?? null };
+}
+
+export function makeDashboardsFixture(overrides: Record<string, any> = {}) {
+  return {
+    meta: { next: false, previous: false },
+    results: [
+      makeDashboardListItemFixture(makeDashboardFixture()),
+      makeDashboardListItemFixture(makeNetworkDashboardFixture()),
+    ],
+    ...overrides,
+  };
+}
+
+export function makePinnedDashboardsFixture(
+  overrides: Record<string, any> = {},
+) {
+  return {
+    results: [makeDashboardListItemFixture(makeDashboardFixture())],
+    ...overrides,
+  };
+}
+
+export function makeTileResultFixture(overrides: Record<string, any> = {}) {
+  return {
+    columns: [{ name: "events", kind: "value" }],
+    rows: [[1234]],
+    ...overrides,
+  };
+}
+
+export function makeTileCollectionsFixture() {
+  return {
+    collections: [
+      {
+        name: "events",
+        label: "All events",
+        group: "General",
+        description: "All events, with the fields that each event has.",
+      },
+    ],
+  };
+}
+
+export function makeTileFieldsFixture() {
+  return {
+    fields: [],
+    field_groups: [],
+    custom_fields_truncated: false,
+    name_errors: [],
   };
 }

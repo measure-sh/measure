@@ -1,4 +1,5 @@
 import type { FilterKey, FilterOperator } from "../../api/filter_types";
+import { findKey } from "./keys";
 import {
   operatorLabels,
   operatorTakesOneValue,
@@ -84,7 +85,6 @@ export function findUnusableConditions(
   keys: FilterKey[],
   valuesReadable = true,
 ): KeyIssue[] {
-  const byName = new Map(keys.map((key) => [key.name, key]));
   const issues: KeyIssue[] = [];
 
   tokens.forEach((token, index) => {
@@ -92,7 +92,7 @@ export function findUnusableConditions(
       return;
     }
 
-    const key = byName.get(token.text);
+    const key = findKey(keys, token.text);
     if (!key) {
       issues.push({
         message: `There is no filter named ${token.text}`,

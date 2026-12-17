@@ -2,6 +2,7 @@
 
 import { DateTime, type DurationLikeObject } from "luxon";
 import DropdownSelect, { DropdownSelectType } from "./dropdown_select";
+import { cn } from "../utils/shadcn_utils";
 import CustomDateTimeInput from "./custom_date_input";
 
 export enum DateRange {
@@ -117,14 +118,16 @@ export function pickDateRange(
 export default function DateRangeSelect({
   selection,
   onChange,
+  className,
 }: {
   selection: DateSelection;
   onChange: (selection: DateSelection) => void;
+  className?: string;
 }) {
   const { dateRange, startDate, endDate } = selection;
 
   return (
-    <div className="flex flex-row items-center">
+    <div className={cn("flex flex-row items-center", className)}>
       <DropdownSelect
         title="Date Range"
         type={DropdownSelectType.SingleString}

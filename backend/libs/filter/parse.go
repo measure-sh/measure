@@ -16,6 +16,7 @@ import (
 //	and       = operand { "AND" operand }
 //	operand   = "(" or ")" | condition
 //	condition = key ":" operator [ ":" values ]
+//	key       = word | quoted
 //	values    = value | "[" value { "," value } "]"
 //	value     = word | quoted
 //
@@ -25,10 +26,11 @@ import (
 //	patch_id:is_set OR version_name:starts_with:1.2.
 //	(version_name:contains:SNAPSHOT AND mapping_type:in:proguard) OR patch_id:is_set
 //
-// A value holding a space, a comma, a bracket, a colon or a quote is written
-// in double quotes, with \" and \\ inside:
+// A key or value containing a space, comma, bracket, colon, or quote must be
+// enclosed in double quotes. Within quotes, escape " as \" and \ as \\:
 //
 //	version_name:in:"1.2.0 (beta)"
+//	"checkpoint.first frame":gt:100
 
 // ParseError says what could not be read and where.
 type ParseError struct {
@@ -153,13 +155,13 @@ func (p *parser) parseCondition() (*dynamicquery.ExprTree, error) {
 	p.skipSpace()
 	position := p.at
 
-	key, err := p.parseWord("key")
+	key, err := p.parseKey()
 	if err != nil {
 		return nil, err
 	}
 
 	if p.done() || p.peek() != ':' {
-		return nil, p.errorf("Key %q needs an operator, written %s:operator", key, key)
+		return nil, p.errorf("Key %q needs an operator, written %s:operator", key, formatValue(key))
 	}
 	p.at++
 
@@ -227,7 +229,8 @@ func (p *parser) parseValue() (dynamicquery.Value, error) {
 	}
 
 	if p.peek() == '"' {
-		return p.parseQuoted()
+		text, err := p.parseQuoted("value")
+		return dynamicquery.Value{Text: text}, err
 	}
 
 	start := p.at
@@ -241,7 +244,15 @@ func (p *parser) parseValue() (dynamicquery.Value, error) {
 	return dynamicquery.Value{Text: string(p.runes[start:p.at])}, nil
 }
 
-func (p *parser) parseQuoted() (dynamicquery.Value, error) {
+func (p *parser) parseKey() (string, error) {
+	p.skipSpace()
+	if !p.done() && p.peek() == '"' {
+		return p.parseQuoted("key")
+	}
+	return p.parseWord("key")
+}
+
+func (p *parser) parseQuoted(what string) (string, error) {
 	opened := p.at
 	p.at++
 
@@ -257,14 +268,14 @@ func (p *parser) parseQuoted() (dynamicquery.Value, error) {
 			p.at++
 		case '"':
 			p.at++
-			return dynamicquery.Value{Text: text.String()}, nil
+			return text.String(), nil
 		default:
 			text.WriteRune(c)
 			p.at++
 		}
 	}
 
-	return dynamicquery.Value{}, &ParseError{Message: "Quoted value is not closed", Position: opened}
+	return "", &ParseError{Message: "Quoted " + what + " is not closed", Position: opened}
 }
 
 func (p *parser) parseWord(what string) (string, error) {
@@ -354,7 +365,7 @@ func FormatFilterExpr(exprTree *dynamicquery.ExprTree) string {
 }
 
 func formatCondition(condition dynamicquery.Condition) string {
-	written := condition.KeyName + ":" + string(condition.Operator)
+	written := formatValue(condition.KeyName) + ":" + string(condition.Operator)
 	if len(condition.Values) == 0 {
 		return written
 	}

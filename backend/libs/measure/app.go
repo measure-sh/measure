@@ -67,22 +67,22 @@ func GetPlotTimeGroupExpr(tsExpr, plotTimeGroup string) (*PlotTimeGroupExpr, err
 	case filter.PlotTimeGroupMinutes:
 		return &PlotTimeGroupExpr{
 			BucketExpr:     fmt.Sprintf("toStartOfMinute(toTimeZone(%s, ?))", tsExpr),
-			DatetimeFormat: "%Y-%m-%dT%H:%i:%S",
+			DatetimeFormat: filter.PlotTimeGroupDatetimeFormats[filter.PlotTimeGroupMinutes],
 		}, nil
 	case filter.PlotTimeGroupHours:
 		return &PlotTimeGroupExpr{
 			BucketExpr:     fmt.Sprintf("toStartOfHour(toTimeZone(%s, ?))", tsExpr),
-			DatetimeFormat: "%Y-%m-%dT%H:%i:%S",
+			DatetimeFormat: filter.PlotTimeGroupDatetimeFormats[filter.PlotTimeGroupHours],
 		}, nil
 	case filter.PlotTimeGroupDays:
 		return &PlotTimeGroupExpr{
 			BucketExpr:     fmt.Sprintf("toDate(toTimeZone(%s, ?))", tsExpr),
-			DatetimeFormat: "%Y-%m-%d",
+			DatetimeFormat: filter.PlotTimeGroupDatetimeFormats[filter.PlotTimeGroupDays],
 		}, nil
 	case filter.PlotTimeGroupMonths:
 		return &PlotTimeGroupExpr{
 			BucketExpr:     fmt.Sprintf("toStartOfMonth(toTimeZone(%s, ?))", tsExpr),
-			DatetimeFormat: "%Y-%m-01",
+			DatetimeFormat: filter.PlotTimeGroupDatetimeFormats[filter.PlotTimeGroupMonths],
 		}, nil
 	default:
 		return nil, fmt.Errorf("unsupported plot time group %q", plotTimeGroup)

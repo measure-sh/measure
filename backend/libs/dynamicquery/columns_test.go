@@ -25,11 +25,14 @@ func TestColumnsBind(t *testing.T) {
 		"uuids":      {Expr: "us", Kind: ColumnUUIDArray},
 		"enum":       {Expr: "e", Kind: ColumnEnumCodes, Codes: map[string]int{"low": 1, "high": 2}},
 		"predicates": {Expr: "", Kind: ColumnPredicates, Predicates: map[string]string{"a": "p1", "b": "p2"}},
+		"number":     {Expr: "n", Kind: ColumnNumber},
+		"bool":       {Expr: "b", Kind: ColumnBool},
 	}}
 	postgres := &Columns{Dialect: DialectPostgres, ByKey: map[string]Column{
-		"text": {Expr: "t"},
-		"uuid": {Expr: "u", Kind: ColumnUUID},
-		"enum": {Expr: "e", Kind: ColumnEnumCodes, Codes: map[string]int{"low": 1}},
+		"text":   {Expr: "t"},
+		"uuid":   {Expr: "u", Kind: ColumnUUID},
+		"enum":   {Expr: "e", Kind: ColumnEnumCodes, Codes: map[string]int{"low": 1}},
+		"number": {Expr: "n", Kind: ColumnNumber},
 	}}
 	noDialect := &Columns{ByKey: map[string]Column{"uuid": {Expr: "u", Kind: ColumnUUID}}}
 
@@ -98,6 +101,22 @@ func TestColumnsBind(t *testing.T) {
 		{name: "predicates not in", columns: clickHouse, key: "predicates", operator: OperatorNotIn, texts: []string{"a", "b"}, wantSQL: "not (p1 or p2)", wantArgs: "[]"},
 		{name: "predicates refuse an unknown value", columns: clickHouse, key: "predicates", operator: OperatorIn, texts: []string{"c"}, wantError: `Key "predicates" has no value "c"`},
 		{name: "predicates refuse a presence operator", columns: clickHouse, key: "predicates", operator: OperatorIsSet, wantError: `cannot be filtered with "is_set"`},
+
+		{name: "number comparison", columns: clickHouse, key: "number", operator: OperatorGte, texts: []string{"500"}, wantSQL: "n >= ?", wantArgs: "[500]"},
+		{name: "number not equal", columns: clickHouse, key: "number", operator: OperatorNeq, texts: []string{"1.5"}, wantSQL: "n != ?", wantArgs: "[1.5]"},
+		{name: "number in", columns: clickHouse, key: "number", operator: OperatorIn, texts: []string{"200", "204"}, wantSQL: "n in ?", wantArgs: "[[200 204]]"},
+		{name: "number not in", columns: clickHouse, key: "number", operator: OperatorNotIn, texts: []string{"200"}, wantSQL: "n not in ?", wantArgs: "[[200]]"},
+		{name: "postgres number in", columns: postgres, key: "number", operator: OperatorIn, texts: []string{"200"}, wantSQL: "n = any(?)", wantArgs: "[[200]]"},
+		{name: "number is set", columns: clickHouse, key: "number", operator: OperatorIsSet, wantSQL: "n is not null", wantArgs: "[]"},
+		{name: "number is not set", columns: clickHouse, key: "number", operator: OperatorIsNotSet, wantSQL: "n is null", wantArgs: "[]"},
+		{name: "number keeps a large unsigned integer exact", columns: clickHouse, key: "number", operator: OperatorEq, texts: []string{"18446744073709551615"}, wantSQL: "n = ?", wantArgs: "[18446744073709551615]"},
+		{name: "number refuses words", columns: clickHouse, key: "number", operator: OperatorEq, texts: []string{"abc"}, wantError: `Key "number" takes a number, got "abc"`},
+		{name: "number refuses a text operator", columns: clickHouse, key: "number", operator: OperatorContains, texts: []string{"1"}, wantError: `cannot be filtered with "contains"`},
+
+		{name: "bool eq", columns: clickHouse, key: "bool", operator: OperatorEq, texts: []string{"true"}, wantSQL: "b = ?", wantArgs: "[true]"},
+		{name: "bool eq false", columns: clickHouse, key: "bool", operator: OperatorEq, texts: []string{"false"}, wantSQL: "b = ?", wantArgs: "[false]"},
+		{name: "bool refuses words", columns: clickHouse, key: "bool", operator: OperatorEq, texts: []string{"maybe"}, wantError: `takes true or false, got "maybe"`},
+		{name: "bool refuses other operators", columns: clickHouse, key: "bool", operator: OperatorNeq, texts: []string{"true"}, wantError: `cannot be filtered with "neq"`},
 	}
 
 	for _, test := range tests {
@@ -129,4 +148,32 @@ func TestColumnsBind(t *testing.T) {
 			t.Errorf("want ErrKeyNotSupported naming the key, got %v", err)
 		}
 	})
+}
+
+func TestSharedTablesBindTheirKinds(t *testing.T) {
+	tests := []struct {
+		name    string
+		columns *Columns
+		key     string
+		kind    ColumnKind
+	}{
+		{"events session id", EventsColumns, "session_id", ColumnUUID},
+		{"events user id", EventsColumns, "user_id", ColumnText},
+		{"events foldable flag", EventsColumns, "device_is_foldable", ColumnBool},
+		{"spans version name", SpansColumns, "version_name", ColumnText},
+		{"bug reports patch id", BugReportsColumns, "patch_id", ColumnUUID},
+		{"app filters country", AppFiltersColumns, "country", ColumnText},
+		{"span filters patch id", SpanFiltersColumns, "patch_id", ColumnUUID},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			column, ok := test.columns.ByKey[test.key]
+			if !ok || column.Kind != test.kind || column.Expr == "" {
+				t.Errorf("want a %v column with an expression, got %+v (found %v)", test.kind, column, ok)
+			}
+			if test.columns.Dialect != DialectClickHouse {
+				t.Errorf("want the ClickHouse dialect, got %v", test.columns.Dialect)
+			}
+		})
+	}
 }

@@ -31,6 +31,7 @@ const TabSelect: React.FC<TabSelectProps> = ({
       {items.map((item) => (
         <button
           key={item}
+          type="button"
           onClick={() => selectItem(item)}
           className={`
           px-4 py-2

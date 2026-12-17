@@ -162,7 +162,7 @@ export default function FilterBar({
 
       {showFilterExpr && (
         <ConditionInput
-          entity={entity}
+          source={{ entity }}
           scope={{
             appId: value?.app.id ?? "",
             date: value?.date ?? null,

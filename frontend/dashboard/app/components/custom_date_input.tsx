@@ -53,6 +53,12 @@ export default function CustomDateTimeInput({
           onChange(time.toISO()!);
         }
       }}
+      // Keep Enter from submitting a form that contains this input.
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+        }
+      }}
       // A value outside the range stays while the user edits the other
       // segments, and is put back on blur, so the input shows the range in
       // force and typing the same value again counts as a change.

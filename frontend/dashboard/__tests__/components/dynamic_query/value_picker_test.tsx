@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { createPortal } from "react-dom";
 
 jest.mock("@/app/components/popover", () => {
   const PopoverOpen = { current: false };
@@ -79,6 +81,7 @@ jest.mock("@/app/components/skeleton", () => ({
 }));
 
 const mockUseFilterValuesQuery = jest.fn();
+const mockUseTileFieldValuesQuery = jest.fn();
 jest.mock("@/app/query/hooks", () => ({
   __esModule: true,
   useFilterValuesQuery: (
@@ -87,6 +90,12 @@ jest.mock("@/app/query/hooks", () => ({
     keyName: string,
     search: string,
   ) => mockUseFilterValuesQuery(appId, entity, keyName, search),
+  useTileFieldValuesQuery: (
+    appId: string,
+    collections: string[] | null,
+    field: string,
+    search: string,
+  ) => mockUseTileFieldValuesQuery(appId, collections, field, search),
 }));
 
 import ValuePicker from "@/app/components/dynamic_query/value_picker";
@@ -103,25 +112,30 @@ function valuesLoaded(
   } as any);
 }
 
-function renderPicker(props: any = {}) {
+function renderPicker(
+  props: any = {},
+  wrap = (picker: ReactElement) => picker,
+) {
   const onChange = jest.fn();
   const onOpenChange = jest.fn();
   render(
-    <ValuePicker
-      appId="app-1"
-      entity="builds"
-      keyName="version"
-      valueType="string"
-      valueSuggestionMode="full_list"
-      takesTypedText={false}
-      takesOneValue={false}
-      selected={[]}
-      onChange={onChange}
-      onOpenChange={onOpenChange}
-      open
-      trigger={<button>open</button>}
-      {...props}
-    />,
+    wrap(
+      <ValuePicker
+        appId="app-1"
+        source={{ entity: "builds" }}
+        keyName="version"
+        valueType="string"
+        valueSuggestionMode="full_list"
+        takesTypedText={false}
+        takesOneValue={false}
+        selected={[]}
+        onChange={onChange}
+        onOpenChange={onOpenChange}
+        open
+        trigger={<button>open</button>}
+        {...props}
+      />,
+    ),
   );
   return { onChange, onOpenChange };
 }
@@ -409,13 +423,23 @@ describe("ValuePicker", () => {
       );
     });
 
-    it("bounds an integer key to what its column holds", () => {
-      renderPicker({ valueSuggestionMode: "none", valueType: "int32" });
+    it.each([
+      ["int32", "-2147483648", "2147483647"],
+      ["uint8", "0", "255"],
+      ["uint16", "0", "65535"],
+      ["uint64", "0", null],
+    ])("bounds a %s key to match its column type", (valueType, min, max) => {
+      renderPicker({ valueSuggestionMode: "none", valueType });
 
       const input = screen.getByTestId("filter-value-input");
+      expect(input).toHaveAttribute("type", "number");
       expect(input).toHaveAttribute("step", "1");
-      expect(input).toHaveAttribute("min", "-2147483648");
-      expect(input).toHaveAttribute("max", "2147483647");
+      expect(input).toHaveAttribute("min", min);
+      if (max === null) {
+        expect(input).not.toHaveAttribute("max");
+      } else {
+        expect(input).toHaveAttribute("max", max);
+      }
     });
 
     it("leaves a number key that takes fractions unbounded", () => {
@@ -451,6 +475,28 @@ describe("ValuePicker", () => {
       expect(onOpenChange).not.toHaveBeenCalled();
     });
 
+    it("prevents the submit from reaching the parent form the picker is rendered in", () => {
+      const outerSubmit = jest.fn();
+      const { onChange } = renderPicker(
+        { valueSuggestionMode: "none" },
+        (picker) => (
+          <form onSubmit={outerSubmit}>
+            {createPortal(picker, document.body)}
+          </form>
+        ),
+      );
+
+      fireEvent.change(screen.getByTestId("filter-value-input"), {
+        target: { value: "20" },
+      });
+      fireEvent.submit(
+        screen.getByTestId("filter-value-input").closest("form")!,
+      );
+
+      expect(onChange).toHaveBeenCalledWith([{ text: "20" }], true);
+      expect(outerSubmit).not.toHaveBeenCalled();
+    });
+
     it("applies nothing when the box is empty", () => {
       const { onChange, onOpenChange } = renderPicker({
         valueSuggestionMode: "none",
@@ -465,6 +511,40 @@ describe("ValuePicker", () => {
 
       expect(onChange).not.toHaveBeenCalled();
       expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a tile field source", () => {
+    it("loads field values from the selected collections", () => {
+      mockUseFilterValuesQuery.mockClear();
+      mockUseTileFieldValuesQuery.mockReturnValue({
+        data: { values: [{ text: "pro" }], truncated: false },
+        isPending: false,
+        isError: false,
+        isSuccess: true,
+      });
+      renderPicker({
+        source: { collections: ["sessions", "builds"] },
+        keyName: "custom.plan",
+      });
+
+      fireEvent.change(screen.getByTestId("value-search"), {
+        target: { value: "pr" },
+      });
+
+      expect(screen.getByTestId("filter-value-pro")).toBeInTheDocument();
+      expect(mockUseTileFieldValuesQuery).toHaveBeenLastCalledWith(
+        "app-1",
+        ["sessions", "builds"],
+        "custom.plan",
+        "pr",
+      );
+      expect(mockUseFilterValuesQuery).toHaveBeenLastCalledWith(
+        "app-1",
+        "",
+        null,
+        "pr",
+      );
     });
   });
 

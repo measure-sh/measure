@@ -3,11 +3,16 @@ import { cn } from "../utils/shadcn_utils";
 
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
+  React.HTMLAttributes<HTMLTableElement> & { containerClassName?: string }
+>(({ className, containerClassName, ...props }, ref) => (
   // Keep the table's minimum width inside its scroll container so it doesn't
   // widen the page on screens below lg.
-  <div className="relative w-full overflow-auto max-lg:contain-inline-size">
+  <div
+    className={cn(
+      "relative w-full overflow-auto max-lg:contain-inline-size",
+      containerClassName,
+    )}
+  >
     <table
       ref={ref}
       className={cn("w-full table-fixed caption-bottom text-sm", className)}

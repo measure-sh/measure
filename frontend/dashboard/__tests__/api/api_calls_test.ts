@@ -30,8 +30,12 @@ import {
   changeRoleFromServer,
   changeTeamNameFromServer,
   createAppFromServer,
+  createDashboardFromServer,
+  createDashboardTileFromServer,
   createFunnelFromServer,
   createTeamFromServer,
+  deleteDashboardFromServer,
+  deleteDashboardTileFromServer,
   deleteFunnelFromServer,
   downgradeToFreeFromServer,
   downloadBuildFile,
@@ -55,6 +59,14 @@ import {
   fetchErrorsOverviewPlotFromServer,
   fetchCheckoutSessionFromServer,
   fetchCustomerPortalUrlFromServer,
+  fetchDashboardFromServer,
+  fetchDashboardsFromServer,
+  fetchDashboardTileDataFromServer,
+  fetchPinnedDashboardsFromServer,
+  fetchTileCollectionsFromServer,
+  fetchTileFieldsFromServer,
+  fetchTileFieldValuesFromServer,
+  fetchTileQueryPreviewFromServer,
   fetchFunnelConversionFromServer,
   fetchFilterKeys,
   fetchFunnelEventNamesFromServer,
@@ -100,7 +112,13 @@ import {
   inviteMemberFromServer,
   removeMemberFromServer,
   removePendingInviteFromServer,
+  reorderPinnedDashboardsFromServer,
   reorderPinnedFunnelsFromServer,
+  saveDashboardLayoutFromServer,
+  setDashboardPinnedFromServer,
+  tileCollections,
+  updateDashboardFromServer,
+  updateDashboardTileFromServer,
   resendPendingInviteFromServer,
   SdkConfig,
   sendTestSlackAlertFromServer,
@@ -3086,6 +3104,381 @@ describe("funnels", () => {
       const err = await fn().catch((e) => e);
       expect(err).toBeInstanceOf(RequestError);
       expect(err.message).toBe(message);
+    },
+  );
+});
+
+// ========================================================================
+// Custom dashboards
+// ========================================================================
+describe("dashboards", () => {
+  const offsetFrom = "2026-04-01T05:30:00.000+05:30";
+  const offsetTo = "2026-04-10T05:30:00.000+05:30";
+  const spec = {
+    chart_type: "stat" as const,
+    calculations: [{ name: "n", collection: "events", op: "count" }],
+  };
+  const layout = { x: 0, y: 0, w: 6, h: 4 };
+  const tileDraft = { name: "Events", description: "d", spec };
+  const base = "/api/apps/app-a/dashboards";
+
+  function sentUrl() {
+    return new URL(lastFetchUrl(), "http://localhost");
+  }
+
+  type Case = {
+    name: string;
+    call: () => Promise<unknown>;
+    path: string;
+    method?: string;
+    body?: unknown;
+    noContent?: boolean;
+    message: string;
+  };
+
+  const cases: Case[] = [
+    {
+      name: "fetchPinnedDashboardsFromServer",
+      call: () => fetchPinnedDashboardsFromServer("app-a"),
+      path: `${base}/pinned`,
+      message: "Failed to fetch pinned dashboards",
+    },
+    {
+      name: "reorderPinnedDashboardsFromServer",
+      call: () => reorderPinnedDashboardsFromServer("app-a", ["d2", "d1"]),
+      path: `${base}/pinned`,
+      method: "PUT",
+      body: { dashboard_ids: ["d2", "d1"] },
+      message: "Failed to reorder pinned dashboards",
+    },
+    {
+      name: "setDashboardPinnedFromServer pin",
+      call: () => setDashboardPinnedFromServer("app-a", "d1", true),
+      path: `${base}/d1/pin`,
+      method: "PUT",
+      message: "Failed to pin dashboard",
+    },
+    {
+      name: "setDashboardPinnedFromServer unpin",
+      call: () => setDashboardPinnedFromServer("app-a", "d1", false),
+      path: `${base}/d1/pin`,
+      method: "DELETE",
+      message: "Failed to unpin dashboard",
+    },
+    {
+      name: "fetchDashboardFromServer",
+      call: () => fetchDashboardFromServer("app-a", "d1"),
+      path: `${base}/d1`,
+      message: "Failed to fetch dashboard",
+    },
+    {
+      name: "createDashboardFromServer",
+      call: () =>
+        createDashboardFromServer("app-a", {
+          name: "Health",
+          description: "x",
+        }),
+      path: base,
+      method: "POST",
+      body: { name: "Health", description: "x" },
+      message: "Failed to create dashboard",
+    },
+    {
+      name: "updateDashboardFromServer",
+      call: () =>
+        updateDashboardFromServer("app-a", "d1", {
+          name: "New",
+          description: "x",
+        }),
+      path: `${base}/d1`,
+      method: "PATCH",
+      body: { name: "New", description: "x" },
+      message: "Failed to update dashboard",
+    },
+    {
+      name: "deleteDashboardFromServer",
+      call: () => deleteDashboardFromServer("app-a", "d1"),
+      path: `${base}/d1`,
+      method: "DELETE",
+      noContent: true,
+      message: "Failed to delete dashboard",
+    },
+    {
+      name: "createDashboardTileFromServer",
+      call: () =>
+        createDashboardTileFromServer("app-a", "d1", tileDraft, layout),
+      path: `${base}/d1/tiles`,
+      method: "POST",
+      body: { ...tileDraft, layout },
+      message: "Failed to add tile",
+    },
+    {
+      name: "updateDashboardTileFromServer",
+      call: () => updateDashboardTileFromServer("app-a", "d1", "t1", tileDraft),
+      path: `${base}/d1/tiles/t1`,
+      method: "PATCH",
+      body: tileDraft,
+      message: "Failed to update tile",
+    },
+    {
+      name: "deleteDashboardTileFromServer",
+      call: () => deleteDashboardTileFromServer("app-a", "d1", "t1"),
+      path: `${base}/d1/tiles/t1`,
+      method: "DELETE",
+      noContent: true,
+      message: "Failed to remove tile",
+    },
+    {
+      name: "saveDashboardLayoutFromServer",
+      call: () =>
+        saveDashboardLayoutFromServer("app-a", "d1", [{ id: "t1", ...layout }]),
+      path: `${base}/d1/layout`,
+      method: "PUT",
+      body: { tiles: [{ id: "t1", ...layout }] },
+      message: "Failed to save the layout",
+    },
+    {
+      name: "fetchTileCollectionsFromServer",
+      call: () => fetchTileCollectionsFromServer("app-a"),
+      path: `${base}/collections`,
+      message: "Failed to fetch the collections",
+    },
+  ];
+
+  it.each(cases)(
+    "$name sends the expected request and returns its response",
+    async ({ call, path, method, body, noContent }) => {
+      mockApiClientFetch.mockResolvedValueOnce(
+        noContent
+          ? {
+              ok: true,
+              status: 204,
+              json: async () => {
+                throw new SyntaxError("Unexpected end of JSON input");
+              },
+            }
+          : successResponse({ ok: 1 }),
+      );
+      expect(await call()).toEqual(noContent ? undefined : { ok: 1 });
+      expect(sentUrl().pathname + sentUrl().search).toBe(path);
+      expect(lastFetchOpts().method).toBe(method);
+      if (body === undefined) {
+        expect(lastFetchOpts().body).toBeUndefined();
+      } else {
+        expect(JSON.parse(lastFetchOpts().body)).toEqual(body);
+      }
+    },
+  );
+
+  const rangeCases: [
+    string,
+    (filter: string | null) => Promise<unknown>,
+    string,
+    string | undefined,
+    string,
+  ][] = [
+    [
+      "fetchDashboardTileDataFromServer",
+      (filter) =>
+        fetchDashboardTileDataFromServer(
+          "app-a",
+          "d1",
+          "t1",
+          offsetFrom,
+          offsetTo,
+          filter,
+        ),
+      `${base}/d1/tiles/t1/data`,
+      undefined,
+      "Failed to run the tile query",
+    ],
+    [
+      "fetchTileQueryPreviewFromServer",
+      (filter) =>
+        fetchTileQueryPreviewFromServer(
+          "app-a",
+          spec,
+          offsetFrom,
+          offsetTo,
+          filter,
+        ),
+      `${base}/query`,
+      "POST",
+      "Failed to run the query",
+    ],
+  ];
+
+  it.each(rangeCases)(
+    "%s sends the UTC range, timezone and filter, omitting an empty filter",
+    async (_name, call, path, method) => {
+      mockApiClientFetch.mockResolvedValue(successResponse({ rows: [] }));
+      await call("version_name:in:1.0");
+      expect(sentUrl().pathname).toBe(path);
+      expect(Object.fromEntries(sentUrl().searchParams)).toEqual({
+        from: isoFrom,
+        to: isoTo,
+        timezone: expect.stringMatching(/./),
+        filter_expr: "version_name:in:1.0",
+      });
+      expect(lastFetchOpts().method).toBe(method);
+      if (method === "POST") {
+        expect(JSON.parse(lastFetchOpts().body)).toEqual({ spec });
+      }
+      await call(null);
+      expect(sentUrl().searchParams.has("filter_expr")).toBe(false);
+    },
+  );
+
+  it("fetchDashboardsFromServer sends pagination and preserves search characters", async () => {
+    mockApiClientFetch.mockResolvedValue(successResponse({ results: [] }));
+    await fetchDashboardsFromServer("app-a", "", 5, 10);
+    expect(sentUrl().pathname).toBe(base);
+    expect(sentUrl().searchParams.get("limit")).toBe("5");
+    expect(sentUrl().searchParams.get("offset")).toBe("10");
+    expect(sentUrl().searchParams.has("search")).toBe(false);
+    expect(lastFetchOpts().method).toBeUndefined();
+    await fetchDashboardsFromServer("app-a", "a & b", 5, 0);
+    expect(sentUrl().searchParams.get("search")).toBe("a & b");
+  });
+
+  it("fetchTileFieldsFromServer sends collections, names and search, omitting empty ones, then maps the response to filter keys", async () => {
+    mockApiClientFetch.mockResolvedValueOnce(
+      successResponse({
+        fields: [
+          { name: "version_name", label: "Version", group: "Version" },
+          { name: "custom.total", label: "total", group: "Custom" },
+        ],
+        field_groups: ["Version", "Custom"],
+        custom_fields_truncated: true,
+        name_errors: [{ name: "custom.x", message: "unknown" }],
+      }),
+    );
+    const result = await fetchTileFieldsFromServer(
+      "app-a",
+      ["events", "errors"],
+      ["custom.total"],
+      "ver sion",
+    );
+    expect(sentUrl().pathname).toBe(`${base}/fields`);
+    expect(sentUrl().searchParams.getAll("collection")).toEqual([
+      "events",
+      "errors",
+    ]);
+    expect(sentUrl().searchParams.getAll("name")).toEqual(["custom.total"]);
+    expect(sentUrl().searchParams.get("search")).toBe("ver sion");
+    expect(result).toEqual({
+      keys: [
+        { name: "version_name", label: "Version", key_group: "Version" },
+        { name: "custom.total", label: "total", key_group: "Custom" },
+      ],
+      key_groups: ["Version", "Custom"],
+      custom_keys_truncated: true,
+      name_errors: [{ name: "custom.x", message: "unknown" }],
+    });
+
+    mockApiClientFetch.mockResolvedValueOnce(
+      successResponse({
+        fields: [],
+        field_groups: [],
+        custom_fields_truncated: false,
+        name_errors: [],
+      }),
+    );
+    await fetchTileFieldsFromServer("app-a", ["events"], []);
+    expect(sentUrl().searchParams.has("search")).toBe(false);
+    expect(sentUrl().searchParams.has("name")).toBe(false);
+  });
+
+  it("fetchTileFieldValuesFromServer sends the field, collections and search", async () => {
+    const body = { values: [{ text: "Crash" }], truncated: false };
+    mockApiClientFetch.mockResolvedValueOnce(successResponse(body));
+    const result = await fetchTileFieldValuesFromServer(
+      "app-a",
+      ["errors", "events"],
+      "error_type",
+      "cr&sh",
+    );
+    expect(sentUrl().pathname).toBe(`${base}/fields/values`);
+    expect(sentUrl().searchParams.get("field")).toBe("error_type");
+    expect(sentUrl().searchParams.getAll("collection")).toEqual([
+      "errors",
+      "events",
+    ]);
+    expect(sentUrl().searchParams.get("search")).toBe("cr&sh");
+    expect(result).toEqual(body);
+    mockApiClientFetch.mockResolvedValueOnce(successResponse(body));
+    await fetchTileFieldValuesFromServer("app-a", ["errors"], "error_type", "");
+    expect(sentUrl().searchParams.has("search")).toBe(false);
+  });
+
+  it("tileCollections lists each collection of a spec once", () => {
+    expect(
+      tileCollections({
+        chart_type: "line_time",
+        calculations: [
+          { name: "a", collection: "errors", op: "count" },
+          { name: "b", collection: "http", op: "count" },
+          { name: "c", collection: "errors", op: "count" },
+        ],
+      }),
+    ).toEqual(["errors", "http"]);
+  });
+
+  const allCalls: [string, string, () => Promise<any>][] = [
+    ...cases.map((c): [string, string, () => Promise<any>] => [
+      c.name,
+      c.message,
+      c.call,
+    ]),
+    ...rangeCases.map((r): [string, string, () => Promise<any>] => [
+      r[0],
+      r[4],
+      () => r[1](null),
+    ]),
+    [
+      "fetchDashboardsFromServer",
+      "Failed to fetch dashboards",
+      () => fetchDashboardsFromServer("a", "", 5, 0),
+    ],
+    [
+      "fetchTileFieldsFromServer",
+      "Failed to fetch the fields",
+      () => fetchTileFieldsFromServer("a", ["events"], []),
+    ],
+    [
+      "fetchTileFieldValuesFromServer",
+      "Failed to fetch the field values",
+      () => fetchTileFieldValuesFromServer("a", ["events"], "f", ""),
+    ],
+  ];
+
+  it.each(allCalls)(
+    "%s throws an ApiError with the server's message or its fallback message, and a RequestError when the request fails",
+    async (_name, message, call) => {
+      mockApiClientFetch.mockResolvedValueOnce(
+        errorResponse(400, { error: "bad spec" }),
+      );
+      const withBody = await call().catch((e: any) => e);
+      expect(withBody).toBeInstanceOf(ApiError);
+      expect(withBody.status).toBe(400);
+      expect(withBody.message).toBe("bad spec");
+
+      mockApiClientFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new SyntaxError("not json");
+        },
+      });
+      const noBody = await call().catch((e: any) => e);
+      expect(noBody).toBeInstanceOf(ApiError);
+      expect(noBody.status).toBe(502);
+      expect(noBody.message).toBe(message);
+
+      mockApiClientFetch.mockRejectedValueOnce(new Error("boom"));
+      const failed = await call().catch((e: any) => e);
+      expect(failed).toBeInstanceOf(RequestError);
+      expect(failed.message).toBe(message);
     },
   );
 });

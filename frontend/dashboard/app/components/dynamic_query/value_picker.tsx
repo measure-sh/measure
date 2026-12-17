@@ -6,15 +6,22 @@ import {
   type FilterValue,
   type ValueSuggestionMode,
 } from "@/app/api/filter_types";
-import { useFilterValuesQuery } from "@/app/query/hooks";
+import {
+  useFilterValuesQuery,
+  useTileFieldValuesQuery,
+} from "@/app/query/hooks";
 import DebounceTextInput from "../debounce_text_input";
 import { Input } from "../input";
 import { Skeleton } from "../skeleton";
 import { PickerPopover } from "./picker_popover";
 
+// FieldSource says where keys and their suggested values come from: the
+// filters of an entity, or the fields of dashboard tile collections.
+export type FieldSource = { entity: string } | { collections: string[] };
+
 interface ValuePickerProps {
   appId: string;
-  entity: string;
+  source: FieldSource;
   keyName: string;
   valueType: string;
   valueSuggestionMode: ValueSuggestionMode;
@@ -34,7 +41,7 @@ interface ValuePickerProps {
 
 export default function ValuePicker({
   appId,
-  entity,
+  source,
   keyName,
   valueType,
   valueSuggestionMode,
@@ -81,7 +88,7 @@ export default function ValuePicker({
       {listed ? (
         <ValueList
           appId={appId}
-          entity={entity}
+          source={source}
           keyName={keyName}
           takesOneValue={takesOneValue}
           takesTyped={takesTyped}
@@ -104,7 +111,7 @@ export default function ValuePicker({
 // values stays usable.
 function ValueList({
   appId,
-  entity,
+  source,
   keyName,
   takesOneValue,
   takesTyped,
@@ -113,7 +120,7 @@ function ValueList({
   onToggle,
 }: {
   appId: string;
-  entity: string;
+  source: FieldSource;
   keyName: string;
   takesOneValue: boolean;
   takesTyped: boolean;
@@ -123,7 +130,21 @@ function ValueList({
 }) {
   const [search, setSearch] = useState("");
 
-  const query = useFilterValuesQuery(appId, entity, keyName, search);
+  const entity = "entity" in source ? source.entity : null;
+  const collections = "collections" in source ? source.collections : null;
+  const filterQuery = useFilterValuesQuery(
+    appId,
+    entity ?? "",
+    entity === null ? null : keyName,
+    search,
+  );
+  const fieldQuery = useTileFieldValuesQuery(
+    appId,
+    collections,
+    keyName,
+    search,
+  );
+  const query = entity === null ? fieldQuery : filterQuery;
   const values = query.data?.values ?? [];
 
   // The list holds only recent values, up to a limit, so what was typed is
@@ -212,10 +233,10 @@ function ValueList({
 }
 
 /**
- * Attributes for numeric keys, or null for other key types. Bounds match the
- * column type to prevent out-of-range values; int64 has no bounds because
- * JavaScript cannot represent its full range accurately and the server
- * validates it on request send.
+ * Returns attributes for numeric keys, or null for other key types. Bounds match
+ * the column type where JavaScript can represent them accurately. uint64 has
+ * only a lower bound of 0, and int64 has no bounds; the server validates both
+ * on request send.
  */
 function numberBoxAttributes(
   valueType: string,
@@ -223,8 +244,14 @@ function numberBoxAttributes(
   switch (valueType) {
     case "int32":
       return { step: 1, min: -2147483648, max: 2147483647 };
+    case "uint8":
+      return { step: 1, min: 0, max: 255 };
+    case "uint16":
+      return { step: 1, min: 0, max: 65535 };
     case "uint32":
       return { step: 1, min: 0, max: 4294967295 };
+    case "uint64":
+      return { step: 1, min: 0 };
     case "int64":
       return { step: 1 };
     case "float64":
@@ -253,6 +280,11 @@ function TypedValue({
       className="p-2 flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
+        // The popover is outside the form in the page but inside it in React,
+        // so React passes the submit event up the component tree to that form.
+        // Stop it here to prevent submitting the outer form and saving the
+        // tile.
+        e.stopPropagation();
         if (typed.trim() === "") {
           return;
         }
