@@ -368,7 +368,10 @@ func TestValidationErrorMessage(t *testing.T) {
 
 func TestValidateRangesOfNumberTypes(t *testing.T) {
 	keys := IndexFieldsByName([]Field{
+		{Name: "u8", ValueType: ValueTypeUInt8, Operators: AllowedOperatorsFor(ValueTypeUInt8)},
+		{Name: "u16", ValueType: ValueTypeUInt16, Operators: AllowedOperatorsFor(ValueTypeUInt16)},
 		{Name: "u32", ValueType: ValueTypeUInt32, Operators: AllowedOperatorsFor(ValueTypeUInt32)},
+		{Name: "u64", ValueType: ValueTypeUInt64, Operators: AllowedOperatorsFor(ValueTypeUInt64)},
 		{Name: "i64", ValueType: ValueTypeInt64, Operators: AllowedOperatorsFor(ValueTypeInt64)},
 		{Name: "f64", ValueType: ValueTypeFloat64, Operators: AllowedOperatorsFor(ValueTypeFloat64)},
 		{Name: "flag", ValueType: ValueTypeBool, Operators: AllowedOperatorsFor(ValueTypeBool)},
@@ -377,8 +380,15 @@ func TestValidateRangesOfNumberTypes(t *testing.T) {
 		key, text string
 		wantError string
 	}{
+		{"u8", "255", ""},
+		{"u8", "256", `Key "u8" takes an integer between 0 and 255, got "256"`},
+		{"u8", "-1", "between 0 and 255"},
+		{"u16", "65535", ""},
+		{"u16", "65536", "between 0 and 65535"},
 		{"u32", "4294967295", ""},
 		{"u32", "4294967296", "between 0 and 4294967295"},
+		{"u64", "18446744073709551615", ""},
+		{"u64", "-1", `Key "u64" takes a whole number of 0 or more, got "-1"`},
 		{"i64", "9223372036854775807", ""},
 		{"i64", "9223372036854775808", "takes an integer between"},
 		{"f64", "1.5e3", ""},

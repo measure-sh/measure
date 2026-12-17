@@ -2932,6 +2932,13 @@ func TestMCPToolsList(t *testing.T) {
 		"get_funnel_step_network", "get_funnel_step_sessions",
 		"create_funnel", "update_funnel", "delete_funnel",
 		"set_funnel_pinned", "reorder_pinned_funnels",
+		"get_dashboards", "get_pinned_dashboards", "get_dashboard",
+		"get_dashboard_collections", "get_dashboard_fields", "get_dashboard_field_values",
+		"get_dashboard_tile_data", "preview_dashboard_query",
+		"create_dashboard", "update_dashboard", "delete_dashboard",
+		"set_dashboard_pinned", "reorder_pinned_dashboards",
+		"create_dashboard_tile", "update_dashboard_tile", "delete_dashboard_tile",
+		"set_dashboard_layout",
 		"ask_question",
 	}
 	for _, expected := range expectedTools {
@@ -2948,12 +2955,21 @@ func TestMCPToolsList(t *testing.T) {
 	// The tools that change data, each with whether it is destructive; every
 	// other tool must be marked read-only.
 	writeTools := map[string]bool{
-		"update_bug_report_status": false,
-		"create_funnel":            false,
-		"update_funnel":            true,
-		"delete_funnel":            true,
-		"set_funnel_pinned":        false,
-		"reorder_pinned_funnels":   false,
+		"update_bug_report_status":  false,
+		"create_funnel":             false,
+		"update_funnel":             true,
+		"delete_funnel":             true,
+		"set_funnel_pinned":         false,
+		"reorder_pinned_funnels":    false,
+		"create_dashboard":          false,
+		"update_dashboard":          true,
+		"delete_dashboard":          true,
+		"set_dashboard_pinned":      false,
+		"reorder_pinned_dashboards": false,
+		"create_dashboard_tile":     false,
+		"update_dashboard_tile":     true,
+		"delete_dashboard_tile":     true,
+		"set_dashboard_layout":      false,
 	}
 	for name, annotations := range toolAnnotations {
 		readOnly := annotations["readOnlyHint"] == true
@@ -7587,9 +7603,441 @@ func TestMCPFunnels(t *testing.T) {
 	})
 }
 
+func TestMCPDashboards(t *testing.T) {
+	ctx := context.Background()
+	cleanupAll(ctx, t)
+	t.Cleanup(func() { cleanupAll(ctx, t) })
+	router := buildMCPTestRouter()
+	now := time.Now().UTC()
+	from := now.Add(-24 * time.Hour).Format(time.RFC3339)
+	to := now.Format(time.RFC3339)
+	spec := map[string]any{
+		"chart_type":   "bar_clustered_categorical",
+		"breakdowns":   []string{"version_name"},
+		"controls":     []string{"version_name"},
+		"calculations": []map[string]any{{"name": "events", "collection": "custom_events", "op": "count"}},
+	}
+
+	// Each subtest uses its own app in one team, so the subtests can run in
+	// parallel with the same users.
+	teamID := uuid.New()
+	seedTeam(ctx, t, teamID, "dashboards team")
+	userIDs, tokens := map[string]string{}, map[string]string{}
+	for _, role := range []string{"developer", "viewer", "outsider"} {
+		userIDs[role] = uuid.NewString()
+		seedUser(ctx, t, userIDs[role], role+"@dashboards.mcp.test")
+		if role == "outsider" {
+			outsiderTeamID := uuid.New()
+			seedTeam(ctx, t, outsiderTeamID, "outsider team")
+			seedTeamMembership(ctx, t, outsiderTeamID, userIDs[role], "owner")
+		} else {
+			seedTeamMembership(ctx, t, teamID, userIDs[role], role)
+		}
+		tokens[role] = seedMCPSession(ctx, t, userIDs[role], "c1", time.Now().Add(time.Hour))
+	}
+	developer, viewer := tokens["developer"], tokens["viewer"]
+
+	newApp := func(t *testing.T) uuid.UUID {
+		t.Helper()
+		appID := uuid.New()
+		seedApp(ctx, t, appID, teamID, 30)
+		return appID
+	}
+	merge := func(parts ...map[string]any) map[string]any {
+		out := map[string]any{}
+		for _, part := range parts {
+			maps.Copy(out, part)
+		}
+		return out
+	}
+	app := func(appID uuid.UUID) map[string]any { return map[string]any{"app_id": appID.String()} }
+
+	call := func(t *testing.T, rawToken, tool string, args map[string]any, out any) {
+		t.Helper()
+		resp := callMCPToolOn(t, router, rawToken, tool, args)
+		if isToolError(resp) {
+			t.Fatalf("%s: unexpected tool error: %s", tool, extractTextContent(t, resp))
+		}
+		if out == nil {
+			return
+		}
+		content := extractTextContent(t, resp)
+		if err := json.Unmarshal([]byte(content), out); err != nil {
+			t.Fatalf("%s: unmarshal %q: %v", tool, content, err)
+		}
+	}
+
+	callErr := func(t *testing.T, rawToken, tool string, args map[string]any, want string) {
+		t.Helper()
+		resp := callMCPToolOn(t, router, rawToken, tool, args)
+		if !isToolError(resp) {
+			t.Fatalf("%s: want tool error containing %q, got %s", tool, want, extractTextContent(t, resp))
+		}
+		if text := extractTextContent(t, resp); !strings.Contains(text, want) {
+			t.Errorf("%s: error %q does not contain %q", tool, text, want)
+		}
+	}
+
+	createDashboard := func(t *testing.T, appID uuid.UUID, name string) measure.Dashboard {
+		t.Helper()
+		dashboard, err := measure.CreateDashboard(ctx, th.PgPool, appID, userIDs["developer"], measure.DashboardDraft{Name: name, Description: "About " + name})
+		if err != nil {
+			t.Fatalf("seed dashboard: %v", err)
+		}
+		return dashboard
+	}
+	seedDashboard := func(t *testing.T, appID uuid.UUID) (measure.Dashboard, measure.DashboardTile) {
+		t.Helper()
+		dashboard := createDashboard(t, appID, "Release health")
+		text, _ := json.Marshal(spec)
+		tile, err := measure.CreateDashboardTile(ctx, th.PgPool, appID, dashboard.ID, measure.NewDashboardTile{
+			DashboardTileDraft: measure.DashboardTileDraft{Name: "Events", Spec: text},
+		})
+		if err != nil {
+			t.Fatalf("seed tile: %v", err)
+		}
+		return dashboard, tile
+	}
+
+	t.Run("create, read, update and delete dashboard and tiles", func(t *testing.T) {
+		t.Parallel()
+		appID := newApp(t)
+		var created measure.Dashboard
+		call(t, developer, "create_dashboard", merge(app(appID), map[string]any{"name": "Release health", "description": "Per version"}), &created)
+		dashboardArgs := func(extra map[string]any) map[string]any {
+			return merge(app(appID), map[string]any{"dashboard_id": created.ID.String()}, extra)
+		}
+
+		var tile measure.DashboardTile
+		call(t, developer, "create_dashboard_tile", dashboardArgs(map[string]any{"name": "Events", "spec": spec}), &tile)
+		if tile.Layout != (measure.DashboardTileLayout{X: 0, Y: 0, W: 6, H: 4}) || tile.Spec.ChartType != "bar_clustered_categorical" {
+			t.Fatalf("created tile = %+v, want the spec at the default layout", tile)
+		}
+		tileArgs := func(extra map[string]any) map[string]any {
+			return dashboardArgs(merge(map[string]any{"tile_id": tile.ID.String()}, extra))
+		}
+
+		var listed []map[string]any
+		call(t, developer, "get_dashboards", merge(app(appID), map[string]any{"search": "release"}), &listed)
+		if len(listed) != 1 || listed[0]["id"] != created.ID.String() || listed[0]["preview_tile"] != nil || listed[0]["tiles"] != nil {
+			t.Fatalf("get_dashboards = %+v; want a dashboard without tiles", listed)
+		}
+
+		var renamed, cleared measure.Dashboard
+		call(t, developer, "update_dashboard", dashboardArgs(map[string]any{"name": "Versions"}), &renamed)
+		if renamed.Name != "Versions" || renamed.Description != "Per version" {
+			t.Fatalf("renamed dashboard = %+v, want only the name changed", renamed)
+		}
+		call(t, developer, "update_dashboard", dashboardArgs(map[string]any{"description": ""}), &cleared)
+		if cleared.Name != "Versions" || cleared.Description != "" {
+			t.Fatalf("updated dashboard = %+v, want the description cleared and the name kept", cleared)
+		}
+
+		var renamedTile measure.DashboardTile
+		call(t, developer, "update_dashboard_tile", tileArgs(map[string]any{"name": "Custom events"}), &renamedTile)
+		if renamedTile.Name != "Custom events" || fmt.Sprint(renamedTile.Spec.Breakdowns) != "[version_name]" {
+			t.Fatalf("renamed tile = %+v, want only the name changed", renamedTile)
+		}
+		var respecced measure.DashboardTile
+		call(t, developer, "update_dashboard_tile", tileArgs(map[string]any{"spec": map[string]any{"chart_type": "stat", "calculations": spec["calculations"]}}), &respecced)
+		if respecced.Name != "Custom events" || respecced.Spec.ChartType != "stat" || len(respecced.Spec.Breakdowns) != 0 {
+			t.Fatalf("updated tile = %+v, want the new spec replacing the old one and the name kept", respecced)
+		}
+
+		var moved measure.Dashboard
+		call(t, developer, "set_dashboard_layout", dashboardArgs(map[string]any{"tiles": []map[string]any{{"tile_id": tile.ID.String(), "x": 6, "y": 0, "w": 6, "h": 5}}}), &moved)
+		if len(moved.Tiles) != 1 || moved.Tiles[0].Layout != (measure.DashboardTileLayout{X: 6, Y: 0, W: 6, H: 5}) {
+			t.Fatalf("moved dashboard = %+v, want the tile at the new layout", moved)
+		}
+
+		call(t, developer, "delete_dashboard_tile", tileArgs(nil), nil)
+		var got measure.Dashboard
+		call(t, developer, "get_dashboard", dashboardArgs(nil), &got)
+		if got.Name != "Versions" || len(got.Tiles) != 0 {
+			t.Fatalf("get_dashboard = %+v, want the renamed dashboard with no tiles", got)
+		}
+		callErr(t, developer, "delete_dashboard_tile", tileArgs(nil), "dashboard tile not found")
+
+		call(t, developer, "delete_dashboard", dashboardArgs(nil), nil)
+		callErr(t, developer, "get_dashboard", dashboardArgs(nil), "dashboard not found")
+	})
+
+	t.Run("tool errors tell what to fix", func(t *testing.T) {
+		t.Parallel()
+		appID := newApp(t)
+		dashboard, tile := seedDashboard(t, appID)
+		other, otherTile := seedDashboard(t, appID)
+		for range measure.MaxDashboardTiles - 1 {
+			text, _ := json.Marshal(spec)
+			if _, err := measure.CreateDashboardTile(ctx, th.PgPool, appID, other.ID, measure.NewDashboardTile{
+				DashboardTileDraft: measure.DashboardTileDraft{Name: "More", Spec: text},
+			}); err != nil {
+				t.Fatalf("seed tile: %v", err)
+			}
+		}
+		missing := uuid.NewString()
+		tileIn := func(dashboard measure.Dashboard, tileID string) map[string]any {
+			return map[string]any{"dashboard_id": dashboard.ID.String(), "tile_id": tileID}
+		}
+		run := map[string]any{"from": from, "to": to, "timezone": "UTC"}
+
+		for _, tc := range []struct {
+			tool string
+			args map[string]any
+			want string
+		}{
+			{"create_dashboard", map[string]any{"name": "  "}, "dashboard name is required"},
+			{"update_dashboard", map[string]any{"dashboard_id": missing, "name": "x"}, "dashboard not found"},
+			{"delete_dashboard", map[string]any{"dashboard_id": missing}, "dashboard not found"},
+			{"set_dashboard_pinned", map[string]any{"dashboard_id": missing, "pinned": true}, "dashboard not found"},
+			{"create_dashboard_tile", map[string]any{"dashboard_id": dashboard.ID.String(), "name": "Events", "spec": map[string]any{"chart_type": "stat", "colour": "red"}}, `unknown field "colour"`},
+			{"create_dashboard_tile", map[string]any{"dashboard_id": dashboard.ID.String(), "name": "Events", "spec": map[string]any{"chart_type": "stat", "calculations": []map[string]any{{"name": "events", "collection": "planets", "op": "count"}}}}, "planets"},
+			{"create_dashboard_tile", map[string]any{"dashboard_id": dashboard.ID.String(), "name": "Events", "spec": spec, "layout": map[string]any{"x": 10, "y": 0, "w": 4, "h": 4}}, "end inside the grid"},
+			{"update_dashboard_tile", merge(tileIn(dashboard, tile.ID.String()), map[string]any{"spec": map[string]any{"chart_type": "pie_categorical", "calculations": spec["calculations"]}}), "breakdown"},
+			{"update_dashboard_tile", merge(tileIn(dashboard, missing), map[string]any{"name": "x"}), "dashboard tile not found"},
+			{"update_dashboard_tile", merge(tileIn(other, tile.ID.String()), map[string]any{"name": "x"}), "dashboard tile not found"},
+			{"get_dashboard_tile_data", merge(tileIn(other, tile.ID.String()), run), "dashboard tile not found"},
+			{"get_dashboard_tile_data", merge(tileIn(dashboard, tile.ID.String()), run, map[string]any{"filter_expr": "os_name:in:[android]"}), "filter_expr is invalid"},
+			{"create_dashboard_tile", map[string]any{"dashboard_id": other.ID.String(), "name": "One too many", "spec": spec}, fmt.Sprintf("a dashboard can have at most %d tiles", measure.MaxDashboardTiles)},
+			{"preview_dashboard_query", merge(run, map[string]any{"spec": map[string]any{"chart_type": "stat"}}), "calculations must have at least one calculation"},
+			{"set_dashboard_layout", map[string]any{"dashboard_id": dashboard.ID.String(), "tiles": []map[string]any{{"tile_id": otherTile.ID.String(), "x": 0, "y": 0, "w": 6, "h": 4}}}, "tiles must include every tile of the dashboard exactly once"},
+		} {
+			callErr(t, developer, tc.tool, merge(app(appID), tc.args), tc.want)
+		}
+
+		got, err := measure.GetDashboard(ctx, th.PgPool, appID, dashboard.ID)
+		if err != nil {
+			t.Fatalf("get dashboard: %v", err)
+		}
+		if len(got.Tiles) != 1 || got.Tiles[0].Spec.ChartType != "bar_clustered_categorical" || got.Tiles[0].Layout != tile.Layout {
+			t.Fatalf("dashboard = %+v, want only the seeded tile, unchanged", got)
+		}
+	})
+
+	t.Run("run tile and spec with control filters", func(t *testing.T) {
+		t.Parallel()
+		appID := newApp(t)
+		dashboard, tile := seedDashboard(t, appID)
+		var rows []testinfra.EventRow
+		for _, version := range []string{"1.0.0", "2.0.0", "2.0.0"} {
+			rows = append(rows, testinfra.EventRow{
+				Type:           "custom",
+				CustomName:     "checkout",
+				InstallationID: uuid.NewString(),
+				SessionID:      uuid.NewString(),
+				AppVersion:     version,
+				Timestamp:      now.Add(-time.Hour),
+			})
+		}
+		th.SeedEventRowList(ctx, t, teamID.String(), appID.String(), rows...)
+		run := merge(app(appID), map[string]any{"from": from, "to": to, "timezone": "UTC"})
+		result := func(t *testing.T, tool string, args ...map[string]any) measure.DashboardTileResult {
+			t.Helper()
+			var result measure.DashboardTileResult
+			call(t, viewer, tool, merge(append([]map[string]any{run}, args...)...), &result)
+			return result
+		}
+
+		tileArgs := map[string]any{"dashboard_id": dashboard.ID.String(), "tile_id": tile.ID.String()}
+		previewArgs := map[string]any{"spec": spec}
+		for _, tc := range []struct {
+			filterExpr, want string
+		}{
+			{"", "[[1.0.0 1] [2.0.0 2]]"},
+			{"version_name:in:[2.0.0]", "[[2.0.0 2]]"},
+		} {
+			filter := map[string]any{}
+			if tc.filterExpr != "" {
+				filter["filter_expr"] = tc.filterExpr
+			}
+			if got := fmt.Sprint(result(t, "get_dashboard_tile_data", tileArgs, filter).Rows); got != tc.want {
+				t.Errorf("tile rows for %q = %s, want %s", tc.filterExpr, got, tc.want)
+			}
+			if got := fmt.Sprint(result(t, "preview_dashboard_query", previewArgs, filter).Rows); got != tc.want {
+				t.Errorf("preview rows for %q = %s, want %s", tc.filterExpr, got, tc.want)
+			}
+		}
+		preview := func(chartType string) measure.DashboardTileResult {
+			return result(t, "preview_dashboard_query", map[string]any{"spec": map[string]any{"chart_type": chartType, "calculations": spec["calculations"]}})
+		}
+		kinds := func(result measure.DashboardTileResult) string {
+			out := make([]string, len(result.Columns))
+			for i, column := range result.Columns {
+				out[i] = column.Kind
+			}
+			return fmt.Sprint(out)
+		}
+		if line := preview("line_time"); kinds(line) != "[time value]" || line.Bucket == nil || len(line.Rows) == 0 {
+			t.Errorf("line_time result = %+v, want time and value columns, a bucket and rows", line)
+		}
+		if sparkline := preview("stat_sparkline"); kinds(sparkline) != "[time value]" || len(sparkline.Total) != 1 || fmt.Sprint(sparkline.Total[0]) != "3" {
+			t.Errorf("stat_sparkline result = %+v, want a total of 3", sparkline)
+		}
+
+		var collections []measure.DashboardCollectionSummary
+		call(t, viewer, "get_dashboard_collections", app(appID), &collections)
+		if len(collections) == 0 {
+			t.Fatal("get_dashboard_collections returned no collections")
+		}
+		var fields struct {
+			Fields      []measure.DashboardTileField `json:"fields"`
+			FieldGroups json.RawMessage              `json:"field_groups"`
+			Truncated   *bool                        `json:"custom_fields_truncated"`
+			NameErrors  json.RawMessage              `json:"name_errors"`
+		}
+		call(t, viewer, "get_dashboard_fields", merge(app(appID), map[string]any{"collections": []string{"custom_events"}}), &fields)
+		if !slices.ContainsFunc(fields.Fields, func(field measure.DashboardTileField) bool { return field.Name == "version_name" && field.Control }) {
+			t.Errorf("fields = %+v, want version_name as a control", fields.Fields)
+		}
+		if fields.FieldGroups == nil || fields.Truncated == nil || fields.NameErrors == nil {
+			t.Errorf("get_dashboard_fields result = %+v, want field_groups, custom_fields_truncated and name_errors", fields)
+		}
+		// The values come from a rollup the seeded events do not fill, so
+		// this checks the result shape only.
+		var values map[string]json.RawMessage
+		call(t, viewer, "get_dashboard_field_values", merge(app(appID), map[string]any{"collections": []string{"custom_events"}, "field": "version_name", "limit": 1}), &values)
+		for _, key := range []string{"values", "truncated"} {
+			if _, ok := values[key]; !ok {
+				t.Errorf("get_dashboard_field_values result has no %q", key)
+			}
+		}
+	})
+
+	t.Run("list dashboards by update time", func(t *testing.T) {
+		t.Parallel()
+		appID := newApp(t)
+		for _, name := range []string{"Alpha", "Beta", "Gamma"} {
+			createDashboard(t, appID, name)
+		}
+		for _, tc := range []struct {
+			args map[string]any
+			want string
+		}{
+			{map[string]any{}, "[Gamma Beta Alpha]"},
+			{map[string]any{"limit": 2}, "[Gamma Beta]"},
+			{map[string]any{"limit": 2, "offset": 2}, "[Alpha]"},
+			{map[string]any{"search": "ALP"}, "[Alpha]"},
+		} {
+			var listed []measure.DashboardInfo
+			call(t, developer, "get_dashboards", merge(app(appID), tc.args), &listed)
+			names := make([]string, len(listed))
+			for i, dashboard := range listed {
+				names[i] = dashboard.Name
+			}
+			if got := fmt.Sprint(names); got != tc.want {
+				t.Errorf("get_dashboards %v = %s, want %s", tc.args, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("pin and reorder dashboards", func(t *testing.T) {
+		t.Parallel()
+		appID := newApp(t)
+		first, second := createDashboard(t, appID, "First"), createDashboard(t, appID, "Second")
+		pin := func(dashboard measure.Dashboard, pinned bool) map[string]any {
+			return merge(app(appID), map[string]any{"dashboard_id": dashboard.ID.String(), "pinned": pinned})
+		}
+		pinnedIDs := func(t *testing.T) []uuid.UUID {
+			t.Helper()
+			var pinned []measure.DashboardInfo
+			call(t, developer, "get_pinned_dashboards", app(appID), &pinned)
+			if pinned == nil {
+				t.Fatal("get_pinned_dashboards returned null, want a list")
+			}
+			ids := make([]uuid.UUID, len(pinned))
+			for i, dashboard := range pinned {
+				ids[i] = dashboard.ID
+			}
+			return ids
+		}
+
+		if got := pinnedIDs(t); len(got) != 0 {
+			t.Fatalf("pins = %v, want none", got)
+		}
+		call(t, developer, "set_dashboard_pinned", pin(first, true), nil)
+		call(t, developer, "set_dashboard_pinned", pin(second, true), nil)
+		call(t, developer, "reorder_pinned_dashboards", merge(app(appID), map[string]any{"dashboard_ids": []string{second.ID.String(), first.ID.String()}}), nil)
+		if got := pinnedIDs(t); !slices.Equal(got, []uuid.UUID{second.ID, first.ID}) {
+			t.Fatalf("pins = %v, want second then first", got)
+		}
+		callErr(t, developer, "reorder_pinned_dashboards", merge(app(appID), map[string]any{"dashboard_ids": []string{second.ID.String()}}), "every pinned dashboard of the app")
+
+		call(t, developer, "set_dashboard_pinned", pin(second, false), nil)
+		if got := pinnedIDs(t); !slices.Equal(got, []uuid.UUID{first.ID}) {
+			t.Fatalf("pins = %v, want only first", got)
+		}
+		for range measure.MaxPinnedDashboards - 1 {
+			if _, err := measure.SetDashboardPinned(ctx, th.PgPool, appID, createDashboard(t, appID, "More").ID, true); err != nil {
+				t.Fatalf("pin dashboard: %v", err)
+			}
+		}
+		callErr(t, developer, "set_dashboard_pinned", pin(second, true), fmt.Sprintf("at most %d pinned dashboards", measure.MaxPinnedDashboards))
+	})
+
+	t.Run("viewer can read but not change dashboards, outsider can do neither", func(t *testing.T) {
+		t.Parallel()
+		appID := newApp(t)
+		dashboard, tile := seedDashboard(t, appID)
+
+		for tool, args := range dashboardToolArgs(dashboard.ID.String(), tile.ID.String(), from, to) {
+			args["app_id"] = appID.String()
+			callErr(t, tokens["outsider"], tool, args, "app not found or access denied")
+			if slices.Contains(dashboardWriteTools, tool) {
+				callErr(t, viewer, tool, args, "not authorized to change dashboards")
+			} else {
+				call(t, viewer, tool, args, nil)
+			}
+		}
+
+		got, err := measure.GetDashboard(ctx, th.PgPool, appID, dashboard.ID)
+		if err != nil {
+			t.Fatalf("get dashboard: %v", err)
+		}
+		if got.Name != "Release health" || got.Pinned || len(got.Tiles) != 1 || got.Tiles[0].Name != "Events" {
+			t.Fatalf("dashboard = %+v, want it unchanged", got)
+		}
+	})
+}
+
 // --------------------------------------------------------------------------
 // helpers local to this test file
 // --------------------------------------------------------------------------
+
+var dashboardWriteTools = []string{
+	"create_dashboard", "update_dashboard", "delete_dashboard", "set_dashboard_pinned", "reorder_pinned_dashboards",
+	"create_dashboard_tile", "update_dashboard_tile", "delete_dashboard_tile", "set_dashboard_layout",
+}
+
+// dashboardToolArgs returns valid arguments, apart from app_id, for each
+// dashboard tool, using the given dashboard and tile IDs.
+func dashboardToolArgs(dashboardID, tileID, from, to string) map[string]map[string]any {
+	spec := map[string]any{"chart_type": "stat", "calculations": []map[string]any{{"name": "events", "collection": "custom_events", "op": "count"}}}
+	run := map[string]any{"from": from, "to": to, "timezone": "UTC"}
+	with := func(base map[string]any, extra map[string]any) map[string]any {
+		args := maps.Clone(base)
+		maps.Copy(args, extra)
+		return args
+	}
+	return map[string]map[string]any{
+		"get_dashboards":             {},
+		"get_pinned_dashboards":      {},
+		"get_dashboard":              {"dashboard_id": dashboardID},
+		"get_dashboard_collections":  {},
+		"get_dashboard_fields":       {"collections": []string{"custom_events"}},
+		"get_dashboard_field_values": {"collections": []string{"custom_events"}, "field": "version_name"},
+		"get_dashboard_tile_data":    with(run, map[string]any{"dashboard_id": dashboardID, "tile_id": tileID}),
+		"preview_dashboard_query":    with(run, map[string]any{"spec": spec}),
+		"create_dashboard":           {"name": "Signups"},
+		"update_dashboard":           {"dashboard_id": dashboardID, "name": "Renamed"},
+		"delete_dashboard":           {"dashboard_id": dashboardID},
+		"set_dashboard_pinned":       {"dashboard_id": dashboardID, "pinned": true},
+		"reorder_pinned_dashboards":  {"dashboard_ids": []string{dashboardID}},
+		"create_dashboard_tile":      {"dashboard_id": dashboardID, "name": "Events", "spec": spec},
+		"update_dashboard_tile":      {"dashboard_id": dashboardID, "tile_id": tileID, "name": "Renamed"},
+		"delete_dashboard_tile":      {"dashboard_id": dashboardID, "tile_id": tileID},
+		"set_dashboard_layout":       {"dashboard_id": dashboardID, "tiles": []map[string]any{{"tile_id": tileID, "x": 0, "y": 0, "w": 6, "h": 4}}},
+	}
+}
 
 // funnelToolArgs returns valid arguments, apart from app_id, for every funnel
 // tool, naming the given funnel.
@@ -7726,6 +8174,13 @@ func newMCPRequest(rawToken, method, name string, body []byte) *http.Request {
 // callMCPTool sends one tools/call request and returns the decoded response.
 func callMCPTool(t *testing.T, rawToken, toolName string, args map[string]any) map[string]any {
 	t.Helper()
+	return callMCPToolOn(t, buildMCPTestRouter(), rawToken, toolName, args)
+}
+
+// callMCPToolOn sends the request to router, built once by the caller, so
+// the tools are not built again for each call.
+func callMCPToolOn(t *testing.T, router http.Handler, rawToken, toolName string, args map[string]any) map[string]any {
+	t.Helper()
 
 	if args == nil {
 		args = map[string]any{}
@@ -7736,7 +8191,7 @@ func callMCPTool(t *testing.T, rawToken, toolName string, args map[string]any) m
 		"arguments": args,
 	}))
 	w := httptest.NewRecorder()
-	buildMCPTestRouter().ServeHTTP(w, req)
+	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("MCP tool call %q: want 200, got %d: %s", toolName, w.Code, w.Body.String())

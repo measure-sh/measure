@@ -57,6 +57,8 @@ func FindByName(name string) (Entity, error) {
 		return ProfilesEntity, nil
 	case DevicesEntity.Name:
 		return DevicesEntity, nil
+	case DashboardsEntity.Name:
+		return DashboardsEntity, nil
 	}
 
 	return Entity{}, fmt.Errorf("Unknown filter entity %q", name)

@@ -14,7 +14,7 @@ import (
 	"github.com/leporo/sqlf"
 )
 
-var allEntities = []Entity{BuildsEntity, SpansEntity, BugReportsEntity, SessionsEntity, ErrorsEntity, JourneysEntity, FunnelsEntity, AlertsEntity, NetworkEntity, AppHealthEntity, MemoryEntity, ProfilesEntity}
+var allEntities = []Entity{BuildsEntity, SpansEntity, BugReportsEntity, SessionsEntity, ErrorsEntity, JourneysEntity, FunnelsEntity, AlertsEntity, NetworkEntity, AppHealthEntity, MemoryEntity, ProfilesEntity, DashboardsEntity}
 
 func sampleValues(t *testing.T, key Key, operator dynamicquery.Operator) []dynamicquery.Value {
 	t.Helper()

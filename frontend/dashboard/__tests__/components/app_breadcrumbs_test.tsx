@@ -64,6 +64,7 @@ describe("AppBreadcrumbs", () => {
       ["session_replays", "Session Replays"],
       ["journeys", "Journeys"],
       ["funnels", "Funnels"],
+      ["dashboards", "Dashboards"],
       ["errors", "Errors"],
       ["bug_reports", "Bug Reports"],
       ["alerts", "Alerts"],
@@ -133,10 +134,14 @@ describe("AppBreadcrumbs", () => {
       );
     });
 
-    const openInfoTooltip = async () => {
-      const trigger = document.querySelector(
-        '[data-slot="tooltip-trigger"].lucide-info',
-      ) as HTMLElement;
+    const openInfoTooltip = () =>
+      openTooltip(
+        document.querySelector(
+          '[data-slot="tooltip-trigger"].lucide-info',
+        ) as HTMLElement,
+      );
+
+    const openTooltip = async (trigger: HTMLElement) => {
       expect(trigger).toBeTruthy();
       fireEvent.focus(trigger);
       return waitFor(() => {
@@ -173,6 +178,30 @@ describe("AppBreadcrumbs", () => {
         expect(links[1]).toHaveAttribute("href", docsHref);
       },
     );
+
+    it("shows the beta badge and its tooltip on dashboards", async () => {
+      mockPathname = "/team-123/dashboards";
+      render(<AppBreadcrumbs />);
+      const content = await openTooltip(screen.getByText("Beta"));
+      expect(content.textContent).toContain(
+        "Dashboards are in beta. Your saved queries might require updates in the future.",
+      );
+    });
+
+    it("shows the beta badge on the dashboards section page, but not on other sections or dashboard detail pages", () => {
+      mockPathname = "/team-123/errors";
+      const { unmount } = render(<AppBreadcrumbs />);
+      expect(screen.queryByText("Beta")).toBeNull();
+      unmount();
+
+      mockPathname = "/team-123/dashboards/app-1/dash-1";
+      render(<AppBreadcrumbs />);
+      expect(screen.queryByText("Beta")).toBeNull();
+      expect(screen.getByText("Dashboards").closest("a")).toHaveAttribute(
+        "href",
+        "/team-123/dashboards",
+      );
+    });
 
     it("shows no info tooltip on sections without info", () => {
       mockPathname = "/team-123/errors";

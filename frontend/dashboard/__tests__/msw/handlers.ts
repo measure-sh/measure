@@ -60,6 +60,15 @@ import {
   makeNetworkTrendsFixture,
   makeNotifPrefsFixture,
   makePendingInvitesFixture,
+  makeDashboardFixture,
+  makeDashboardListItemFixture,
+  makeDashboardsFixture,
+  makeDashboardTileFixture,
+  makeNetworkDashboardFixture,
+  makePinnedDashboardsFixture,
+  makeTileCollectionsFixture,
+  makeTileFieldsFixture,
+  makeTileResultFixture,
   makePinnedFunnelsFixture,
   makeSdkConfigFixture,
   makeSearchToCartFunnelFixture,
@@ -78,6 +87,16 @@ import {
   makeTraceDetailFixture,
   makeUsageFixture,
 } from "./fixtures";
+
+function dashboardFixtureById(dashboardId: string) {
+  return [makeDashboardFixture(), makeNetworkDashboardFixture()].find(
+    (dashboard) => dashboard.id === dashboardId,
+  );
+}
+
+function dashboardNotFound() {
+  return HttpResponse.json({ error: "Dashboard not found" }, { status: 404 });
+}
 
 function funnelFixtureById(funnelId: string) {
   return [
@@ -462,7 +481,7 @@ export const handlers = [
     if (entity === "error_group_events") {
       return HttpResponse.json(makeErrorGroupEventsFilterKeysFixture());
     }
-    if (entity === "alerts") {
+    if (entity === "alerts" || entity === "dashboards") {
       return HttpResponse.json({
         keys: [],
         key_groups: [],
@@ -613,6 +632,154 @@ export const handlers = [
   http.delete("*/api/apps/:appId/funnels/:funnelId", () => {
     return HttpResponse.json({ ok: true });
   }),
+
+  // --- Dashboard endpoints ---
+  // The fixed sub-paths come before /dashboards/:dashboardId, which would
+  // otherwise match /dashboards/pinned, /dashboards/collections and the
+  // other fixed paths.
+
+  // GET /api/apps/:appId/dashboards (paginated, searchable list)
+  http.get("*/api/apps/:appId/dashboards", () => {
+    return HttpResponse.json(makeDashboardsFixture());
+  }),
+
+  // POST /api/apps/:appId/dashboards (create)
+  http.post("*/api/apps/:appId/dashboards", async ({ request }) => {
+    const draft = (await request.json()) as Record<string, any>;
+    return HttpResponse.json(
+      makeDashboardFixture({
+        id: "dashboard-new",
+        pinned: false,
+        tiles: [],
+        ...draft,
+      }),
+    );
+  }),
+
+  // GET /api/apps/:appId/dashboards/pinned
+  http.get("*/api/apps/:appId/dashboards/pinned", () => {
+    return HttpResponse.json(makePinnedDashboardsFixture());
+  }),
+
+  // PUT /api/apps/:appId/dashboards/pinned (reorder)
+  http.put("*/api/apps/:appId/dashboards/pinned", async ({ request }) => {
+    const { dashboard_ids } = (await request.json()) as {
+      dashboard_ids: string[];
+    };
+    return HttpResponse.json({
+      results: dashboard_ids.map((id) =>
+        makeDashboardListItemFixture(dashboardFixtureById(id)!),
+      ),
+    });
+  }),
+
+  // POST /api/apps/:appId/dashboards/query (run a spec without saving it)
+  http.post("*/api/apps/:appId/dashboards/query", () => {
+    return HttpResponse.json(makeTileResultFixture());
+  }),
+
+  // GET /api/apps/:appId/dashboards/collections
+  http.get("*/api/apps/:appId/dashboards/collections", () => {
+    return HttpResponse.json(makeTileCollectionsFixture());
+  }),
+
+  // GET /api/apps/:appId/dashboards/fields
+  http.get("*/api/apps/:appId/dashboards/fields", () => {
+    return HttpResponse.json(makeTileFieldsFixture());
+  }),
+
+  // GET /api/apps/:appId/dashboards/fields/values
+  http.get("*/api/apps/:appId/dashboards/fields/values", () => {
+    return HttpResponse.json({ values: [], truncated: false });
+  }),
+
+  // GET /api/apps/:appId/dashboards/:dashboardId (unknown ids are not found)
+  http.get("*/api/apps/:appId/dashboards/:dashboardId", ({ params }) => {
+    const dashboard = dashboardFixtureById(params.dashboardId as string);
+    if (!dashboard) {
+      return dashboardNotFound();
+    }
+    return HttpResponse.json(dashboard);
+  }),
+
+  // PATCH /api/apps/:appId/dashboards/:dashboardId (update)
+  http.patch(
+    "*/api/apps/:appId/dashboards/:dashboardId",
+    async ({ params, request }) => {
+      const dashboard = dashboardFixtureById(params.dashboardId as string);
+      if (!dashboard) {
+        return dashboardNotFound();
+      }
+      const draft = (await request.json()) as Record<string, any>;
+      return HttpResponse.json({ ...dashboard, ...draft });
+    },
+  ),
+
+  // DELETE /api/apps/:appId/dashboards/:dashboardId
+  http.delete("*/api/apps/:appId/dashboards/:dashboardId", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // PUT /api/apps/:appId/dashboards/:dashboardId/pin
+  http.put("*/api/apps/:appId/dashboards/:dashboardId/pin", ({ params }) => {
+    const dashboard = dashboardFixtureById(params.dashboardId as string);
+    if (!dashboard) {
+      return dashboardNotFound();
+    }
+    return HttpResponse.json({ ...dashboard, pinned: true });
+  }),
+
+  // DELETE /api/apps/:appId/dashboards/:dashboardId/pin
+  http.delete("*/api/apps/:appId/dashboards/:dashboardId/pin", ({ params }) => {
+    const dashboard = dashboardFixtureById(params.dashboardId as string);
+    if (!dashboard) {
+      return dashboardNotFound();
+    }
+    return HttpResponse.json({ ...dashboard, pinned: false });
+  }),
+
+  // POST /api/apps/:appId/dashboards/:dashboardId/tiles
+  http.post(
+    "*/api/apps/:appId/dashboards/:dashboardId/tiles",
+    async ({ params, request }) => {
+      const draft = (await request.json()) as Record<string, any>;
+      return HttpResponse.json(
+        makeDashboardTileFixture({
+          id: "tile-new",
+          dashboard_id: params.dashboardId,
+          ...draft,
+        }),
+      );
+    },
+  ),
+
+  // PATCH /api/apps/:appId/dashboards/:dashboardId/tiles/:tileId
+  http.patch(
+    "*/api/apps/:appId/dashboards/:dashboardId/tiles/:tileId",
+    async ({ params, request }) => {
+      const draft = (await request.json()) as Record<string, any>;
+      return HttpResponse.json(
+        makeDashboardTileFixture({
+          id: params.tileId,
+          dashboard_id: params.dashboardId,
+          ...draft,
+        }),
+      );
+    },
+  ),
+
+  // DELETE /api/apps/:appId/dashboards/:dashboardId/tiles/:tileId
+  http.delete("*/api/apps/:appId/dashboards/:dashboardId/tiles/:tileId", () => {
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // GET /api/apps/:appId/dashboards/:dashboardId/tiles/:tileId/data
+  http.get(
+    "*/api/apps/:appId/dashboards/:dashboardId/tiles/:tileId/data",
+    () => {
+      return HttpResponse.json(makeTileResultFixture());
+    },
+  ),
 
   // 89. GET /api/apps/:appId/journey/errors
   http.get("*/api/apps/:appId/journey/errors", () => {

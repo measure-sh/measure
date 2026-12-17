@@ -104,6 +104,9 @@ interface TimeSeriesPlotProps<Series extends TimeSeries> {
   tickLabelWidth?: number;
   showGrid?: boolean;
   xTickRotation?: number;
+  // Approximate number of dates labeled on the x axis. Narrow plots need fewer
+  // labels to avoid overlap.
+  xTickCount?: number;
   colors?: (seriesId: string) => string;
   // Lists every series at the hovered date in the tooltip, for charts where
   // some series are too small next to the others to hover.
@@ -129,6 +132,7 @@ export default function TimeSeriesPlot<Series extends TimeSeries>({
   tickLabelWidth = COUNT_TICK_LABEL_WIDTH,
   showGrid = true,
   xTickRotation = 0,
+  xTickCount = CHART_DATE_TICK_COUNT,
   colors,
   showAllSeriesInTooltip = false,
   formatTooltip,
@@ -219,10 +223,7 @@ export default function TimeSeriesPlot<Series extends TimeSeries>({
         const yTicks = (
           wholeNumberTicks ?? y.ticks(CHART_VALUE_TICK_COUNT)
         ).filter((tick) => !integerTicks || Number.isInteger(tick));
-        const xs = gridDotPositions(
-          x.ticks(CHART_DATE_TICK_COUNT).map(x),
-          innerWidth,
-        );
+        const xs = gridDotPositions(x.ticks(xTickCount).map(x), innerWidth);
         const ys = gridDotPositions(yTicks.map(y), innerHeight);
         ctx.fillStyle = canvasTheme.axis.ticks.text.fill;
         ctx.globalAlpha = gridOpacity;
@@ -280,7 +281,14 @@ export default function TimeSeriesPlot<Series extends TimeSeries>({
       }
       ctx.restore();
     },
-    [canvasTheme, gridOpacity, integerTicks, showGrid, wholeNumberTicks],
+    [
+      canvasTheme,
+      gridOpacity,
+      integerTicks,
+      showGrid,
+      wholeNumberTicks,
+      xTickCount,
+    ],
   );
 
   return (
@@ -314,7 +322,7 @@ export default function TimeSeriesPlot<Series extends TimeSeries>({
           tickPadding: CHART_TICK_PADDING,
           tickRotation: xTickRotation,
           format: (value) => formatTimeTick(value, plotTimeGroup),
-          tickValues: CHART_DATE_TICK_COUNT,
+          tickValues: xTickCount,
           legend: xAxisTitle,
           legendOffset: bottomMargin - CHART_TEXT_SIZE / 2,
           legendPosition: "middle",

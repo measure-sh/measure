@@ -3,7 +3,7 @@ import React from "react";
 import { cn } from "../utils/shadcn_utils";
 
 interface EmptyStateProps {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   description?: React.ReactNode;
   action?: React.ReactNode;
@@ -25,7 +25,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       )}
     >
       <div className="flex flex-col items-center gap-3 max-w-120">
-        <Icon className="size-6 shrink-0 text-muted-foreground" />
+        {Icon && <Icon className="size-6 shrink-0 text-muted-foreground" />}
         <div className="flex flex-col gap-1">
           <p className="text-sm">{title}</p>
           {description && (

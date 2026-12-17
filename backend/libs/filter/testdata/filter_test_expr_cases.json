@@ -659,6 +659,17 @@
           "values": [{ "text": "" }]
         }
       }
+    },
+    {
+      "name": "a key holding a space",
+      "text": "\"checkpoint.first frame\":gt:100",
+      "tree": {
+        "condition": {
+          "key_name": "checkpoint.first frame",
+          "operator": "gt",
+          "values": [{ "text": "100" }]
+        }
+      }
     }
   ]
 }

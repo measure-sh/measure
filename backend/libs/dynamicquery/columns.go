@@ -3,6 +3,7 @@ package dynamicquery
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/google/uuid"
@@ -20,6 +21,8 @@ const (
 	ColumnUUIDArray
 	ColumnEnumCodes
 	ColumnPredicates
+	ColumnNumber
+	ColumnBool
 )
 
 // Column says how one field reads on one table.
@@ -33,6 +36,10 @@ type Column struct {
 	// The boolean SQL each value name stands for, when the key has no column
 	// of its own.
 	Predicates map[string]string
+
+	// PredicatesScope is the SQL scope for Predicates on this key. Rows outside
+	// the scope match every condition, including in and not_in.
+	PredicatesScope string
 }
 
 // The zero value is no dialect, so every column set names the one it is
@@ -88,9 +95,70 @@ func (columns *Columns) Bind(condition Condition) (*sqlf.Stmt, error) {
 		return bindEnumCodesColumn(columns.Dialect, col, condition)
 	case ColumnPredicates:
 		return bindPredicatesColumn(col, condition)
+	case ColumnNumber:
+		return bindNumberColumn(columns.Dialect, col, condition)
+	case ColumnBool:
+		return bindBoolColumn(col, condition)
 	}
 
 	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
+}
+
+// A number value is bound as an integer when it is one, so a large integer
+// keeps its exact value.
+func parseNumber(keyName, text string) (any, error) {
+	if number, err := strconv.ParseInt(text, 10, 64); err == nil {
+		return number, nil
+	}
+	if number, err := strconv.ParseUint(text, 10, 64); err == nil {
+		return number, nil
+	}
+	if number, err := strconv.ParseFloat(text, 64); err == nil {
+		return number, nil
+	}
+	return nil, fmt.Errorf("Key %q takes a number, got %q", keyName, text)
+}
+
+// An unset number column holds null.
+func bindNumberColumn(dialect Dialect, col Column, condition Condition) (*sqlf.Stmt, error) {
+	switch condition.Operator {
+	case OperatorIsSet:
+		return sqlf.New(col.Expr + " is not null"), nil
+	case OperatorIsNotSet:
+		return sqlf.New(col.Expr + " is null"), nil
+	}
+
+	numbers := make([]any, len(condition.Values))
+	for i, text := range condition.TextValues() {
+		number, err := parseNumber(condition.KeyName, text)
+		if err != nil {
+			return nil, err
+		}
+		numbers[i] = number
+	}
+
+	switch condition.Operator {
+	case OperatorIn:
+		return sqlf.New(col.Expr+listSyntax[dialect].in, numbers), nil
+	case OperatorNotIn:
+		return sqlf.New(col.Expr+listSyntax[dialect].notIn, numbers), nil
+	}
+	if comparison, ok := comparisonSQL[condition.Operator]; ok {
+		return sqlf.New(col.Expr+" "+comparison+" ?", numbers[0]), nil
+	}
+
+	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
+}
+
+func bindBoolColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
+	if condition.Operator != OperatorEq {
+		return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
+	}
+	yes, err := condition.BoolValue()
+	if err != nil {
+		return nil, err
+	}
+	return sqlf.New(col.Expr+" = ?", yes), nil
 }
 
 // Every text operator is answered here; which of them a key offers was
@@ -266,6 +334,9 @@ func bindPredicatesColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
 		match = "not " + match
 	default:
 		return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
+	}
+	if col.PredicatesScope != "" {
+		match = "(not (" + col.PredicatesScope + ") or " + match + ")"
 	}
 	return sqlf.New(match), nil
 }

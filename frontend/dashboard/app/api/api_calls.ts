@@ -28,7 +28,13 @@ import {
 import { navigateTo } from "../utils/navigation";
 import { apiClient } from "./api_client";
 import { ApiError, RequestError } from "./api_error";
-import type { FilterKeysResponse, FilterValue } from "./filter_types";
+import type {
+  ExprTree,
+  ExprTreeCondition,
+  FilterKey,
+  FilterKeysResponse,
+  FilterValue,
+} from "./filter_types";
 
 export type Team = {
   id: string;
@@ -429,6 +435,7 @@ export const defaultAuthzAndMembers = {
   can_invite_roles: ["viewer"],
   can_update_bug_reports: false,
   can_change_funnels: false,
+  can_change_dashboards: false,
   can_change_billing: false,
   can_create_app: false,
   can_rename_app: false,
@@ -2768,4 +2775,407 @@ export const fetchDevicesSessionsPlotFromServer = async (
   return await request(`/api/apps/${appId}/devices/plots/sessions?${params}`, {
     failsWith: "Failed to fetch sessions by device",
   });
+};
+
+// ─── Custom dashboards ───────────────────────────────────────────────────
+
+export type TileChartType =
+  | "line_time"
+  | "bar_clustered_time"
+  | "bar_stacked_time"
+  | "bar_clustered_categorical"
+  | "bar_stacked_categorical"
+  | "pie_categorical"
+  | "table_categorical"
+  | "stat"
+  | "stat_sparkline";
+
+type TileLabel = { text: string; position: "before" | "after" };
+
+export type TileCalculation = {
+  name: string;
+  collection: string;
+  op: string;
+  field?: string;
+  where?: ExprTree;
+  label?: TileLabel;
+  decimals?: number;
+};
+
+type TileFormula = {
+  name: string;
+  expression: string;
+  unit?: TileUnit;
+  label?: TileLabel;
+  decimals?: number;
+};
+
+// TileSpec is the JSON query of a tile. The backend validates it and writes
+// the SQL.
+export type TileSpec = {
+  chart_type: TileChartType;
+  calculations: TileCalculation[];
+  formulas?: TileFormula[];
+  filters?: ExprTree;
+  breakdowns?: string[];
+  granularity?: number;
+  orders?: { by: string; direction: "asc" | "desc" }[];
+  limit?: number;
+  havings?: { by: string; operator: string; value: number }[];
+  controls?: string[];
+};
+
+// A 12-column grid position in row units.
+export type TileLayout = { x: number; y: number; w: number; h: number };
+
+export type DashboardTile = {
+  id: string;
+  dashboard_id: string;
+  name: string;
+  description: string;
+  spec: TileSpec;
+  layout: TileLayout;
+  updated_at: string;
+};
+
+export type DashboardTileDraft = {
+  name: string;
+  description: string;
+  spec: TileSpec;
+};
+
+export type DashboardDraft = {
+  name: string;
+  description: string;
+};
+
+type DashboardInfo = {
+  id: string;
+  app_id: string;
+  name: string;
+  description: string;
+  pinned: boolean;
+  created_by: string | null;
+  created_by_email: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Dashboard = DashboardInfo & {
+  tiles: DashboardTile[];
+};
+
+export type DashboardListItem = DashboardInfo & {
+  // The tile with the lowest y coordinate, breaking ties by the lowest x.
+  preview_tile: DashboardTile | null;
+};
+
+type DashboardsResponse = {
+  meta: { next: boolean; previous: boolean };
+  results: DashboardListItem[];
+};
+
+export type PinnedDashboardsResponse = {
+  results: DashboardListItem[];
+};
+
+type TileUnit = "milliseconds" | "kibibytes";
+
+export type TileResultColumn = {
+  name: string;
+  kind: "time" | "breakdown" | "value";
+  unit?: TileUnit;
+  label?: TileLabel;
+  decimals?: number;
+};
+
+// TileResult is the result of a tile spec. Each row's cells follow the column
+// order: the time bucket on time charts, then the breakdowns, then the
+// values. On a stat_sparkline, total holds each value over the whole range
+// and the rows are the sparkline buckets.
+export type TileResult = {
+  columns: TileResultColumn[];
+  rows: unknown[][];
+  total?: (number | null)[];
+  bucket?: { unit: "second" | "month"; size: number };
+};
+
+// TileControlValues holds the condition selected for each tile control,
+// keyed by field name.
+export type TileControlValues = Record<string, ExprTreeCondition>;
+
+// TileCollection is a set of rows that a tile calculation can query.
+export type TileCollection = {
+  name: string;
+  label: string;
+  group: string;
+  description: string;
+};
+
+// TileField is a field of the tile collections, in the shape of a filter key
+// so the filter pickers can list it. The flags say which parts of a spec can
+// use the field. Values holds its fixed values, when it has them.
+export type TileField = FilterKey & {
+  values?: string[];
+  unit?: TileUnit;
+  breakdown: boolean;
+  calculate: boolean;
+  count_distinct: boolean;
+  control: boolean;
+};
+
+// A field name error explains why the backend cannot provide that field.
+export type TileFieldNameError = { name: string; message: string };
+
+export type TileFieldsResponse = Omit<FilterKeysResponse, "keys"> & {
+  keys: TileField[];
+  name_errors: TileFieldNameError[];
+};
+
+function tileQueryParams(
+  startDate: string,
+  endDate: string,
+  filterExpr: string | null,
+): string {
+  const params = new URLSearchParams({
+    from: formatUserInputDateToServerFormat(startDate),
+    to: formatUserInputDateToServerFormat(endDate),
+    timezone: getTimeZoneForServer(),
+  });
+  if (filterExpr) {
+    params.set("filter_expr", filterExpr);
+  }
+  return params.toString();
+}
+
+export function tileCollections(spec: TileSpec): string[] {
+  return [...new Set(spec.calculations.map((calc) => calc.collection))];
+}
+
+export const fetchDashboardsFromServer = async (
+  appId: string,
+  search: string,
+  limit: number,
+  offset: number,
+) => {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (search !== "") {
+    params.set("search", search);
+  }
+  return await request<DashboardsResponse>(
+    `/api/apps/${appId}/dashboards?${params.toString()}`,
+    { failsWith: "Failed to fetch dashboards" },
+  );
+};
+
+export const fetchPinnedDashboardsFromServer = async (appId: string) =>
+  await request<PinnedDashboardsResponse>(
+    `/api/apps/${appId}/dashboards/pinned`,
+    { failsWith: "Failed to fetch pinned dashboards" },
+  );
+
+export const reorderPinnedDashboardsFromServer = async (
+  appId: string,
+  dashboardIds: string[],
+) =>
+  await request<PinnedDashboardsResponse>(
+    `/api/apps/${appId}/dashboards/pinned`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ dashboard_ids: dashboardIds }),
+      failsWith: "Failed to reorder pinned dashboards",
+    },
+  );
+
+export const setDashboardPinnedFromServer = async (
+  appId: string,
+  dashboardId: string,
+  pinned: boolean,
+) =>
+  await request<Dashboard>(`/api/apps/${appId}/dashboards/${dashboardId}/pin`, {
+    method: pinned ? "PUT" : "DELETE",
+    failsWith: pinned ? "Failed to pin dashboard" : "Failed to unpin dashboard",
+  });
+
+export const fetchDashboardFromServer = async (
+  appId: string,
+  dashboardId: string,
+) =>
+  await request<Dashboard>(`/api/apps/${appId}/dashboards/${dashboardId}`, {
+    failsWith: "Failed to fetch dashboard",
+  });
+
+export const createDashboardFromServer = async (
+  appId: string,
+  draft: DashboardDraft,
+) =>
+  await request<Dashboard>(`/api/apps/${appId}/dashboards`, {
+    method: "POST",
+    body: JSON.stringify(draft),
+    failsWith: "Failed to create dashboard",
+  });
+
+export const updateDashboardFromServer = async (
+  appId: string,
+  dashboardId: string,
+  draft: DashboardDraft,
+) =>
+  await request<Dashboard>(`/api/apps/${appId}/dashboards/${dashboardId}`, {
+    method: "PATCH",
+    body: JSON.stringify(draft),
+    failsWith: "Failed to update dashboard",
+  });
+
+export const deleteDashboardFromServer = async (
+  appId: string,
+  dashboardId: string,
+) =>
+  await request(`/api/apps/${appId}/dashboards/${dashboardId}`, {
+    method: "DELETE",
+    failsWith: "Failed to delete dashboard",
+    parseBody: false,
+  });
+
+export const createDashboardTileFromServer = async (
+  appId: string,
+  dashboardId: string,
+  draft: DashboardTileDraft,
+  layout: TileLayout,
+) =>
+  await request<DashboardTile>(
+    `/api/apps/${appId}/dashboards/${dashboardId}/tiles`,
+    {
+      method: "POST",
+      body: JSON.stringify({ ...draft, layout }),
+      failsWith: "Failed to add tile",
+    },
+  );
+
+export const updateDashboardTileFromServer = async (
+  appId: string,
+  dashboardId: string,
+  tileId: string,
+  draft: DashboardTileDraft,
+) =>
+  await request<DashboardTile>(
+    `/api/apps/${appId}/dashboards/${dashboardId}/tiles/${tileId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(draft),
+      failsWith: "Failed to update tile",
+    },
+  );
+
+export const deleteDashboardTileFromServer = async (
+  appId: string,
+  dashboardId: string,
+  tileId: string,
+) =>
+  await request(
+    `/api/apps/${appId}/dashboards/${dashboardId}/tiles/${tileId}`,
+    {
+      method: "DELETE",
+      failsWith: "Failed to remove tile",
+      parseBody: false,
+    },
+  );
+
+export const saveDashboardLayoutFromServer = async (
+  appId: string,
+  dashboardId: string,
+  tiles: ({ id: string } & TileLayout)[],
+) =>
+  await request<Dashboard>(
+    `/api/apps/${appId}/dashboards/${dashboardId}/layout`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ tiles }),
+      failsWith: "Failed to save the layout",
+    },
+  );
+
+export const fetchDashboardTileDataFromServer = async (
+  appId: string,
+  dashboardId: string,
+  tileId: string,
+  startDate: string,
+  endDate: string,
+  filterExpr: string | null,
+) =>
+  await request<TileResult>(
+    `/api/apps/${appId}/dashboards/${dashboardId}/tiles/${tileId}/data?${tileQueryParams(startDate, endDate, filterExpr)}`,
+    { failsWith: "Failed to run the tile query" },
+  );
+
+export const fetchTileQueryPreviewFromServer = async (
+  appId: string,
+  spec: TileSpec,
+  startDate: string,
+  endDate: string,
+  filterExpr: string | null,
+) =>
+  await request<TileResult>(
+    `/api/apps/${appId}/dashboards/query?${tileQueryParams(startDate, endDate, filterExpr)}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ spec }),
+      failsWith: "Failed to run the query",
+    },
+  );
+
+export const fetchTileCollectionsFromServer = async (appId: string) =>
+  await request<{ collections: TileCollection[] }>(
+    `/api/apps/${appId}/dashboards/collections`,
+    { failsWith: "Failed to fetch the collections" },
+  );
+
+export const fetchTileFieldsFromServer = async (
+  appId: string,
+  collections: string[],
+  names: string[],
+  search: string = "",
+): Promise<TileFieldsResponse> => {
+  const params = new URLSearchParams();
+  collections.forEach((collection) => params.append("collection", collection));
+  names.forEach((name) => params.append("name", name));
+  if (search !== "") {
+    params.set("search", search);
+  }
+  const data = await request<{
+    fields: (Omit<TileField, "key_group"> & { group: string })[];
+    field_groups: string[];
+    custom_fields_truncated: boolean;
+    name_errors: TileFieldNameError[];
+  }>(`/api/apps/${appId}/dashboards/fields?${params.toString()}`, {
+    failsWith: "Failed to fetch the fields",
+  });
+  return {
+    keys: data.fields.map(({ group, ...field }) => ({
+      ...field,
+      key_group: group,
+    })),
+    key_groups: data.field_groups,
+    custom_keys_truncated: data.custom_fields_truncated,
+    name_errors: data.name_errors,
+  };
+};
+
+export const fetchTileFieldValuesFromServer = async (
+  appId: string,
+  collections: string[],
+  field: string,
+  search: string,
+) => {
+  const params = new URLSearchParams({ field });
+  collections.forEach((collection) => params.append("collection", collection));
+  if (search !== "") {
+    params.set("search", search);
+  }
+  return await request<{ values: FilterValue[]; truncated: boolean }>(
+    `/api/apps/${appId}/dashboards/fields/values?${params.toString()}`,
+    { failsWith: "Failed to fetch the field values" },
+  );
 };

@@ -421,6 +421,7 @@ const KEYS_BY_ENTITY: Record<string, FilterKey[]> = {
   // The backend advertises no filter keys for alerts, so the alerts page renders
   // its filter bar as unavailable.
   alerts: [],
+  dashboards: [],
   devices: [
     K.versionName,
     K.versionCode,
@@ -436,7 +437,10 @@ function distinct(raw: (string | undefined)[]): string[] {
   return Array.from(new Set(raw.filter((v): v is string => !!v)));
 }
 
-function appWideValues(bundle: AppBundle, keyName: string): string[] | null {
+export function appWideValues(
+  bundle: AppBundle,
+  keyName: string,
+): string[] | null {
   const app = bundle.scenario.app;
   const attrs = bundle.sessions.map((s) => s.detail.attribute);
   switch (keyName) {

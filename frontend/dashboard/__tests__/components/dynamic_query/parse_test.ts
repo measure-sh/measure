@@ -270,7 +270,7 @@ describe("the tokens a filter reads as", () => {
       kind: "value",
       start: 5,
       end: 17,
-      text: '"1.2 (beta)"',
+      text: "1.2 (beta)",
     });
   });
 

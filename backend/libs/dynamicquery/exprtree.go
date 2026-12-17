@@ -1,6 +1,7 @@
 // Package dynamicquery validates and binds filter trees made up of conditions and
 // and/or groups, using stable field names. Callers provide the fields and
-// their meanings on a table.
+// their meanings on a table. The package also defines shared column SQL for
+// ClickHouse tables and rollups.
 package dynamicquery
 
 import (

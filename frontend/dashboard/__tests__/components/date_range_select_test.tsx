@@ -357,6 +357,17 @@ describe("DateRangeSelect", () => {
     );
   });
 
+  it("reports nothing while the typed timestamp is incomplete", () => {
+    const onChange = jest.fn();
+    render(<DateRangeSelect selection={custom} onChange={onChange} />);
+
+    const [start] = timestampInputs();
+    fireEvent.change(start, { target: { value: "" } });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(start).toHaveValue("");
+  });
+
   it("refuses an end in the future", () => {
     const onChange = jest.fn();
     render(<DateRangeSelect selection={custom} onChange={onChange} />);

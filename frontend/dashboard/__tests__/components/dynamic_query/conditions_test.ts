@@ -221,6 +221,29 @@ describe("reading an expression back into the bar", () => {
     expect(rowsOf(restored)[0].values).toEqual([{ text: "1.0" }]);
   });
 
+  it("draws a row for a field represented by a key prefix", () => {
+    const header = {
+      ...key("request_header", ["in"]),
+      name_prefix: "request_header.",
+    };
+    const restored = buildConditionGroup(
+      {
+        condition: {
+          key_name: "request_header.X-Region",
+          operator: "in",
+          values: [{ text: "eu" }],
+        },
+      },
+      [header],
+    );
+
+    expect(rowsOf(restored)[0].key).toMatchObject({
+      name: "request_header.X-Region",
+      label: "request_header: X-Region",
+      name_prefix: undefined,
+    });
+  });
+
   it("keeps the logicalOperator a group was written with", () => {
     const restored = buildConditionGroup(
       {

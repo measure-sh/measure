@@ -118,6 +118,14 @@ describe("TimeSeriesPlot", () => {
     expect(lastLineProps.margin.bottom).toBeGreaterThan(flatBottom);
   });
 
+  it("uses six date labels by default and the supplied count when given", () => {
+    renderPlot({});
+    expect(lastLineProps.axisBottom.tickValues).toBe(6);
+
+    renderPlot({ xTickCount: 3 });
+    expect(lastLineProps.axisBottom.tickValues).toBe(3);
+  });
+
   it("colors series with the caller's mapping", () => {
     renderPlot({ colors: (id) => (id === "1.0.0" ? "#f00" : "#888") });
     expect(lastLineProps.colors({ id: "1.0.0" })).toBe("#f00");

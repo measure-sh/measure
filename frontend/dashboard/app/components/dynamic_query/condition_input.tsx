@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { FilterExprIssue } from "../../api/api_error";
 import { type FilterKey, type FilterOperator } from "../../api/filter_types";
-import { useFilterKeysQuery } from "../../query/hooks";
+import { useFilterKeysQuery, useTileFieldsQuery } from "../../query/hooks";
 import { DateRange, type DateSelection } from "../date_range_select";
 import { Skeleton } from "../skeleton";
 import { toastNegative } from "../toast";
@@ -41,7 +41,7 @@ import { findFilterIssues, validateLimits } from "./validate";
 import KeyPicker, { OperatorPicker } from "./key_picker";
 import { customKeyNamesIn, formatFilterExpr, parseFilterExpr } from "./parse";
 import FilterTextEditor from "./filter_text_editor";
-import ValuePicker from "./value_picker";
+import ValuePicker, { type FieldSource } from "./value_picker";
 
 const SHOWN_VALUE_COUNT = 2;
 
@@ -151,13 +151,13 @@ function appendTo(
   return { tree: next, id };
 }
 
-interface ConditionInputProps {
-  entity: string;
+interface ConditionInputProps<Key extends FilterKey> {
+  source: FieldSource;
   scope: ConditionScope;
   placeholder?: string;
   filterExpr: string | null;
   // Null while the keys load.
-  keys: FilterKey[] | null;
+  keys: Key[] | null;
   keyGroups: string[];
   customKeysTruncated: boolean;
   keysUnavailable: boolean;
@@ -166,8 +166,8 @@ interface ConditionInputProps {
 }
 
 // Lets users edit a filter expression as condition chips or plain text.
-export default function ConditionInput({
-  entity,
+export default function ConditionInput<Key extends FilterKey>({
+  source,
   scope,
   placeholder = "Filter…",
   filterExpr,
@@ -177,7 +177,7 @@ export default function ConditionInput({
   keysUnavailable,
   filterExprIssues,
   onChange,
-}: ConditionInputProps) {
+}: ConditionInputProps<Key>) {
   const [keyListOpen, setKeyListOpen] = useState(false);
   const [edit, setEdit] = useState<PendingEdit | null>(null);
   const [editingAsText, setEditingAsText] = useState(false);
@@ -245,12 +245,23 @@ export default function ConditionInput({
     [typedText, urlCustomKeyNames, parsedDraft],
   );
 
-  const draftKeysQuery = useFilterKeysQuery(
-    typedCustomKeyNames.length > 0 && appId !== "" ? appId : undefined,
-    entity,
+  const entity = "entity" in source ? source.entity : null;
+  const collections = "collections" in source ? source.collections : null;
+  const loadsTypedKeys = typedCustomKeyNames.length > 0 && appId !== "";
+  const draftFilterKeysQuery = useFilterKeysQuery(
+    loadsTypedKeys && entity !== null ? appId : undefined,
+    entity ?? "",
     typedCustomKeyNames,
   );
-  const draftKeys = draftKeysQuery.data?.keys ?? keys ?? [];
+  const draftFieldsQuery = useTileFieldsQuery(
+    appId,
+    loadsTypedKeys ? collections : null,
+    typedCustomKeyNames,
+  );
+  const draftKeysQuery =
+    entity === null ? draftFieldsQuery : draftFilterKeysQuery;
+  const draftKeys =
+    (draftKeysQuery.data?.keys as Key[] | undefined) ?? keys ?? [];
 
   const draftConditions = useMemo(
     () =>
@@ -372,7 +383,7 @@ export default function ConditionInput({
     focusBefore(id);
   }
 
-  function startRow(groupId: string, key: FilterKey) {
+  function startRow(groupId: string, key: Key) {
     const operator = key.operators[0];
     const { tree, id } = appendTo(baseFor(groupId), groupId, (rowId) => ({
       id: rowId,
@@ -412,7 +423,7 @@ export default function ConditionInput({
     );
   }
 
-  function changeKey(row: ConditionRow, key: FilterKey) {
+  function changeKey(row: ConditionRow, key: Key) {
     const operator = key.operators[0];
     const opensPicker = operatorTakesValues(operator);
     send(
@@ -525,12 +536,12 @@ export default function ConditionInput({
     setEditingAsText(false);
   }
 
-  const editor: FilterEditor = {
+  const editor: FilterEditor<Key> = {
     keys,
     keyGroups,
     customKeysTruncated,
     appId,
-    entity,
+    source,
     focusedId,
     focusedControlRef,
     openKeysGroupId:
@@ -604,7 +615,7 @@ export default function ConditionInput({
               {!keysUnavailable && (
                 <KeyPicker
                   appId={appId}
-                  entity={entity}
+                  source={source}
                   keys={keys}
                   keyGroups={keyGroups}
                   customKeysTruncated={customKeysTruncated}
@@ -688,17 +699,17 @@ export default function ConditionInput({
   );
 }
 
-interface FilterEditor {
-  keys: FilterKey[];
+interface FilterEditor<Key extends FilterKey> {
+  keys: Key[];
   keyGroups: string[];
   customKeysTruncated: boolean;
   appId: string;
-  entity: string;
+  source: FieldSource;
   focusedId: string | null;
   focusedControlRef: RefObject<HTMLButtonElement | null>;
   openKeysGroupId: string | null;
   openRowPicker: OpenRowPicker | null;
-  onChangeKey: (row: ConditionRow, key: FilterKey) => void;
+  onChangeKey: (row: ConditionRow, key: Key) => void;
   onChangeOperator: (row: ConditionRow, operator: FilterOperator) => void;
   onChangeValues: (
     row: ConditionRow,
@@ -710,17 +721,17 @@ interface FilterEditor {
   onOpenKeys: (groupId: string) => void;
   onCloseKeys: (groupId: string) => void;
   onRemove: (id: string) => void;
-  onStartRow: (groupId: string, key: FilterKey) => void;
+  onStartRow: (groupId: string, key: Key) => void;
   onStartGroup: (groupId: string) => void;
   onToggleLogicalOperator: (groupId: string) => void;
 }
 
-function GroupChildren({
+function GroupChildren<Key extends FilterKey>({
   group,
   editor,
 }: {
   group: ConditionGroup;
-  editor: FilterEditor;
+  editor: FilterEditor<Key>;
 }) {
   return group.children.map((child, index) => (
     <Fragment key={child.id}>
@@ -745,12 +756,12 @@ function GroupChildren({
   ));
 }
 
-function FilterGroup({
+function FilterGroup<Key extends FilterKey>({
   group,
   editor,
 }: {
   group: ConditionGroup;
-  editor: FilterEditor;
+  editor: FilterEditor<Key>;
 }) {
   const pickingFirstKey = group.id === editor.openKeysGroupId;
 
@@ -765,7 +776,7 @@ function FilterGroup({
 
       <KeyPicker
         appId={editor.appId}
-        entity={editor.entity}
+        source={editor.source}
         keys={editor.keys}
         keyGroups={editor.keyGroups}
         customKeysTruncated={editor.customKeysTruncated}
@@ -809,19 +820,19 @@ function FilterGroup({
   );
 }
 
-function FilterRow({
+function FilterRow<Key extends FilterKey>({
   row,
   editor,
 }: {
   row: ConditionRow;
-  editor: FilterEditor;
+  editor: FilterEditor<Key>;
 }) {
   const {
     keys,
     keyGroups,
     customKeysTruncated,
     appId,
-    entity,
+    source,
     focusedId,
     focusedControlRef,
   } = editor;
@@ -847,11 +858,12 @@ function FilterRow({
     >
       <KeyPicker
         appId={appId}
-        entity={entity}
+        source={source}
         keys={keys}
         keyGroups={keyGroups}
         customKeysTruncated={customKeysTruncated}
-        selected={row.key}
+        // The rows are built from `keys`, so the key has the caller's type.
+        selected={row.key as Key}
         {...segmentPicker("key")}
         stayOpenWithin={chipRef}
         onSelect={(key) => editor.onChangeKey(row, key)}
@@ -888,7 +900,7 @@ function FilterRow({
       {operatorTakesValues(row.operator) && (
         <ValuePicker
           appId={appId}
-          entity={entity}
+          source={source}
           keyName={row.key.name}
           valueType={row.key.value_type}
           valueSuggestionMode={row.key.value_suggestion_mode}

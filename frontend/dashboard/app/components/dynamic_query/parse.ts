@@ -46,6 +46,8 @@ type ParseError = {
 type TokenKind =
   "key" | "operator" | "value" | "logical" | "paren" | "punctuation";
 
+// `text` is the key, operator, or value without quotes. `start` and `end`
+// include the quotes when present.
 export type ExprToken = {
   kind: TokenKind;
   start: number;
@@ -262,12 +264,12 @@ class Parser {
   }
 
   private parseCondition(): Operand {
-    const key = this.parseWord("key");
-    this.pushToken("key", key.start, this.at);
+    const key = this.parseKey();
+    this.pushToken("key", key.start, this.at, key.text);
 
     if (this.done() || this.peek() !== ":") {
       throw this.fail(
-        `Key ${quote(key.text)} needs an operator, written ${key.text}:operator`,
+        `Key ${quote(key.text)} needs an operator, written ${formatValue(key.text)}:operator`,
       );
     }
     this.takeCharacter("punctuation");
@@ -341,8 +343,8 @@ class Parser {
     const start = this.at;
 
     if (this.peek() === '"') {
-      const text = this.parseQuoted();
-      this.pushToken("value", start, this.at);
+      const text = this.parseQuoted("value");
+      this.pushToken("value", start, this.at, text);
       return { text };
     }
 
@@ -357,7 +359,7 @@ class Parser {
     return { text: this.slice(start, this.at) };
   }
 
-  private parseQuoted(): string {
+  private parseQuoted(what: string): string {
     const opened = this.at;
     this.at++;
 
@@ -384,7 +386,16 @@ class Parser {
       this.at++;
     }
 
-    throw this.failAt("Quoted value is not closed", opened);
+    throw this.failAt(`Quoted ${what} is not closed`, opened);
+  }
+
+  private parseKey(): { text: string; start: number } {
+    this.skipSpace();
+    if (!this.done() && this.peek() === '"') {
+      const start = this.at;
+      return { text: this.parseQuoted("key"), start };
+    }
+    return this.parseWord("key");
   }
 
   private parseWord(what: string): { text: string; start: number } {
@@ -428,8 +439,13 @@ class Parser {
     this.at++;
   }
 
-  private pushToken(kind: TokenKind, start: number, end: number) {
-    this.tokens.push({ kind, start, end, text: this.slice(start, end) });
+  private pushToken(
+    kind: TokenKind,
+    start: number,
+    end: number,
+    text = this.slice(start, end),
+  ) {
+    this.tokens.push({ kind, start, end, text });
   }
 
   private slice(start: number, end: number): string {
@@ -481,7 +497,7 @@ export function formatFilterExpr(exprTree: ExprTree | null): string {
 }
 
 function formatCondition(condition: ExprTreeCondition): string {
-  const written = `${condition.key_name}:${condition.operator}`;
+  const written = `${formatValue(condition.key_name)}:${condition.operator}`;
 
   if (!condition.values) {
     return written;
@@ -500,7 +516,7 @@ function formatCondition(condition: ExprTreeCondition): string {
   return `${written}:[${texts.join(",")}]`;
 }
 
-// Quotes a value that could not be read back unquoted.
+// Quotes a key or value that needs quotes to be read back correctly.
 function formatValue(text: string): string {
   const plain = text !== "" && ![...text].some(isDelimiter);
   if (plain) {

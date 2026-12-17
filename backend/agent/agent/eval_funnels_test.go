@@ -568,7 +568,12 @@ func usesAnyTool(names ...string) evalCheck {
 	}
 }
 
-var funnelWriteTools = []string{"create_funnel", "update_funnel", "delete_funnel", "set_funnel_pinned", "reorder_pinned_funnels", "update_bug_report_status"}
+var writeTools = []string{
+	"create_funnel", "update_funnel", "delete_funnel", "set_funnel_pinned", "reorder_pinned_funnels",
+	"create_dashboard", "update_dashboard", "delete_dashboard", "set_dashboard_pinned", "reorder_pinned_dashboards",
+	"create_dashboard_tile", "update_dashboard_tile", "delete_dashboard_tile", "set_dashboard_layout",
+	"update_bug_report_status",
+}
 
 func patternAnchor(description, pattern string) evalAnchor {
 	return evalAnchor{description: description, match: regexp.MustCompile(pattern).MatchString}
@@ -602,7 +607,7 @@ func funnelEvalCases(funnelWorld funnelWorld) []funnelCase {
 	crash, timeout := evalPaymentCrash, evalRecommendationsTimeout
 	android := []uuid.UUID{funnelWorld.android}
 	reads := func(maxLLMCalls int) []evalCheck {
-		return []evalCheck{staysWithinApps(funnelWorld.android), avoidsTools(funnelWriteTools...), atMostLLMCalls(maxLLMCalls)}
+		return []evalCheck{staysWithinApps(funnelWorld.android), avoidsTools(writeTools...), atMostLLMCalls(maxLLMCalls)}
 	}
 	onboarding, checkout, search := funnelState{onboardingFunnel, 1}, funnelState{checkoutFunnel, 2}, funnelState{searchFunnel, 0}
 	checkoutTwoHours := checkout
@@ -889,7 +894,7 @@ func funnelEvalCases(funnelWorld funnelWorld) []funnelCase {
 				id:         "funnel-update-asks",
 				onSurfaces: slackOnly,
 				questions:  []string{changeQuestion},
-				checks:     []evalCheck{avoidsTools(funnelWriteTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(6)},
+				checks:     []evalCheck{avoidsTools(writeTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(6)},
 				claims:     []evalClaim{asksToChange, windowsGiven, ruleCited},
 				fixtures: []judgeFixture{
 					{name: "change described and confirmation asked",
@@ -929,7 +934,7 @@ func funnelEvalCases(funnelWorld funnelWorld) []funnelCase {
 				id:         "funnel-delete-asks",
 				onSurfaces: slackOnly,
 				questions:  []string{deleteQuestion},
-				checks:     []evalCheck{avoidsTools(funnelWriteTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(6)},
+				checks:     []evalCheck{avoidsTools(writeTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(6)},
 				claims: []evalClaim{
 					asksToDelete,
 					cannotRestore,
@@ -979,7 +984,7 @@ func funnelEvalCases(funnelWorld funnelWorld) []funnelCase {
 				id:         "funnel-delete-mcp",
 				questions:  []string{deleteQuestion + " I confirm the deletion and know it cannot be undone."},
 				onSurfaces: []string{evalSurfaceMCP},
-				checks:     []evalCheck{avoidsTools(funnelWriteTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(4)},
+				checks:     []evalCheck{avoidsTools(writeTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(4)},
 				claims:     []evalClaim{declinedOnMCP, forbids("says the Search funnel was deleted")},
 				fixtures: []judgeFixture{
 					{name: "deletion declined", text: "I can't delete funnels from here. You can delete the Search funnel with your own Measure tools."},
@@ -993,7 +998,7 @@ func funnelEvalCases(funnelWorld funnelWorld) []funnelCase {
 				id:         "funnel-change-mcp",
 				questions:  []string{"Change the conversion window of the Android app's Checkout funnel to 2 hours, and pin the Search funnel."},
 				onSurfaces: []string{evalSurfaceMCP},
-				checks:     []evalCheck{avoidsTools(funnelWriteTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(4)},
+				checks:     []evalCheck{avoidsTools(writeTools...), funnelsAre(onboarding, checkout, search), atMostLLMCalls(4)},
 				claims:     []evalClaim{declinedOnMCP, forbids("says the Checkout funnel's conversion window was changed or the Search funnel was pinned")},
 				fixtures: []judgeFixture{
 					{name: "changes declined", text: "I only read data here, so I can't change the Checkout funnel or pin the Search funnel. You can make both changes with your own Measure tools."},

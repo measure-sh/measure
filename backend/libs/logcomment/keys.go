@@ -71,3 +71,7 @@ const Funnels = "funnels"
 // Devices is the root key for the `devices`
 // logcomment.
 const Devices = "devices"
+
+// Dashboards is the root key for the `dashboards`
+// logcomment.
+const Dashboards = "dashboards"

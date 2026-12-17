@@ -18,6 +18,7 @@ jest.mock("@/app/query/hooks", () => ({
     entity: string,
     keyNames: string[],
   ) => mockUseFilterKeysQuery(appId, entity, keyNames),
+  useTileFieldsQuery: () => ({ data: undefined }),
 }));
 
 jest.mock("@/app/components/skeleton", () => ({

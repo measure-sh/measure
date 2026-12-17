@@ -387,7 +387,7 @@ func askQuestionTool(cfg *Config) Tool {
 			"Each call is independent: make the question self-contained, and when asking a follow-up include the " +
 			"relevant findings and numbers from earlier answers in the question, along with the answer's Method " +
 			"line so the recomputation stays consistent. " +
-			"The agent only reads data; use the other Measure tools to change funnels or bug reports.",
+			"The agent only reads data; use the other Measure tools to change funnels, dashboards or bug reports.",
 		InputSchema: mcpMustInferSchema[askQuestionInput](),
 		Annotations: readOnlyTool,
 	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in askQuestionInput) (*mcpsdk.CallToolResult, any, error) {
@@ -1034,6 +1034,176 @@ func commonTools(cfg *Config) []Tool {
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpReorderPinnedFunnelsInput) (*mcpsdk.CallToolResult, any, error) {
 			return cfg.mcpReorderPinnedFunnels(ctx, in)
 		}),
+
+		// get_dashboards
+		newTool(&mcpsdk.Tool{
+			Name:        "get_dashboards",
+			Description: "List an app's dashboards, ordered by most recently updated. Each result includes its name, description, and pin status. A dashboard is a grid of tiles; each tile runs a query over the app's data and displays the result as a chart. Use get_dashboard to view a dashboard's tiles. Use get_pinned_dashboards to list pinned dashboards in pin order.",
+			InputSchema: mcpMustInferSchema[mcpGetDashboardsInput](),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetDashboards(ctx, in)
+		}),
+
+		// get_pinned_dashboards
+		newTool(&mcpsdk.Tool{
+			Name:        "get_pinned_dashboards",
+			Description: "List an app's pinned dashboards in pin order, matching the order shown on the dashboards page.",
+			InputSchema: mcpMustInferSchema[mcpGetPinnedDashboardsInput](),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetPinnedDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetPinnedDashboards(ctx, in)
+		}),
+
+		// get_dashboard
+		newTool(&mcpsdk.Tool{
+			Name:        "get_dashboard",
+			Description: "Get a dashboard's name, description, pin status, creator and tiles. Each tile includes its name, description, spec and layout. get_dashboard_tile_data runs a tile's spec.",
+			InputSchema: mcpMustInferSchema[mcpGetDashboardInput](),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetDashboard(ctx, in)
+		}),
+
+		// get_dashboard_collections
+		newTool(&mcpsdk.Tool{
+			Name:        "get_dashboard_collections",
+			Description: "List the collections available to a tile spec's calculations. Each result includes the collection's name, label, group and description. A collection is a kind of row, such as a session or network request.",
+			InputSchema: mcpMustInferSchema[mcpGetDashboardCollectionsInput](),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardCollectionsInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetDashboardCollections(ctx, in)
+		}),
+
+		// get_dashboard_fields
+		newTool(&mcpsdk.Tool{
+			Name:        "get_dashboard_fields",
+			Description: "List the fields shared by every given collection, with each field's value_type and operators. In a tile spec, use a field for breakdowns with breakdown; for sum, avg, min, max or percentile with calculate; for count_distinct with count_distinct; and for controls with control. Every field can be used in filters and where. A field with a name_prefix represents multiple fields: its full name is the prefix followed by a name, such as a header name. Custom fields are the app's user-defined attributes. If custom_fields_truncated is true in the result, more custom fields matched than are listed; call the tool again with a search string to find one. name_errors lists the given names with a name_prefix that a collection cannot use.",
+			InputSchema: mcpMustInferSchema[mcpGetDashboardFieldsInput](),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardFieldsInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetDashboardFields(ctx, in)
+		}),
+
+		// get_dashboard_field_values
+		newTool(&mcpsdk.Tool{
+			Name:        "get_dashboard_field_values",
+			Description: "List suggested values for a field in the given collections. You can narrow the results with a search string. Use these values in tile spec conditions and in the filter_expr of its controls. If truncated is true in the result, more values matched than are listed.",
+			InputSchema: mcpMustInferSchema[mcpGetDashboardFieldValuesInput](),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardFieldValuesInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetDashboardFieldValues(ctx, in)
+		}),
+
+		// get_dashboard_tile_data
+		newTool(&mcpsdk.Tool{
+			Name:        "get_dashboard_tile_data",
+			Description: "Run a tile's spec over a time range and return the result. " + mcpDashboardTileResult,
+			InputSchema: mcpMustInferFilterExprSchema[mcpGetDashboardTileDataInput](mcpDashboardControlsGrammar),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardTileDataInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetDashboardTileData(ctx, in)
+		}),
+
+		// preview_dashboard_query
+		newTool(&mcpsdk.Tool{
+			Name:        "preview_dashboard_query",
+			Description: "Run a tile spec over a time range without saving it, and return the result. Use this to check a spec before create_dashboard_tile or update_dashboard_tile. " + mcpDashboardTileResult + " " + mcpDashboardTileSpecRules,
+			InputSchema: mcpMustInferFilterExprSchema[mcpPreviewDashboardQueryInput](mcpDashboardControlsGrammar),
+			Annotations: readOnlyTool,
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpPreviewDashboardQueryInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpPreviewDashboardQuery(ctx, in)
+		}),
+
+		// create_dashboard
+		newTool(&mcpsdk.Tool{
+			Name:        "create_dashboard",
+			Description: "Create and return an empty dashboard for an app. " + mcpDashboardDraftRules + " Use create_dashboard_tile to add tiles.",
+			InputSchema: mcpMustInferSchema[mcpCreateDashboardInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(false)},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpCreateDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpCreateDashboard(ctx, in)
+		}),
+
+		// update_dashboard
+		newTool(&mcpsdk.Tool{
+			Name:        "update_dashboard",
+			Description: "Change a dashboard's name or description and return it. Any value you omit stays the same. " + mcpDashboardDraftRules,
+			InputSchema: mcpMustInferSchema[mcpUpdateDashboardInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpUpdateDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpUpdateDashboard(ctx, in)
+		}),
+
+		// delete_dashboard
+		newTool(&mcpsdk.Tool{
+			Name:        "delete_dashboard",
+			Description: "Delete a dashboard and its tiles. You cannot restore a deleted dashboard.",
+			InputSchema: mcpMustInferSchema[mcpDeleteDashboardInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpDeleteDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpDeleteDashboard(ctx, in)
+		}),
+
+		// set_dashboard_pinned
+		newTool(&mcpsdk.Tool{
+			Name:        "set_dashboard_pinned",
+			Description: fmt.Sprintf("Pin a dashboard after the app's other pinned dashboards, or unpin it, and return it. Pinned dashboards appear first on the dashboards page. An app can have at most %d pinned dashboards.", measure.MaxPinnedDashboards),
+			InputSchema: mcpMustInferSchema[mcpSetDashboardPinnedInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpSetDashboardPinnedInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpSetDashboardPinned(ctx, in)
+		}),
+
+		// reorder_pinned_dashboards
+		newTool(&mcpsdk.Tool{
+			Name:        "reorder_pinned_dashboards",
+			Description: "Reorder an app's pinned dashboards and return them in the new order. dashboard_ids must include every pinned dashboard of the app exactly once; get_pinned_dashboards lists them.",
+			InputSchema: mcpMustInferSchema[mcpReorderPinnedDashboardsInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpReorderPinnedDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpReorderPinnedDashboards(ctx, in)
+		}),
+
+		// create_dashboard_tile
+		newTool(&mcpsdk.Tool{
+			Name:        "create_dashboard_tile",
+			Description: fmt.Sprintf("Add a tile to a dashboard and return it. A dashboard can have at most %d tiles. If you omit the layout, the tile is placed below the lowest tile. ", measure.MaxDashboardTiles) + mcpDashboardTileDraftRules + " " + mcpDashboardTileLayoutRules + " " + mcpDashboardTilePreviewRule + " " + mcpDashboardTileSpecRules,
+			InputSchema: mcpMustInferSchema[mcpCreateDashboardTileInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(false)},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpCreateDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpCreateDashboardTile(ctx, in)
+		}),
+
+		// update_dashboard_tile
+		newTool(&mcpsdk.Tool{
+			Name:        "update_dashboard_tile",
+			Description: "Change a tile's name, description or spec and return it. Any value you omit stays the same; use set_dashboard_layout to move or resize tiles. " + mcpDashboardTileDraftRules + " " + mcpDashboardTilePreviewRule + " " + mcpDashboardTileSpecRules,
+			InputSchema: mcpMustInferSchema[mcpUpdateDashboardTileInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpUpdateDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpUpdateDashboardTile(ctx, in)
+		}),
+
+		// delete_dashboard_tile
+		newTool(&mcpsdk.Tool{
+			Name:        "delete_dashboard_tile",
+			Description: "Delete a tile from a dashboard. You cannot restore a deleted tile.",
+			InputSchema: mcpMustInferSchema[mcpDeleteDashboardTileInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(true), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpDeleteDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpDeleteDashboardTile(ctx, in)
+		}),
+
+		// set_dashboard_layout
+		newTool(&mcpsdk.Tool{
+			Name:        "set_dashboard_layout",
+			Description: "Set the position and size of every tile on a dashboard, and return the dashboard. tiles must include every tile of the dashboard exactly once; get_dashboard lists them. " + mcpDashboardTileLayoutRules,
+			InputSchema: mcpMustInferSchema[mcpSetDashboardLayoutInput](),
+			Annotations: &mcpsdk.ToolAnnotations{DestructiveHint: new(false), IdempotentHint: true},
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpSetDashboardLayoutInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpSetDashboardLayout(ctx, in)
+		}),
 	}
 }
 
@@ -1044,15 +1214,18 @@ func mcpFilterExprToolsHint(entity filter.Entity) string {
 	return "get_filter_keys with entity " + entity.Name + " lists the keys and operators a filter_expr may use, get_filter_values lists a key's suggested values"
 }
 
-// mcpFilterExprGrammar is the filter_expr grammar, condensed from
-// backend/libs/filter/parse.go, shared as the filter_expr property's
-// schema description by every tool that takes one. The prose names the
+// mcpFilterExprSyntax summarizes the filter_expr syntax in
+// backend/libs/filter/parse.go.
+const mcpFilterExprSyntax = "A condition is key:operator:value or key:operator:[v1,v2]; a no-value operator like is_set is written key:operator. Conditions join with AND / OR, parentheses group, and AND binds tighter than OR. Quote a key or value containing a space, comma, bracket, colon, or quote with double quotes."
+
+// mcpFilterExprGrammar is the filter_expr grammar, shared as the filter_expr
+// property's schema description by every tool that takes one. The prose names the
 // entity being narrowed and the example is written in that entity's keys.
 // Custom keys are mentioned only for an entity that stores user-defined
 // attributes, since any other entity rejects the custom. prefix as unknown.
 func mcpFilterExprGrammar(entity filter.Entity, example string) string {
 	noun := strings.ReplaceAll(entity.Name, "_", " ")
-	grammar := "Filter expression narrowing the " + noun + ". A condition is key:operator:value or key:operator:[v1,v2]; a no-value operator like is_set is written key:operator. Conditions join with AND / OR, parentheses group, and AND binds tighter than OR. A value holding a space, comma, bracket, colon or quote is written in double quotes. Example: " + example + ". "
+	grammar := "Filter expression narrowing the " + noun + ". " + mcpFilterExprSyntax + " Example: " + example + ". "
 	if entity.CustomKeySource != nil {
 		grammar += "User-defined attribute keys appear under the Custom key group and carry the custom. prefix, as in custom.is_premium:eq:true. "
 	}
@@ -1098,6 +1271,36 @@ const mcpFunnelRange = "A from or to with seconds is rounded down to the minute,
 const mcpFunnelAttempt = "A user's attempt starts when they reach the earlier step and ends when they reach the next one or, if they never do, when their conversion window runs out. The result names the two steps as from_step and to_step."
 
 const mcpFunnelDraftRules = "The name is required and at most 256 characters. The steps are 2 to 30 custom event names in the order users do them, which get_funnel_event_names lists; a name can appear in more than one step. The conversion window is how long a user has from the first step to reach the last one, given in seconds: a whole number of minutes from 1 minute to 30 days."
+
+const mcpDashboardDraftRules = "The name is required and can have at most 256 characters. The description is optional and can have at most 256 characters."
+
+const mcpDashboardTileDraftRules = "The name is required and can have at most 256 characters. The description is optional and can have at most 256 characters."
+
+const mcpDashboardTilePreviewRule = "Before saving a new or changed spec, run it with preview_dashboard_query and confirm that the result matches what the user asked for. A valid spec can still count the wrong data, so preview it before saving."
+
+const mcpDashboardTileLayoutRules = "The dashboard has a 12-column grid. A tile's x is the column of its left edge, from 0 to 11; w is its width in columns, from 4 to 12, and x plus w must be at most 12. y is the row of its top edge, starting at 0, and h is its height in rows, from 3 to 20; y plus h must be at most 200. Tiles cannot overlap; place each tile in free space. Each tile is saved moved up until it touches a tile above it or the top row, so its saved y may be smaller than the y provided. The result shows the saved layout."
+
+const mcpDashboardTileResult = "The result has columns and rows. Each column has a name, a kind (time, breakdown or value), and the unit, label and decimals used to format its values on the dashboard. Each row has one value for each column. A row represents a group, or a group in a time bucket for the _time charts and stat_sparkline. stat_sparkline also has total, its values over the whole range. The _time charts and stat_sparkline include bucket, the unit and size of each time bucket. Time buckets start in the given timezone."
+
+// mcpDashboardTileSpecRules summarizes the tile spec format in
+// DashboardTileSpec in backend/libs/measure/dashboard.go for tools that take
+// a spec.
+const mcpDashboardTileSpecRules = `The spec is a JSON object that defines the tile's query and chart. Any key the spec does not define is an error.
+- chart_type: line_time, bar_clustered_time and bar_stacked_time group rows by time bucket and breakdowns. bar_clustered_categorical, bar_stacked_categorical, pie_categorical and table_categorical group rows by breakdowns only. stat shows one value for the range; stat_sparkline also shows that value over time. stat, stat_sparkline and pie_categorical show one value: one calculation or one formula. stat and stat_sparkline take no breakdowns; pie_categorical requires at least one.
+- calculations, required: each calculation has a name, a collection from get_dashboard_collections, an op, and a field for every op except count. count counts rows; count_distinct counts distinct values of a field marked count_distinct; sum, avg, min, max, p50, p75, p90, p95 and p99 take a field marked calculate. Optional keys: where, a condition tree that calculation's rows must match; label, {"text", "position": "before" or "after"}, shown with the number, such as %; decimals, from 0 to 6; used for values with a label or with no unit; a value with a unit and no label uses the unit's format.
+- formulas: each formula has a name and an expression using numbers, calculations written as $name, + - * / and parentheses, such as $crashes / $sessions * 100. Division by zero gives null. Optional keys: unit, milliseconds or kibibytes; label; decimals. If the spec has formulas, the chart shows the formulas instead of the calculations.
+- filters: a condition tree that every row of every collection must match. A condition tree is {"condition": {"key_name": field, "operator": operator, "values": [{"text": value}]}}, or a group {"logical_operator": "and" or "or", "children": [condition trees]}. A field takes the operators in its operators list.
+- breakdowns: the fields marked breakdown that rows are grouped by.
+- granularity: the size of a time bucket in seconds, a multiple of 60, for the _time charts and stat_sparkline. If omitted, the size depends on the range: a minute up to a day, an hour up to 7 days, a day up to 90 days and a month for longer ranges.
+- orders: [{"by": a calculation, formula or breakdown name, "direction": "asc" or "desc"}]. Rows tied on the orders are sorted by their breakdowns; the _time charts sort by time first.
+- limit: the maximum number of groups to show, selected in the order of orders. The _time charts show at most 50 series and the bar charts at most 25 bars, one for each group and value; pie_categorical shows at most 25 slices, and table_categorical at most 1000 rows, 100 by default.
+- havings: [{"by": a calculation or formula name, "operator": eq, neq, gt, gte, lt or lte, "value": number}]. A group that does not match the value is left out.
+- controls: the fields marked control that a viewer can use to narrow the tile, each once. get_dashboard_tile_data takes the values to narrow with as filter_expr.
+Calculation and formula names start with a lowercase letter, followed by up to 63 lowercase letters, digits or underscores. Each calculation, formula and breakdown in a spec must have a different name. get_dashboard_fields lists the fields in each collection and where each can be used; get_dashboard_field_values lists a field's values.`
+
+// mcpDashboardControlsGrammar describes filter_expr for tools that run a tile
+// spec. The filter can use only the fields in the spec's controls.
+var mcpDashboardControlsGrammar = "Filter expression for narrowing a tile with its controls. It can use only the fields in the spec's controls. " + mcpFilterExprSyntax + " Example: version_name:in:[1.2.0,1.1.9] AND os_name:in:[android]. get_dashboard_field_values lists a field's values."
 
 // mcpMustInferFilterExprSchema infers a JSON schema from a Go type and sets
 // the given entity grammar text as the description of its "filter_expr"
@@ -1607,6 +1810,114 @@ type mcpReorderPinnedFunnelsInput struct {
 	FunnelIDs []string `json:"funnel_ids" jsonschema:"UUIDs of every pinned funnel of the app, in the new order"`
 }
 
+// Dashboard tool input structs.
+type mcpGetDashboardsInput struct {
+	AppID  string `json:"app_id" jsonschema:"UUID of the app to query"`
+	Search string `json:"search,omitempty" jsonschema:"Return only dashboards whose name contains this text"`
+	Limit  int    `json:"limit,omitempty" jsonschema:"Maximum number of dashboards to return (default: 10, max: 30)"`
+	Offset int    `json:"offset,omitempty" jsonschema:"Number of dashboards to skip for pagination (default: 0)"`
+}
+type mcpGetPinnedDashboardsInput struct {
+	AppID string `json:"app_id" jsonschema:"UUID of the app to query"`
+}
+type mcpGetDashboardInput struct {
+	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+}
+type mcpGetDashboardCollectionsInput struct {
+	AppID string `json:"app_id" jsonschema:"UUID of the app to query"`
+}
+type mcpGetDashboardFieldsInput struct {
+	AppID       string   `json:"app_id" jsonschema:"UUID of the app to query"`
+	Collections []string `json:"collections" jsonschema:"Names of the collections of the tile's calculations"`
+	Names       []string `json:"names,omitempty" jsonschema:"Field names to include even when they are not in the list of custom fields"`
+	Search      string   `json:"search,omitempty" jsonschema:"Return only custom fields whose name contains this text"`
+}
+type mcpGetDashboardFieldValuesInput struct {
+	AppID       string   `json:"app_id" jsonschema:"UUID of the app to query"`
+	Collections []string `json:"collections" jsonschema:"Names of the collections of the tile's calculations"`
+	Field       string   `json:"field" jsonschema:"Name of the field"`
+	Search      string   `json:"search,omitempty" jsonschema:"Return only values containing this text"`
+	Limit       int      `json:"limit,omitempty" jsonschema:"Maximum number of values to return (default: 50, max: 200)"`
+}
+type mcpGetDashboardTileDataInput struct {
+	AppID       string `json:"app_id" jsonschema:"UUID of the app to query"`
+	DashboardID string `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	TileID      string `json:"tile_id" jsonschema:"UUID of the tile"`
+	From        string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
+	To          string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
+	Timezone    string `json:"timezone" jsonschema:"Timezone the time buckets start in (e.g. America/New_York)"`
+	FilterExpr  string `json:"filter_expr,omitempty"`
+}
+type mcpPreviewDashboardQueryInput struct {
+	AppID      string         `json:"app_id" jsonschema:"UUID of the app to query"`
+	Spec       map[string]any `json:"spec" jsonschema:"The tile spec to run"`
+	From       string         `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
+	To         string         `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
+	Timezone   string         `json:"timezone" jsonschema:"Timezone the time buckets start in (e.g. America/New_York)"`
+	FilterExpr string         `json:"filter_expr,omitempty"`
+}
+type mcpCreateDashboardInput struct {
+	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
+	Name        string `json:"name" jsonschema:"Name of the dashboard"`
+	Description string `json:"description,omitempty" jsonschema:"Description of the dashboard"`
+}
+type mcpUpdateDashboardInput struct {
+	AppID       string  `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string  `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	Name        *string `json:"name,omitempty" jsonschema:"New name of the dashboard"`
+	Description *string `json:"description,omitempty" jsonschema:"New description of the dashboard"`
+}
+type mcpDeleteDashboardInput struct {
+	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+}
+type mcpSetDashboardPinnedInput struct {
+	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	Pinned      *bool  `json:"pinned" jsonschema:"true to pin the dashboard, false to unpin it"`
+}
+type mcpReorderPinnedDashboardsInput struct {
+	AppID        string   `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardIDs []string `json:"dashboard_ids" jsonschema:"UUIDs of every pinned dashboard of the app, in the new order"`
+}
+type mcpDashboardTileLayout struct {
+	X int `json:"x" jsonschema:"Column of the tile's left edge, from 0 to 11"`
+	Y int `json:"y" jsonschema:"Row of the tile's top edge, starting at 0; y plus h must be at most 200"`
+	W int `json:"w" jsonschema:"Width of the tile in columns, from 4 to 12"`
+	H int `json:"h" jsonschema:"Height of the tile in rows, from 3 to 20"`
+}
+type mcpCreateDashboardTileInput struct {
+	AppID       string                  `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string                  `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	Name        string                  `json:"name" jsonschema:"Name of the tile"`
+	Description string                  `json:"description,omitempty" jsonschema:"Description of the tile"`
+	Spec        map[string]any          `json:"spec" jsonschema:"The tile spec"`
+	Layout      *mcpDashboardTileLayout `json:"layout,omitempty" jsonschema:"Position and size of the tile (default: below the lowest tile, 6 columns wide and 4 rows high)"`
+}
+type mcpUpdateDashboardTileInput struct {
+	AppID       string         `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string         `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	TileID      string         `json:"tile_id" jsonschema:"UUID of the tile"`
+	Name        *string        `json:"name,omitempty" jsonschema:"New name of the tile"`
+	Description *string        `json:"description,omitempty" jsonschema:"New description of the tile"`
+	Spec        map[string]any `json:"spec,omitempty" jsonschema:"New tile spec, replacing the current one"`
+}
+type mcpDeleteDashboardTileInput struct {
+	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	TileID      string `json:"tile_id" jsonschema:"UUID of the tile"`
+}
+type mcpDashboardTilePosition struct {
+	TileID string `json:"tile_id" jsonschema:"UUID of the tile"`
+	mcpDashboardTileLayout
+}
+type mcpSetDashboardLayoutInput struct {
+	AppID       string                     `json:"app_id" jsonschema:"UUID of the app"`
+	DashboardID string                     `json:"dashboard_id" jsonschema:"UUID of the dashboard"`
+	Tiles       []mcpDashboardTilePosition `json:"tiles" jsonschema:"Position and size of every tile of the dashboard"`
+}
+
 // --------------------------------------------------------------------------
 // Tool helpers
 // --------------------------------------------------------------------------
@@ -1638,7 +1949,7 @@ func mcpParseID(raw, name string) (uuid.UUID, error) {
 }
 
 // mcpResolveWriteAccess checks whether the caller can change data covered by
-// the scope. Every member of an app's team can read its funnels,
+// the scope. Every member of an app's team can read its funnels and dashboards,
 // but only some roles can change them. things is the term used in the error
 // message for the data covered by the scope.
 func (c *Config) mcpResolveWriteAccess(ctx context.Context, rawAppID string, scope measure.Scope, things string) (appID, teamID uuid.UUID, err error) {
@@ -3638,6 +3949,497 @@ func (c *Config) mcpReorderPinnedFunnels(ctx context.Context, in mcpReorderPinne
 		return nil, nil, fmt.Errorf("failed to reorder pinned funnels: %v", err)
 	}
 	data, _ := json.Marshal(funnels)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+// --------------------------------------------------------------------------
+// Dashboard tool helpers & handlers
+// --------------------------------------------------------------------------
+
+// mcpDashboardError passes through errors whose messages tell the caller what
+// to change, and adds what failed to other errors.
+func mcpDashboardError(action string, err error) error {
+	var specErr *measure.DashboardTileSpecError
+	var filterErr *dynamicquery.ValidationError
+	switch {
+	case errors.Is(err, measure.ErrDashboardNotFound),
+		errors.Is(err, measure.ErrDashboardTileNotFound),
+		errors.Is(err, measure.ErrDashboardTileLimit),
+		errors.Is(err, measure.ErrDashboardTileOverlap),
+		errors.As(err, &specErr):
+		return err
+	case errors.As(err, &filterErr):
+		return mcpFilterExprError(err)
+	}
+	return fmt.Errorf("failed to %s: %v", action, err)
+}
+
+func mcpDashboardTileSpec(spec map[string]any) (json.RawMessage, error) {
+	if spec == nil {
+		return nil, fmt.Errorf("spec is required")
+	}
+	return json.Marshal(spec)
+}
+
+func (c *Config) mcpCheckDashboardTileSpec(ctx context.Context, teamID, appID uuid.UUID, draft measure.DashboardTileDraft) error {
+	spec, err := measure.ParseDashboardTileSpec(draft.Spec)
+	if err == nil {
+		_, err = measure.PrepareDashboardTileSpec(ctx, c.Deps.RchPool, teamID, appID, spec)
+	}
+	if err != nil {
+		return mcpDashboardError("check the tile spec", err)
+	}
+	return nil
+}
+
+func (c *Config) mcpRunDashboardTile(ctx context.Context, teamID, appID uuid.UUID, spec measure.DashboardTileSpec, rawFrom, rawTo, timezone, filterExpr string) (*mcpsdk.CallToolResult, any, error) {
+	if timezone == "" {
+		return nil, nil, fmt.Errorf("timezone is required")
+	}
+	if _, err := time.LoadLocation(timezone); err != nil {
+		return nil, nil, fmt.Errorf("timezone must be a valid IANA time zone name, got %q", timezone)
+	}
+	from, to, err := mcpParseTimeRangeStrings(rawFrom, rawTo)
+	if err != nil {
+		return nil, nil, err
+	}
+	if to.Before(from) {
+		return nil, nil, fmt.Errorf("from cannot be later than to")
+	}
+	var controls *dynamicquery.ExprTree
+	if filterExpr != "" {
+		controls, err = filter.ParseFilterExpr(filterExpr)
+		if err != nil {
+			return nil, nil, mcpFilterExprError(err)
+		}
+	}
+	result, err := measure.RunDashboardTileQuery(ctx, c.Deps.RchPool, teamID, appID, spec, controls, from, to, timezone)
+	if err != nil {
+		return nil, nil, mcpDashboardError("run the tile query", err)
+	}
+	data, _ := json.Marshal(result)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func mcpDashboardCollections(names []string) ([]*measure.DashboardCollection, error) {
+	if len(names) == 0 {
+		return nil, fmt.Errorf("give the collections used by the tile's calculations")
+	}
+	return measure.FindDashboardCollections(names)
+}
+
+// mcpDashboardInfos omits each dashboard's preview tile, shown on dashboard
+// cards on the dashboards page. If included, models may mistake that tile for
+// the dashboard's only tile.
+func mcpDashboardInfos(dashboards []measure.DashboardListItem) []measure.DashboardInfo {
+	infos := make([]measure.DashboardInfo, len(dashboards))
+	for i, dashboard := range dashboards {
+		infos[i] = dashboard.DashboardInfo
+	}
+	return infos
+}
+
+func (c *Config) mcpGetDashboards(ctx context.Context, in mcpGetDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
+	if in.Offset < 0 {
+		return nil, nil, fmt.Errorf("offset cannot be negative")
+	}
+	appID, _, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboards, _, _, err := measure.GetDashboards(ctx, c.Deps.PgPool, appID, in.Search, mcpListLimit(in.Limit), in.Offset)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get dashboards", err)
+	}
+	data, _ := json.Marshal(mcpDashboardInfos(dashboards))
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpGetPinnedDashboards(ctx context.Context, in mcpGetPinnedDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
+	appID, _, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboards, err := measure.GetPinnedDashboards(ctx, c.Deps.PgPool, appID)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get pinned dashboards", err)
+	}
+	data, _ := json.Marshal(mcpDashboardInfos(dashboards))
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpGetDashboard(ctx context.Context, in mcpGetDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, _, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboard, err := measure.GetDashboard(ctx, c.Deps.PgPool, appID, dashboardID)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get dashboard", err)
+	}
+	data, _ := json.Marshal(dashboard)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpGetDashboardCollections(ctx context.Context, in mcpGetDashboardCollectionsInput) (*mcpsdk.CallToolResult, any, error) {
+	if _, _, err := c.mcpResolveAppAccess(ctx, in.AppID); err != nil {
+		return nil, nil, err
+	}
+	data, _ := json.Marshal(measure.ListDashboardCollections())
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpGetDashboardFields(ctx context.Context, in mcpGetDashboardFieldsInput) (*mcpsdk.CallToolResult, any, error) {
+	collections, err := mcpDashboardCollections(in.Collections)
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	fields, truncated, err := measure.GetDashboardTileFields(ctx, c.Deps.RchPool, teamID, appID, collections, in.Names, in.Search, gin.Mode() == gin.ReleaseMode, gin.Mode() == gin.DebugMode)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get dashboard fields", err)
+	}
+	data, _ := json.Marshal(map[string]any{
+		"fields":                  fields,
+		"field_groups":            measure.DashboardTileFieldGroups(fields),
+		"custom_fields_truncated": truncated,
+		"name_errors":             measure.DashboardPrefixNameErrors(collections, in.Names),
+	})
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpGetDashboardFieldValues(ctx context.Context, in mcpGetDashboardFieldValuesInput) (*mcpsdk.CallToolResult, any, error) {
+	collections, err := mcpDashboardCollections(in.Collections)
+	if err != nil {
+		return nil, nil, err
+	}
+	if in.Field == "" {
+		return nil, nil, fmt.Errorf("field is required")
+	}
+	limit := in.Limit
+	if limit <= 0 {
+		limit = dynamicquery.DefaultValueLimit
+	}
+	if limit > dynamicquery.MaxValueLimit {
+		return nil, nil, fmt.Errorf("limit cannot be more than %d", dynamicquery.MaxValueLimit)
+	}
+	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	valueList, err := measure.SuggestDashboardTileFieldValues(ctx, c.Deps.RchPool, teamID, appID, collections, in.Field, dynamicquery.ValueRequest{Search: in.Search, Limit: limit}, gin.Mode() == gin.ReleaseMode, gin.Mode() == gin.DebugMode)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get dashboard field values", err)
+	}
+	data, _ := json.Marshal(map[string]any{
+		"values":    valueList.Values,
+		"truncated": valueList.Truncated,
+	})
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpGetDashboardTileData(ctx context.Context, in mcpGetDashboardTileDataInput) (*mcpsdk.CallToolResult, any, error) {
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	tileID, err := mcpParseID(in.TileID, "tile_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	tile, err := measure.GetDashboardTile(ctx, c.Deps.PgPool, appID, dashboardID, tileID)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get tile", err)
+	}
+	return c.mcpRunDashboardTile(ctx, teamID, appID, tile.Spec, in.From, in.To, in.Timezone, in.FilterExpr)
+}
+
+func (c *Config) mcpPreviewDashboardQuery(ctx context.Context, in mcpPreviewDashboardQueryInput) (*mcpsdk.CallToolResult, any, error) {
+	text, err := mcpDashboardTileSpec(in.Spec)
+	if err != nil {
+		return nil, nil, err
+	}
+	spec, err := measure.ParseDashboardTileSpec(text)
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return c.mcpRunDashboardTile(ctx, teamID, appID, spec, in.From, in.To, in.Timezone, in.FilterExpr)
+}
+
+func (c *Config) mcpCreateDashboard(ctx context.Context, in mcpCreateDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	draft := measure.DashboardDraft{Name: in.Name, Description: in.Description}
+	if err := draft.Validate(); err != nil {
+		return nil, nil, err
+	}
+	userID, _ := UserIDFromContext(ctx)
+	dashboard, err := measure.CreateDashboard(ctx, c.Deps.PgPool, appID, userID, draft)
+	if err != nil {
+		return nil, nil, mcpDashboardError("create dashboard", err)
+	}
+	data, _ := json.Marshal(dashboard)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpUpdateDashboard(ctx context.Context, in mcpUpdateDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+	if in.Name == nil && in.Description == nil {
+		return nil, nil, fmt.Errorf("give at least one of name or description")
+	}
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboard, err := measure.GetDashboard(ctx, c.Deps.PgPool, appID, dashboardID)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get dashboard", err)
+	}
+
+	draft := measure.DashboardDraft{Name: dashboard.Name, Description: dashboard.Description}
+	if in.Name != nil {
+		draft.Name = *in.Name
+	}
+	if in.Description != nil {
+		draft.Description = *in.Description
+	}
+	if err := draft.Validate(); err != nil {
+		return nil, nil, err
+	}
+
+	dashboard, err = measure.UpdateDashboard(ctx, c.Deps.PgPool, appID, dashboardID, draft)
+	if err != nil {
+		return nil, nil, mcpDashboardError("update dashboard", err)
+	}
+	data, _ := json.Marshal(dashboard)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpDeleteDashboard(ctx context.Context, in mcpDeleteDashboardInput) (*mcpsdk.CallToolResult, any, error) {
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := measure.DeleteDashboard(ctx, c.Deps.PgPool, appID, dashboardID); err != nil {
+		return nil, nil, mcpDashboardError("delete dashboard", err)
+	}
+	return mcpTextResult(`{"ok":"done"}`), nil, nil
+}
+
+func (c *Config) mcpSetDashboardPinned(ctx context.Context, in mcpSetDashboardPinnedInput) (*mcpsdk.CallToolResult, any, error) {
+	if in.Pinned == nil {
+		return nil, nil, fmt.Errorf("pinned is required (true to pin, false to unpin)")
+	}
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboard, err := measure.SetDashboardPinned(ctx, c.Deps.PgPool, appID, dashboardID, *in.Pinned)
+	if errors.Is(err, measure.ErrPinnedDashboardsFull) {
+		return nil, nil, fmt.Errorf("an app can have at most %d pinned dashboards, unpin one to pin another", measure.MaxPinnedDashboards)
+	}
+	if err != nil {
+		return nil, nil, mcpDashboardError("change dashboard pin", err)
+	}
+	data, _ := json.Marshal(dashboard)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpReorderPinnedDashboards(ctx context.Context, in mcpReorderPinnedDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
+	if in.DashboardIDs == nil {
+		return nil, nil, fmt.Errorf("dashboard_ids is required")
+	}
+	dashboardIDs := make([]uuid.UUID, len(in.DashboardIDs))
+	for i, raw := range in.DashboardIDs {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			return nil, nil, fmt.Errorf("dashboard_ids has %q, which is not a valid UUID", raw)
+		}
+		dashboardIDs[i] = id
+	}
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboards, err := measure.ReorderPinnedDashboards(ctx, c.Deps.PgPool, appID, dashboardIDs)
+	if errors.Is(err, measure.ErrPinnedDashboardsChanged) {
+		return nil, nil, fmt.Errorf("dashboard_ids must hold every pinned dashboard of the app once; get_pinned_dashboards lists them")
+	}
+	if err != nil {
+		return nil, nil, mcpDashboardError("reorder pinned dashboards", err)
+	}
+	data, _ := json.Marshal(mcpDashboardInfos(dashboards))
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpCreateDashboardTile(ctx context.Context, in mcpCreateDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	spec, err := mcpDashboardTileSpec(in.Spec)
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, teamID, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+
+	tile := measure.NewDashboardTile{
+		DashboardTileDraft: measure.DashboardTileDraft{Name: in.Name, Description: in.Description, Spec: spec},
+	}
+	if in.Layout != nil {
+		tile.Layout = &measure.DashboardTileLayout{X: in.Layout.X, Y: in.Layout.Y, W: in.Layout.W, H: in.Layout.H}
+	}
+	if err := tile.Validate(); err != nil {
+		return nil, nil, err
+	}
+	if err := c.mcpCheckDashboardTileSpec(ctx, teamID, appID, tile.DashboardTileDraft); err != nil {
+		return nil, nil, err
+	}
+
+	created, err := measure.CreateDashboardTile(ctx, c.Deps.PgPool, appID, dashboardID, tile)
+	if err != nil {
+		return nil, nil, mcpDashboardError("create tile", err)
+	}
+	data, _ := json.Marshal(created)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpUpdateDashboardTile(ctx context.Context, in mcpUpdateDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
+	if in.Name == nil && in.Description == nil && in.Spec == nil {
+		return nil, nil, fmt.Errorf("give at least one of name, description or spec")
+	}
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	tileID, err := mcpParseID(in.TileID, "tile_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, teamID, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	tile, err := measure.GetDashboardTile(ctx, c.Deps.PgPool, appID, dashboardID, tileID)
+	if err != nil {
+		return nil, nil, mcpDashboardError("get tile", err)
+	}
+
+	currentSpec, err := json.Marshal(tile.Spec)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to read the tile spec: %v", err)
+	}
+	draft := measure.DashboardTileDraft{Name: tile.Name, Description: tile.Description, Spec: currentSpec}
+	if in.Name != nil {
+		draft.Name = *in.Name
+	}
+	if in.Description != nil {
+		draft.Description = *in.Description
+	}
+	if in.Spec != nil {
+		if draft.Spec, err = mcpDashboardTileSpec(in.Spec); err != nil {
+			return nil, nil, err
+		}
+	}
+	if err := draft.Validate(); err != nil {
+		return nil, nil, err
+	}
+	if err := c.mcpCheckDashboardTileSpec(ctx, teamID, appID, draft); err != nil {
+		return nil, nil, err
+	}
+
+	tile, err = measure.UpdateDashboardTile(ctx, c.Deps.PgPool, appID, dashboardID, tileID, draft)
+	if err != nil {
+		return nil, nil, mcpDashboardError("update tile", err)
+	}
+	data, _ := json.Marshal(tile)
+	return mcpTextResult(string(data)), nil, nil
+}
+
+func (c *Config) mcpDeleteDashboardTile(ctx context.Context, in mcpDeleteDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	tileID, err := mcpParseID(in.TileID, "tile_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := measure.DeleteDashboardTile(ctx, c.Deps.PgPool, appID, dashboardID, tileID); err != nil {
+		return nil, nil, mcpDashboardError("delete tile", err)
+	}
+	return mcpTextResult(`{"ok":"done"}`), nil, nil
+}
+
+func (c *Config) mcpSetDashboardLayout(ctx context.Context, in mcpSetDashboardLayoutInput) (*mcpsdk.CallToolResult, any, error) {
+	if in.Tiles == nil {
+		return nil, nil, fmt.Errorf("tiles is required")
+	}
+	dashboardID, err := mcpParseID(in.DashboardID, "dashboard_id")
+	if err != nil {
+		return nil, nil, err
+	}
+	layout := measure.DashboardLayout{Tiles: make([]measure.DashboardTilePosition, len(in.Tiles))}
+	for i, tile := range in.Tiles {
+		id, err := uuid.Parse(tile.TileID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("tiles has the tile_id %q, which is not a valid UUID", tile.TileID)
+		}
+		layout.Tiles[i] = measure.DashboardTilePosition{
+			ID:                  id,
+			DashboardTileLayout: measure.DashboardTileLayout{X: tile.X, Y: tile.Y, W: tile.W, H: tile.H},
+		}
+	}
+	if err := layout.Validate(); err != nil {
+		return nil, nil, err
+	}
+	appID, _, err := c.mcpResolveWriteAccess(ctx, in.AppID, *measure.ScopeDashboardAll, "dashboards")
+	if err != nil {
+		return nil, nil, err
+	}
+	dashboard, err := measure.SetDashboardLayout(ctx, c.Deps.PgPool, appID, dashboardID, layout)
+	if errors.Is(err, measure.ErrDashboardLayoutTiles) {
+		return nil, nil, fmt.Errorf("tiles must include every tile of the dashboard exactly once; get_dashboard lists them")
+	}
+	if err != nil {
+		return nil, nil, mcpDashboardError("save dashboard layout", err)
+	}
+	data, _ := json.Marshal(dashboard)
 	return mcpTextResult(string(data)), nil, nil
 }
 

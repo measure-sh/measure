@@ -115,6 +115,32 @@ import {
   fetchRootSpanNamesFromServer,
 } from "@/app/api/api_calls";
 import type { FilterKeysResponse } from "@/app/api/filter_types";
+import {
+  createDashboardFromServer,
+  createDashboardTileFromServer,
+  deleteDashboardFromServer,
+  deleteDashboardTileFromServer,
+  type Dashboard,
+  type DashboardDraft,
+  type DashboardListItem,
+  type DashboardTileDraft,
+  type PinnedDashboardsResponse,
+  type TileLayout,
+  type TileSpec,
+  fetchDashboardFromServer,
+  fetchDashboardTileDataFromServer,
+  fetchDashboardsFromServer,
+  fetchPinnedDashboardsFromServer,
+  fetchTileCollectionsFromServer,
+  fetchTileFieldValuesFromServer,
+  fetchTileFieldsFromServer,
+  fetchTileQueryPreviewFromServer,
+  reorderPinnedDashboardsFromServer,
+  saveDashboardLayoutFromServer,
+  setDashboardPinnedFromServer,
+  updateDashboardFromServer,
+  updateDashboardTileFromServer,
+} from "@/app/api/api_calls";
 import { ApiError } from "@/app/api/api_error";
 import { apiClient } from "@/app/api/api_client";
 import { BROWSER_CACHE } from "@/app/query/query_client";
@@ -122,6 +148,7 @@ import {
   Query,
   keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -2468,4 +2495,380 @@ export function transformDevicesSessionsPlotData(
     pointsByDevice.set(id, data);
   }
   return Array.from(pointsByDevice, ([id, data]) => ({ id, data }));
+}
+
+// ─── Custom dashboards ───────────────────────────────────────────────────
+
+// Every query about one dashboard has a key that starts with
+// ["dashboard", appId, dashboardId], so invalidating that prefix after an edit
+// refreshes the dashboard and the data of its tiles.
+function dashboardQueryKey(appId: string, dashboardId: string) {
+  return ["dashboard", appId, dashboardId] as const;
+}
+
+export const DASHBOARDS_LIMIT = 5;
+
+// Both dashboard lists have keys that start with ["dashboards", appId], so
+// invalidating that prefix refreshes the pinned dashboards and the paged list.
+export function useDashboardsQuery(
+  appId: string | undefined,
+  search: string,
+  offset: number,
+) {
+  return useQuery({
+    queryKey: ["dashboards", appId, "all", search, offset] as const,
+    queryFn: () =>
+      fetchDashboardsFromServer(appId!, search, DASHBOARDS_LIMIT, offset),
+    placeholderData: keepPreviousData,
+    enabled: !!appId,
+    ...BROWSER_CACHE,
+  });
+}
+
+function pinnedDashboardsQueryKey(appId: string | undefined) {
+  return ["dashboards", appId, "pinned"] as const;
+}
+
+export function usePinnedDashboardsQuery(appId: string | undefined) {
+  return useQuery({
+    queryKey: pinnedDashboardsQueryKey(appId),
+    queryFn: () => fetchPinnedDashboardsFromServer(appId!),
+    enabled: !!appId,
+    ...BROWSER_CACHE,
+  });
+}
+
+export function useSetDashboardPinnedMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: {
+      appId: string;
+      dashboardId: string;
+      pinned: boolean;
+    }) =>
+      setDashboardPinnedFromServer(
+        params.appId,
+        params.dashboardId,
+        params.pinned,
+      ),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: ["dashboards", variables.appId],
+      }),
+  });
+}
+
+// The new order shows as soon as the user saves it. If the server rejects it,
+// the pinned dashboards are fetched again.
+export function useReorderPinnedDashboardsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { appId: string; dashboards: DashboardListItem[] }) =>
+      reorderPinnedDashboardsFromServer(
+        params.appId,
+        params.dashboards.map((dashboard) => dashboard.id),
+      ),
+    onMutate: async ({ appId, dashboards }) => {
+      const queryKey = pinnedDashboardsQueryKey(appId);
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<PinnedDashboardsResponse>(queryKey, {
+        results: dashboards,
+      });
+    },
+    onSuccess: (data, { appId }) =>
+      queryClient.setQueryData(pinnedDashboardsQueryKey(appId), data),
+    onError: (_error, { appId }) =>
+      queryClient.invalidateQueries({
+        queryKey: pinnedDashboardsQueryKey(appId),
+      }),
+  });
+}
+
+export function useDashboardQuery(appId: string, dashboardId: string) {
+  return useQuery({
+    queryKey: dashboardQueryKey(appId, dashboardId),
+    queryFn: () => fetchDashboardFromServer(appId, dashboardId),
+    ...BROWSER_CACHE,
+  });
+}
+
+// The query key changes when the tile is saved or its date range changes.
+// Failed queries are not retried so their errors appear on the tile at once.
+export function useDashboardTileDataQuery(
+  appId: string | undefined,
+  dashboardId: string,
+  tileId: string,
+  tileUpdatedAt: string,
+  range: { startDate: string; endDate: string },
+  filterExpr: string | null,
+) {
+  return useQuery({
+    queryKey: [
+      ...dashboardQueryKey(appId ?? "", dashboardId),
+      "tile",
+      tileId,
+      tileUpdatedAt,
+      range.startDate,
+      range.endDate,
+      filterExpr,
+    ] as const,
+    queryFn: () =>
+      fetchDashboardTileDataFromServer(
+        appId!,
+        dashboardId,
+        tileId,
+        range.startDate,
+        range.endDate,
+        filterExpr,
+      ),
+    enabled: !!appId,
+    retry: false,
+    ...BROWSER_CACHE,
+  });
+}
+
+// spec is null until the user runs a spec that parses as JSON.
+export function useTileQueryPreviewQuery(
+  appId: string,
+  spec: TileSpec | null,
+  range: { startDate: string; endDate: string },
+  filterExpr: string | null,
+) {
+  return useQuery({
+    queryKey: [
+      "tileQueryPreview",
+      appId,
+      spec,
+      range.startDate,
+      range.endDate,
+      filterExpr,
+    ] as const,
+    queryFn: () =>
+      fetchTileQueryPreviewFromServer(
+        appId,
+        spec!,
+        range.startDate,
+        range.endDate,
+        filterExpr,
+      ),
+    enabled: spec !== null,
+    retry: false,
+  });
+}
+
+export function useTileCollectionsQuery(appId: string) {
+  return useQuery({
+    queryKey: ["tileCollections", appId] as const,
+    queryFn: () => fetchTileCollectionsFromServer(appId),
+    ...BROWSER_CACHE,
+  });
+}
+
+// The tile field hooks share these cache entries. names lists the custom and
+// header fields to include, which are not held in the field lists.
+function tileFieldsQuery(
+  appId: string,
+  collections: string[],
+  names: string[],
+  search: string = "",
+) {
+  return {
+    queryKey: ["tileFields", appId, collections, names, search] as const,
+    queryFn: () => fetchTileFieldsFromServer(appId, collections, names, search),
+    ...BROWSER_CACHE,
+  };
+}
+
+// collections is null to turn the query off.
+export function useTileFieldsQuery(
+  appId: string,
+  collections: string[] | null,
+  names: string[],
+  search: string = "",
+) {
+  return useQuery({
+    ...tileFieldsQuery(appId, collections ?? [], names, search),
+    enabled: collections !== null && collections.length > 0,
+    placeholderData: keepPreviousData,
+  });
+}
+
+// Loads each collection's fields separately.
+export function useTileFieldsQueries(
+  appId: string,
+  collections: string[],
+  names: string[],
+) {
+  return useQueries({
+    queries: collections.map((collection) =>
+      tileFieldsQuery(appId, [collection], names),
+    ),
+  });
+}
+
+// Returns a function that loads fields into the cache read by
+// useTileFieldsQuery. Rejects if loading fails.
+export function useLoadTileFields() {
+  const queryClient = useQueryClient();
+  return (appId: string, collections: string[], names: string[]) =>
+    queryClient.ensureQueryData(tileFieldsQuery(appId, collections, names));
+}
+
+// collections is null to turn the query off.
+export function useTileFieldValuesQuery(
+  appId: string,
+  collections: string[] | null,
+  field: string,
+  search: string,
+) {
+  return useQuery({
+    queryKey: ["tileFieldValues", appId, collections, field, search] as const,
+    queryFn: () =>
+      fetchTileFieldValuesFromServer(appId, collections!, field, search),
+    enabled: collections !== null && collections.length > 0,
+    ...BROWSER_CACHE,
+  });
+}
+
+export function useCreateDashboardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { appId: string; draft: DashboardDraft }) =>
+      createDashboardFromServer(params.appId, params.draft),
+    onSuccess: (_data, { appId }) =>
+      queryClient.invalidateQueries({ queryKey: ["dashboards", appId] }),
+  });
+}
+
+export function useDeleteDashboardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: { appId: string; dashboardId: string }) =>
+      deleteDashboardFromServer(params.appId, params.dashboardId),
+    onSuccess: (_data, { appId, dashboardId }) => {
+      queryClient.removeQueries({
+        queryKey: dashboardQueryKey(appId, dashboardId),
+      });
+      return queryClient.invalidateQueries({ queryKey: ["dashboards", appId] });
+    },
+  });
+}
+
+function invalidateDashboard(
+  queryClient: ReturnType<typeof useQueryClient>,
+  appId: string,
+  dashboardId: string,
+) {
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: dashboardQueryKey(appId, dashboardId),
+    }),
+    queryClient.invalidateQueries({ queryKey: ["dashboards", appId] }),
+  ]);
+}
+
+export function useUpdateDashboardMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: {
+      appId: string;
+      dashboardId: string;
+      draft: DashboardDraft;
+    }) =>
+      updateDashboardFromServer(params.appId, params.dashboardId, params.draft),
+    onSuccess: (_data, { appId, dashboardId }) =>
+      invalidateDashboard(queryClient, appId, dashboardId),
+  });
+}
+
+export function useSaveDashboardTileMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: {
+      appId: string;
+      dashboardId: string;
+      target: { layout: TileLayout } | { tileId: string };
+      draft: DashboardTileDraft;
+    }) =>
+      "layout" in params.target
+        ? createDashboardTileFromServer(
+            params.appId,
+            params.dashboardId,
+            params.draft,
+            params.target.layout,
+          )
+        : updateDashboardTileFromServer(
+            params.appId,
+            params.dashboardId,
+            params.target.tileId,
+            params.draft,
+          ),
+    onSuccess: (_data, { appId, dashboardId }) =>
+      invalidateDashboard(queryClient, appId, dashboardId),
+  });
+}
+
+export function useDeleteDashboardTileMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: {
+      appId: string;
+      dashboardId: string;
+      tileId: string;
+    }) =>
+      deleteDashboardTileFromServer(
+        params.appId,
+        params.dashboardId,
+        params.tileId,
+      ),
+    onSuccess: (_data, { appId, dashboardId }) =>
+      invalidateDashboard(queryClient, appId, dashboardId),
+  });
+}
+
+// The new layout shows as soon as a drag or resize stops. If the server
+// rejects it, the dashboard is fetched again.
+export function useSaveDashboardLayoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (params: {
+      appId: string;
+      dashboardId: string;
+      tiles: ({ id: string } & TileLayout)[];
+    }) =>
+      saveDashboardLayoutFromServer(
+        params.appId,
+        params.dashboardId,
+        params.tiles,
+      ),
+    onMutate: async ({ appId, dashboardId, tiles }) => {
+      const queryKey = dashboardQueryKey(appId, dashboardId);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<Dashboard>(queryKey, (dashboard) => {
+        if (!dashboard) {
+          return dashboard;
+        }
+        return {
+          ...dashboard,
+          tiles: dashboard.tiles.map((tile) => {
+            const item = tiles.find((t) => t.id === tile.id);
+            return item
+              ? {
+                  ...tile,
+                  layout: { x: item.x, y: item.y, w: item.w, h: item.h },
+                }
+              : tile;
+          }),
+        };
+      });
+    },
+    onSuccess: (data, { appId, dashboardId }) => {
+      queryClient.setQueryData(dashboardQueryKey(appId, dashboardId), data);
+      return queryClient.invalidateQueries({ queryKey: ["dashboards", appId] });
+    },
+    onError: (_error, { appId, dashboardId }) =>
+      queryClient.invalidateQueries({
+        queryKey: dashboardQueryKey(appId, dashboardId),
+      }),
+  });
 }

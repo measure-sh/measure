@@ -55,6 +55,23 @@ jest.mock("@/app/api/api_calls", () => {
     createFunnelFromServer: jest.fn(),
     updateFunnelFromServer: jest.fn(),
     deleteFunnelFromServer: jest.fn(),
+    createDashboardFromServer: jest.fn(),
+    createDashboardTileFromServer: jest.fn(),
+    deleteDashboardFromServer: jest.fn(),
+    deleteDashboardTileFromServer: jest.fn(),
+    fetchDashboardFromServer: jest.fn(),
+    fetchDashboardTileDataFromServer: jest.fn(),
+    fetchDashboardsFromServer: jest.fn(),
+    fetchPinnedDashboardsFromServer: jest.fn(),
+    fetchTileCollectionsFromServer: jest.fn(),
+    fetchTileFieldValuesFromServer: jest.fn(),
+    fetchTileFieldsFromServer: jest.fn(),
+    fetchTileQueryPreviewFromServer: jest.fn(),
+    reorderPinnedDashboardsFromServer: jest.fn(),
+    saveDashboardLayoutFromServer: jest.fn(),
+    setDashboardPinnedFromServer: jest.fn(),
+    updateDashboardFromServer: jest.fn(),
+    updateDashboardTileFromServer: jest.fn(),
   };
 });
 
@@ -83,6 +100,23 @@ jest.mock("@/app/api/api_client", () => ({
 }));
 
 import {
+  createDashboardFromServer,
+  createDashboardTileFromServer,
+  deleteDashboardFromServer,
+  deleteDashboardTileFromServer,
+  fetchDashboardFromServer,
+  fetchDashboardTileDataFromServer,
+  fetchDashboardsFromServer,
+  fetchPinnedDashboardsFromServer,
+  fetchTileCollectionsFromServer,
+  fetchTileFieldValuesFromServer,
+  fetchTileFieldsFromServer,
+  fetchTileQueryPreviewFromServer,
+  reorderPinnedDashboardsFromServer,
+  saveDashboardLayoutFromServer,
+  setDashboardPinnedFromServer,
+  updateDashboardFromServer,
+  updateDashboardTileFromServer,
   createFunnelFromServer,
   deleteFunnelFromServer,
   fetchAppsFromServer,
@@ -120,10 +154,32 @@ import {
   type Funnel,
   type FunnelStepOutcome,
   type FunnelTrendPeriod,
+  type Dashboard,
+  type DashboardListItem,
+  type PinnedDashboardsResponse,
   type PinnedFunnelsResponse,
 } from "@/app/api/api_calls";
 import { apiClient } from "@/app/api/api_client";
 import {
+  DASHBOARDS_LIMIT,
+  useCreateDashboardMutation,
+  useDashboardQuery,
+  useDashboardsQuery,
+  useDashboardTileDataQuery,
+  useDeleteDashboardMutation,
+  useDeleteDashboardTileMutation,
+  usePinnedDashboardsQuery,
+  useReorderPinnedDashboardsMutation,
+  useSaveDashboardLayoutMutation,
+  useSaveDashboardTileMutation,
+  useSetDashboardPinnedMutation,
+  useTileCollectionsQuery,
+  useLoadTileFields,
+  useTileFieldsQueries,
+  useTileFieldsQuery,
+  useTileFieldValuesQuery,
+  useTileQueryPreviewQuery,
+  useUpdateDashboardMutation,
   fetchCurrentSession,
   FUNNEL_STEP_LIST_LIMIT,
   FUNNELS_LIMIT,
@@ -2700,5 +2756,777 @@ describe("useJourneyTracesQuery", () => {
       5,
     );
     expect(result.current.data).toBe(response);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// Custom dashboards
+// ─────────────────────────────────────────────────────────────────────────
+
+describe("dashboards", () => {
+  const spec = {
+    chart_type: "stat" as const,
+    calculations: [{ name: "n", collection: "events", op: "count" }],
+  };
+  const range = { startDate: "2026-01-01", endDate: "2026-01-02" };
+  const tileDraft = { name: "Events", description: "", spec };
+  const layout = { x: 0, y: 0, w: 6, h: 4 };
+  const listItem = (id: string) =>
+    ({
+      id,
+      app_id: "app-1",
+      name: id,
+      preview_tile: null,
+    }) as DashboardListItem;
+  const dashboardA = listItem("d1");
+  const dashboardB = listItem("d2");
+  const tile = (id: string, tileLayout = layout) =>
+    ({ id, dashboard_id: "d1", title: id, layout: tileLayout }) as any;
+
+  const mockFetchDashboards = fetchDashboardsFromServer as jest.Mock;
+  const mockFetchPinned = fetchPinnedDashboardsFromServer as jest.Mock;
+  const mockFetchDashboard = fetchDashboardFromServer as jest.Mock;
+  const mockFetchTileData = fetchDashboardTileDataFromServer as jest.Mock;
+  const mockFetchPreview = fetchTileQueryPreviewFromServer as jest.Mock;
+  const mockFetchCollections = fetchTileCollectionsFromServer as jest.Mock;
+  const mockFetchFields = fetchTileFieldsFromServer as jest.Mock;
+  const mockFetchFieldValues = fetchTileFieldValuesFromServer as jest.Mock;
+  const mockReorderPinned = reorderPinnedDashboardsFromServer as jest.Mock;
+  const mockSaveLayout = saveDashboardLayoutFromServer as jest.Mock;
+
+  const mutationMocks = [
+    createDashboardFromServer,
+    createDashboardTileFromServer,
+    deleteDashboardFromServer,
+    deleteDashboardTileFromServer,
+    updateDashboardFromServer,
+    updateDashboardTileFromServer,
+    setDashboardPinnedFromServer,
+    saveDashboardLayoutFromServer,
+  ] as jest.Mock[];
+
+  beforeEach(() => {
+    for (const mock of [
+      mockFetchDashboards,
+      mockFetchPinned,
+      mockFetchDashboard,
+      mockFetchTileData,
+      mockFetchPreview,
+      mockFetchCollections,
+      mockFetchFields,
+      mockFetchFieldValues,
+      mockReorderPinned,
+      ...mutationMocks,
+    ]) {
+      mock.mockReset();
+    }
+  });
+
+  describe("queries", () => {
+    it.each<[string, () => { fetchStatus: string }, jest.Mock]>([
+      [
+        "useDashboardsQuery",
+        () => useDashboardsQuery(undefined, "", 0),
+        mockFetchDashboards,
+      ],
+      [
+        "usePinnedDashboardsQuery",
+        () => usePinnedDashboardsQuery(undefined),
+        mockFetchPinned,
+      ],
+      [
+        "useDashboardTileDataQuery",
+        () =>
+          useDashboardTileDataQuery(undefined, "d1", "t1", "u", range, null),
+        mockFetchTileData,
+      ],
+      [
+        "useTileQueryPreviewQuery without a spec",
+        () => useTileQueryPreviewQuery("app-1", null, range, null),
+        mockFetchPreview,
+      ],
+      [
+        "useTileFieldsQuery without collections",
+        () => useTileFieldsQuery("app-1", null, []),
+        mockFetchFields,
+      ],
+      [
+        "useTileFieldsQuery with an empty collection list",
+        () => useTileFieldsQuery("app-1", [], []),
+        mockFetchFields,
+      ],
+      [
+        "useTileFieldValuesQuery without collections",
+        () => useTileFieldValuesQuery("app-1", null, "f", ""),
+        mockFetchFieldValues,
+      ],
+      [
+        "useTileFieldValuesQuery with an empty collection list",
+        () => useTileFieldValuesQuery("app-1", [], "f", ""),
+        mockFetchFieldValues,
+      ],
+    ])("%s does not fetch", (_name, useHook, fetch) => {
+      const { wrapper } = makeWrapper();
+      const { result } = renderHook(useHook, { wrapper });
+
+      expect(result.current.fetchStatus).toBe("idle");
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, () => unknown, jest.Mock, unknown[]]>([
+      [
+        "useDashboardsQuery",
+        () => useDashboardsQuery("app-1", "crash", 10),
+        mockFetchDashboards,
+        ["app-1", "crash", DASHBOARDS_LIMIT, 10],
+      ],
+      [
+        "usePinnedDashboardsQuery",
+        () => usePinnedDashboardsQuery("app-1"),
+        mockFetchPinned,
+        ["app-1"],
+      ],
+      [
+        "useDashboardQuery",
+        () => useDashboardQuery("app-1", "d1"),
+        mockFetchDashboard,
+        ["app-1", "d1"],
+      ],
+      [
+        "useDashboardTileDataQuery",
+        () =>
+          useDashboardTileDataQuery(
+            "app-1",
+            "d1",
+            "t1",
+            "u",
+            range,
+            "version_name:in:1",
+          ),
+        mockFetchTileData,
+        [
+          "app-1",
+          "d1",
+          "t1",
+          range.startDate,
+          range.endDate,
+          "version_name:in:1",
+        ],
+      ],
+      [
+        "useTileQueryPreviewQuery",
+        () => useTileQueryPreviewQuery("app-1", spec, range, null),
+        mockFetchPreview,
+        ["app-1", spec, range.startDate, range.endDate, null],
+      ],
+      [
+        "useTileCollectionsQuery",
+        () => useTileCollectionsQuery("app-1"),
+        mockFetchCollections,
+        ["app-1"],
+      ],
+      [
+        "useTileFieldsQuery",
+        () => useTileFieldsQuery("app-1", ["events"], ["custom.a"], "ver"),
+        mockFetchFields,
+        ["app-1", ["events"], ["custom.a"], "ver"],
+      ],
+      [
+        "useTileFieldValuesQuery",
+        () => useTileFieldValuesQuery("app-1", ["events"], "os_name", "an"),
+        mockFetchFieldValues,
+        ["app-1", ["events"], "os_name", "an"],
+      ],
+    ])("%s fetches with its arguments", async (_name, useHook, fetch, args) => {
+      fetch.mockResolvedValue({ results: [] });
+      const { wrapper } = makeWrapper();
+      const { result } = renderHook(useHook as () => any, { wrapper });
+
+      await waitFor(() => expect(result.current.status).toBe("success"));
+      expect(fetch).toHaveBeenCalledWith(...args);
+    });
+
+    it("fetches fields for each collection separately and shares the cache with useTileFieldsQuery", async () => {
+      mockFetchFields.mockResolvedValue({ keys: [] });
+      const { wrapper } = makeWrapper();
+      const { result } = renderHook(
+        () => ({
+          queries: useTileFieldsQueries("app-1", ["events", "http"], ["a"]),
+          single: useTileFieldsQuery("app-1", ["events"], ["a"]),
+        }),
+        { wrapper },
+      );
+
+      await waitFor(() =>
+        expect(result.current.queries.every((q) => q.isSuccess)).toBe(true),
+      );
+      await waitFor(() => expect(result.current.single.isSuccess).toBe(true));
+      expect(mockFetchFields).toHaveBeenCalledWith(
+        "app-1",
+        ["events"],
+        ["a"],
+        "",
+      );
+      expect(mockFetchFields).toHaveBeenCalledWith(
+        "app-1",
+        ["http"],
+        ["a"],
+        "",
+      );
+      expect(mockFetchFields).toHaveBeenCalledTimes(2);
+    });
+
+    it("loads a field list into the cache read by useTileFieldsQuery and rejects on failure", async () => {
+      mockFetchFields.mockResolvedValue({ keys: [] });
+      const { wrapper, client } = makeWrapper();
+      const { result } = renderHook(() => useLoadTileFields(), { wrapper });
+
+      await result.current("app-1", ["events"], ["a"]);
+      expect(
+        client.getQueryData(["tileFields", "app-1", ["events"], ["a"], ""]),
+      ).toEqual({ keys: [] });
+      expect(mockFetchFields).toHaveBeenCalledWith(
+        "app-1",
+        ["events"],
+        ["a"],
+        "",
+      );
+
+      mockFetchFields.mockRejectedValueOnce(new Error("boom"));
+      await expect(result.current("app-1", ["spans"], ["a"])).rejects.toThrow(
+        "boom",
+      );
+    });
+
+    it("keeps the previous page of dashboards while the next page loads", async () => {
+      const next = deferred<{ results: DashboardListItem[] }>();
+      mockFetchDashboards
+        .mockResolvedValueOnce({ results: [dashboardA] })
+        .mockReturnValueOnce(next.promise);
+      const { wrapper } = makeWrapper();
+      const { result, rerender } = renderHook(
+        ({ offset }) => useDashboardsQuery("app-1", "", offset),
+        { wrapper, initialProps: { offset: 0 } },
+      );
+      await waitFor(() => expect(result.current.status).toBe("success"));
+
+      rerender({ offset: 5 });
+
+      await waitFor(() => expect(result.current.isPlaceholderData).toBe(true));
+      expect(result.current.data).toEqual({ results: [dashboardA] });
+      await act(async () => next.resolve({ results: [dashboardB] }));
+      await waitFor(() =>
+        expect(result.current.data).toEqual({ results: [dashboardB] }),
+      );
+    });
+
+    it("refetches tile data when the tile, date range, or filter changes", async () => {
+      mockFetchTileData.mockResolvedValue({ rows: [] });
+      const { wrapper } = makeWrapper();
+      const { result, rerender } = renderHook(
+        (props: {
+          updatedAt: string;
+          startDate: string;
+          filter: string | null;
+        }) =>
+          useDashboardTileDataQuery(
+            "app-1",
+            "d1",
+            "t1",
+            props.updatedAt,
+            { startDate: props.startDate, endDate: range.endDate },
+            props.filter,
+          ),
+        {
+          wrapper,
+          initialProps: {
+            updatedAt: "u1",
+            startDate: range.startDate,
+            filter: null as string | null,
+          },
+        },
+      );
+      await waitFor(() => expect(result.current.status).toBe("success"));
+      expect(mockFetchTileData).toHaveBeenCalledTimes(1);
+
+      for (const [index, props] of [
+        { updatedAt: "u2", startDate: range.startDate, filter: null },
+        { updatedAt: "u2", startDate: "2025-12-31", filter: null },
+        { updatedAt: "u2", startDate: "2025-12-31", filter: "a:in:1" },
+      ].entries()) {
+        rerender(props);
+        await waitFor(() =>
+          expect(mockFetchTileData).toHaveBeenCalledTimes(index + 2),
+        );
+      }
+    });
+
+    it("does not retry a failed tile data or preview query", async () => {
+      const failure = new ApiError(400, "bad spec");
+      mockFetchTileData.mockRejectedValue(failure);
+      mockFetchPreview.mockRejectedValue(failure);
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: 3, retryDelay: 1 } },
+      });
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      const { result } = renderHook(
+        () => ({
+          data: useDashboardTileDataQuery(
+            "app-1",
+            "d1",
+            "t1",
+            "u",
+            range,
+            null,
+          ),
+          preview: useTileQueryPreviewQuery("app-1", spec, range, null),
+        }),
+        { wrapper },
+      );
+
+      await waitFor(() => expect(result.current.data.status).toBe("error"));
+      await waitFor(() => expect(result.current.preview.status).toBe("error"));
+      expect(mockFetchTileData).toHaveBeenCalledTimes(1);
+      expect(mockFetchPreview).toHaveBeenCalledTimes(1);
+      expect(result.current.data.error).toBe(failure);
+    });
+  });
+
+  describe("mutations that refresh dashboard queries", () => {
+    // Inactive queries are marked invalidated and not fetched, so the cache
+    // state shows which keys a mutation refreshes.
+    const keys = {
+      list: ["dashboards", "app-1", "all", "", 0],
+      pinned: ["dashboards", "app-1", "pinned"],
+      otherAppList: ["dashboards", "app-2", "all", "", 0],
+      dashboard: ["dashboard", "app-1", "d1"],
+      tileData: ["dashboard", "app-1", "d1", "tile", "t1", "u", "a", "b", null],
+      otherDashboard: ["dashboard", "app-1", "d2"],
+      collections: ["tileCollections", "app-1"],
+    };
+
+    const changedKeys = (client: QueryClient) =>
+      Object.entries(keys).flatMap(([name, key]) => {
+        const state = client.getQueryState(key);
+        if (state === undefined) {
+          return [`${name} removed`];
+        }
+        return state.isInvalidated ? [name] : [];
+      });
+
+    const dashboardEdit = ["list", "pinned", "dashboard", "tileData"];
+
+    it.each<
+      [string, () => any, (hook: any) => Promise<unknown>, unknown[], string[]]
+    >([
+      [
+        "pin",
+        useSetDashboardPinnedMutation,
+        (m) =>
+          m.mutateAsync({ appId: "app-1", dashboardId: "d1", pinned: true }),
+        [setDashboardPinnedFromServer, "app-1", "d1", true],
+        ["list", "pinned"],
+      ],
+      [
+        "create",
+        useCreateDashboardMutation,
+        (m) =>
+          m.mutateAsync({
+            appId: "app-1",
+            draft: { name: "New", description: "" },
+          }),
+        [createDashboardFromServer, "app-1", { name: "New", description: "" }],
+        ["list", "pinned"],
+      ],
+      [
+        "delete",
+        useDeleteDashboardMutation,
+        (m) => m.mutateAsync({ appId: "app-1", dashboardId: "d1" }),
+        [deleteDashboardFromServer, "app-1", "d1"],
+        ["list", "pinned", "dashboard removed", "tileData removed"],
+      ],
+      [
+        "update",
+        useUpdateDashboardMutation,
+        (m) =>
+          m.mutateAsync({
+            appId: "app-1",
+            dashboardId: "d1",
+            draft: { name: "N", description: "" },
+          }),
+        [
+          updateDashboardFromServer,
+          "app-1",
+          "d1",
+          { name: "N", description: "" },
+        ],
+        dashboardEdit,
+      ],
+      [
+        "save a new tile",
+        useSaveDashboardTileMutation,
+        (m) =>
+          m.mutateAsync({
+            appId: "app-1",
+            dashboardId: "d1",
+            target: { layout },
+            draft: tileDraft,
+          }),
+        [createDashboardTileFromServer, "app-1", "d1", tileDraft, layout],
+        dashboardEdit,
+      ],
+      [
+        "save an existing tile",
+        useSaveDashboardTileMutation,
+        (m) =>
+          m.mutateAsync({
+            appId: "app-1",
+            dashboardId: "d1",
+            target: { tileId: "t1" },
+            draft: tileDraft,
+          }),
+        [updateDashboardTileFromServer, "app-1", "d1", "t1", tileDraft],
+        dashboardEdit,
+      ],
+      [
+        "delete a tile",
+        useDeleteDashboardTileMutation,
+        (m) =>
+          m.mutateAsync({ appId: "app-1", dashboardId: "d1", tileId: "t1" }),
+        [deleteDashboardTileFromServer, "app-1", "d1", "t1"],
+        dashboardEdit,
+      ],
+      [
+        "save the layout",
+        useSaveDashboardLayoutMutation,
+        (m) =>
+          m.mutateAsync({
+            appId: "app-1",
+            dashboardId: "d1",
+            tiles: [{ id: "t1", ...layout }],
+          }),
+        [
+          saveDashboardLayoutFromServer,
+          "app-1",
+          "d1",
+          [{ id: "t1", ...layout }],
+        ],
+        ["list", "pinned"],
+      ],
+    ])(
+      "%s calls its API function and refreshes only the affected queries for that app",
+      async (_name, useMutation, run, [apiMock, ...args], expected) => {
+        for (const mock of mutationMocks) {
+          mock.mockResolvedValue({});
+        }
+        const { wrapper, client } = makeWrapper();
+        for (const key of Object.values(keys)) {
+          client.setQueryData(key, { tiles: [] });
+        }
+        const { result } = renderHook(useMutation, { wrapper });
+
+        await act(() => run(result.current));
+
+        expect(
+          mutationMocks
+            .filter((mock) => mock.mock.calls.length > 0)
+            .map((mock) => [mock, ...mock.mock.calls]),
+        ).toEqual([[apiMock, args]]);
+        expect(changedKeys(client)).toEqual(expected);
+      },
+    );
+
+    it("does not refresh anything when a mutation fails", async () => {
+      const failure = new ApiError(500, "boom");
+      (updateDashboardFromServer as jest.Mock).mockRejectedValueOnce(failure);
+      const { wrapper, client } = makeWrapper();
+      for (const key of Object.values(keys)) {
+        client.setQueryData(key, {});
+      }
+      const { result } = renderHook(() => useUpdateDashboardMutation(), {
+        wrapper,
+      });
+
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({
+            appId: "app-1",
+            dashboardId: "d1",
+            draft: { name: "N", description: "" },
+          }),
+        ).rejects.toBe(failure);
+      });
+
+      expect(changedKeys(client)).toEqual([]);
+    });
+  });
+
+  describe("useReorderPinnedDashboardsMutation", () => {
+    const pinnedKey = ["dashboards", "app-1", "pinned"];
+
+    it("shows the new order before the server answers, sending the ids in order", async () => {
+      const response = deferred<PinnedDashboardsResponse>();
+      mockReorderPinned.mockReturnValueOnce(response.promise);
+      const { wrapper, client } = makeWrapper();
+      client.setQueryData(pinnedKey, { results: [dashboardA, dashboardB] });
+      const { result } = renderHook(
+        () => useReorderPinnedDashboardsMutation(),
+        {
+          wrapper,
+        },
+      );
+
+      act(() => {
+        result.current.mutate({
+          appId: "app-1",
+          dashboards: [dashboardB, dashboardA],
+        });
+      });
+
+      await waitFor(() =>
+        expect(client.getQueryData(pinnedKey)).toEqual({
+          results: [dashboardB, dashboardA],
+        }),
+      );
+      expect(mockReorderPinned).toHaveBeenCalledWith("app-1", ["d2", "d1"]);
+      const saved = { results: [dashboardB, { ...dashboardA, name: "saved" }] };
+      await act(async () => response.resolve(saved));
+      await waitFor(() =>
+        expect(client.getQueryData(pinnedKey)).toEqual(saved),
+      );
+    });
+
+    it("drops a pinned fetch already in flight so it cannot undo the new order", async () => {
+      const stale = deferred<PinnedDashboardsResponse>();
+      mockFetchPinned.mockReturnValueOnce(stale.promise);
+      mockReorderPinned.mockReturnValueOnce(new Promise(() => {}));
+      const { wrapper, client } = makeWrapper();
+      const { result } = renderHook(
+        () => ({
+          pinned: usePinnedDashboardsQuery("app-1"),
+          reorder: useReorderPinnedDashboardsMutation(),
+        }),
+        { wrapper },
+      );
+      await waitFor(() => expect(mockFetchPinned).toHaveBeenCalled());
+
+      act(() => {
+        result.current.reorder.mutate({
+          appId: "app-1",
+          dashboards: [dashboardB, dashboardA],
+        });
+      });
+      await waitFor(() =>
+        expect(result.current.pinned.data?.results).toEqual([
+          dashboardB,
+          dashboardA,
+        ]),
+      );
+      await act(async () =>
+        stale.resolve({ results: [dashboardA, dashboardB] }),
+      );
+
+      expect(client.getQueryData(pinnedKey)).toEqual({
+        results: [dashboardB, dashboardA],
+      });
+    });
+
+    it("fetches the pinned dashboards again when the server rejects the order", async () => {
+      mockFetchPinned.mockResolvedValue({ results: [dashboardA, dashboardB] });
+      const failure = new ApiError(409, "Pinned dashboards have changed");
+      mockReorderPinned.mockRejectedValueOnce(failure);
+      const { wrapper } = makeWrapper();
+      const { result } = renderHook(
+        () => ({
+          pinned: usePinnedDashboardsQuery("app-1"),
+          reorder: useReorderPinnedDashboardsMutation(),
+        }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.pinned.status).toBe("success"));
+
+      await act(async () => {
+        await expect(
+          result.current.reorder.mutateAsync({
+            appId: "app-1",
+            dashboards: [dashboardB, dashboardA],
+          }),
+        ).rejects.toBe(failure);
+      });
+
+      await waitFor(() => expect(mockFetchPinned).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(result.current.pinned.data?.results).toEqual([
+          dashboardA,
+          dashboardB,
+        ]),
+      );
+    });
+  });
+
+  describe("useSaveDashboardLayoutMutation", () => {
+    const dashboardKey = ["dashboard", "app-1", "d1"];
+    const moved = { id: "t1", x: 6, y: 2, w: 4, h: 3 };
+    const seeded = {
+      ...dashboardA,
+      tiles: [tile("t1"), tile("t2", { x: 6, y: 0, w: 6, h: 4 })],
+    } as unknown as Dashboard;
+
+    it("updates the submitted tile layouts in the cache and leaves other tiles unchanged", async () => {
+      const response = deferred<Dashboard>();
+      mockSaveLayout.mockReturnValueOnce(response.promise);
+      const { wrapper, client } = makeWrapper();
+      client.setQueryData(dashboardKey, seeded);
+      const { result } = renderHook(() => useSaveDashboardLayoutMutation(), {
+        wrapper,
+      });
+
+      act(() => {
+        result.current.mutate({
+          appId: "app-1",
+          dashboardId: "d1",
+          tiles: [moved],
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          client
+            .getQueryData<Dashboard>(dashboardKey)!
+            .tiles.map((t) => t.layout),
+        ).toEqual([
+          { x: 6, y: 2, w: 4, h: 3 },
+          { x: 6, y: 0, w: 6, h: 4 },
+        ]),
+      );
+      expect(mockSaveLayout).toHaveBeenCalledWith("app-1", "d1", [moved]);
+      const saved = { ...seeded, name: "from server" };
+      await act(async () => response.resolve(saved));
+      await waitFor(() =>
+        expect(client.getQueryData(dashboardKey)).toEqual(saved),
+      );
+    });
+
+    it("does not add a dashboard to the cache when it is not loaded", async () => {
+      mockSaveLayout.mockReturnValueOnce(new Promise(() => {}));
+      const { wrapper, client } = makeWrapper();
+      const { result } = renderHook(() => useSaveDashboardLayoutMutation(), {
+        wrapper,
+      });
+
+      act(() => {
+        result.current.mutate({
+          appId: "app-1",
+          dashboardId: "d1",
+          tiles: [moved],
+        });
+      });
+
+      await waitFor(() => expect(mockSaveLayout).toHaveBeenCalled());
+      expect(client.getQueryData(dashboardKey)).toBeUndefined();
+    });
+
+    it("drops a dashboard fetch already in flight so it cannot undo the new layout", async () => {
+      const stale = deferred<Dashboard>();
+      mockFetchDashboard.mockReturnValueOnce(stale.promise);
+      mockSaveLayout.mockReturnValueOnce(new Promise(() => {}));
+      const { wrapper, client } = makeWrapper();
+      // An old update time marks the cached dashboard stale and triggers a fetch.
+      client.setQueryData(dashboardKey, seeded, { updatedAt: 0 });
+      const { result } = renderHook(
+        () => ({
+          dashboard: useDashboardQuery("app-1", "d1"),
+          save: useSaveDashboardLayoutMutation(),
+        }),
+        { wrapper },
+      );
+      await waitFor(() => expect(mockFetchDashboard).toHaveBeenCalled());
+
+      act(() => {
+        result.current.save.mutate({
+          appId: "app-1",
+          dashboardId: "d1",
+          tiles: [moved],
+        });
+      });
+      await waitFor(() =>
+        expect(result.current.dashboard.data!.tiles[0].layout.x).toBe(6),
+      );
+      await act(async () => stale.resolve(seeded));
+
+      expect(
+        client.getQueryData<Dashboard>(dashboardKey)!.tiles[0].layout.x,
+      ).toBe(6);
+    });
+
+    it("lets an in-flight tile data request finish after saving the layout", async () => {
+      const tileData = deferred<unknown>();
+      mockFetchTileData.mockReturnValueOnce(tileData.promise);
+      mockSaveLayout.mockReturnValueOnce(new Promise(() => {}));
+      const { wrapper, client } = makeWrapper();
+      client.setQueryData(dashboardKey, seeded);
+      const { result } = renderHook(
+        () => ({
+          data: useDashboardTileDataQuery(
+            "app-1",
+            "d1",
+            "t1",
+            "u",
+            range,
+            null,
+          ),
+          save: useSaveDashboardLayoutMutation(),
+        }),
+        { wrapper },
+      );
+      await waitFor(() => expect(mockFetchTileData).toHaveBeenCalled());
+
+      act(() => {
+        result.current.save.mutate({
+          appId: "app-1",
+          dashboardId: "d1",
+          tiles: [moved],
+        });
+      });
+      await waitFor(() => expect(mockSaveLayout).toHaveBeenCalled());
+      const loaded = { rows: [] };
+      await act(async () => tileData.resolve(loaded));
+
+      await waitFor(() => expect(result.current.data.data).toEqual(loaded));
+    });
+
+    it("fetches the dashboard again when the server rejects the layout", async () => {
+      mockFetchDashboard.mockResolvedValue(seeded);
+      const failure = new ApiError(400, "bad layout");
+      mockSaveLayout.mockRejectedValueOnce(failure);
+      const { wrapper } = makeWrapper();
+      const { result } = renderHook(
+        () => ({
+          dashboard: useDashboardQuery("app-1", "d1"),
+          save: useSaveDashboardLayoutMutation(),
+        }),
+        { wrapper },
+      );
+      await waitFor(() =>
+        expect(result.current.dashboard.status).toBe("success"),
+      );
+
+      await act(async () => {
+        await expect(
+          result.current.save.mutateAsync({
+            appId: "app-1",
+            dashboardId: "d1",
+            tiles: [moved],
+          }),
+        ).rejects.toBe(failure);
+      });
+
+      await waitFor(() => expect(mockFetchDashboard).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(result.current.dashboard.data!.tiles[0].layout.x).toBe(0),
+      );
+    });
   });
 });

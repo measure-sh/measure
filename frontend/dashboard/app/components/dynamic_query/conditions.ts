@@ -4,6 +4,7 @@ import type {
   FilterOperator,
   FilterValue,
 } from "../../api/filter_types";
+import { findKey } from "./keys";
 import { operatorTakesOneValue, operatorTakesValues } from "./operators";
 
 // A row is only drawn after its key is selected, so `key` and `operator` are
@@ -110,8 +111,6 @@ export function buildConditionGroup(
   exprTree: ExprTree | null,
   keys: FilterKey[],
 ): ConditionGroup {
-  const byName = new Map(keys.map((key) => [key.name, key]));
-
   const toGroup = (exprGroup: ExprTree, id: string): ConditionGroup => {
     const children: ConditionOrGroup[] = [];
 
@@ -135,7 +134,7 @@ export function buildConditionGroup(
         continue;
       }
 
-      const key = byName.get(exprChild.condition.key_name);
+      const key = findKey(keys, exprChild.condition.key_name);
       if (key) {
         children.push({
           id: at,

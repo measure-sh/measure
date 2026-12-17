@@ -1,29 +1,36 @@
 "use client";
 
-import { Parentheses, Search } from "lucide-react";
+import { ChevronLeft, Parentheses, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FilterKey } from "@/app/api/filter_types";
-import { useFilterKeysQuery } from "@/app/query/hooks";
+import { useFilterKeysQuery, useTileFieldsQuery } from "@/app/query/hooks";
 import { Button } from "../button";
 import { Input } from "../input";
 import { Skeleton } from "../skeleton";
 import TabSelect from "../tab_select";
+import { namedKey } from "./keys";
 import { PickerPopover } from "./picker_popover";
+import type { FieldSource } from "./value_picker";
 
 // The group containing the app's user-defined attribute keys.
 const customKeyGroup = "Custom";
 
 const noKeyNames: string[] = [];
 
-interface KeyPickerProps {
+interface KeyPickerProps<Key extends FilterKey> {
   appId: string;
-  entity: string;
-  keys: FilterKey[];
+  source: FieldSource;
+  keys: Key[];
   keyGroups: string[];
   // True when the app has more custom keys than are listed in `keys`.
   customKeysTruncated: boolean;
-  selected: FilterKey | null;
-  onSelect: (key: FilterKey) => void;
+  selected: Key | null;
+  onSelect: (key: Key) => void;
+  // Keeps the custom keys that a search finds to those that the caller can
+  // use. The keys in `keys` are already narrowed by the caller.
+  usable?: (key: Key) => boolean;
+  // What the list calls its keys, such as "filters" or "fields".
+  noun?: string;
   onAddGroup?: () => void;
   trigger: React.ReactNode;
   open: boolean;
@@ -35,14 +42,16 @@ interface KeyPickerProps {
   stayOpenWithin?: React.RefObject<HTMLElement | null>;
 }
 
-export default function KeyPicker({
+export default function KeyPicker<Key extends FilterKey>({
   appId,
-  entity,
+  source,
   keys,
   keyGroups,
   customKeysTruncated,
   selected,
   onSelect,
+  usable,
+  noun = "filters",
   onAddGroup,
   trigger,
   open,
@@ -50,7 +59,7 @@ export default function KeyPicker({
   align = "start",
   focusOnClose,
   stayOpenWithin,
-}: KeyPickerProps) {
+}: KeyPickerProps<Key>) {
   return (
     <PickerPopover
       open={open}
@@ -65,12 +74,14 @@ export default function KeyPicker({
     >
       <KeyList
         appId={appId}
-        entity={entity}
+        source={source}
         keys={keys}
         keyGroups={keyGroups}
         customKeysTruncated={customKeysTruncated}
         selected={selected}
         onSelect={onSelect}
+        usable={usable}
+        noun={noun}
       />
 
       {onAddGroup && (
@@ -92,22 +103,26 @@ export default function KeyPicker({
 
 // This component exists only while the list is open, so the search text and
 // the chosen group are cleared every time it closes.
-function KeyList({
+function KeyList<Key extends FilterKey>({
   appId,
-  entity,
+  source,
   keys,
   keyGroups,
   customKeysTruncated,
   selected,
   onSelect,
+  usable,
+  noun,
 }: {
   appId: string;
-  entity: string;
-  keys: FilterKey[];
+  source: FieldSource;
+  keys: Key[];
   keyGroups: string[];
   customKeysTruncated: boolean;
-  selected: FilterKey | null;
-  onSelect: (key: FilterKey) => void;
+  selected: Key | null;
+  onSelect: (key: Key) => void;
+  usable?: (key: Key) => boolean;
+  noun: string;
 }) {
   const [search, setSearch] = useState("");
   const term = search.trim();
@@ -125,6 +140,9 @@ function KeyList({
     selected?.key_group ?? null,
   );
 
+  // The key the user picked while the picker is on the name step.
+  const [naming, setNaming] = useState<Key | null>(null);
+
   // The chosen group can disappear from the server's list, so the first group
   // stands in.
   const group =
@@ -134,12 +152,22 @@ function KeyList({
   // `keys` contains. Fixed keys are already in `keys` and are filtered
   // here as the user types.
   const searchesCustomKeys = searching && keyGroups.includes(customKeyGroup);
-  const customKeysQuery = useFilterKeysQuery(
-    searchesCustomKeys && debouncedTerm === term ? appId : undefined,
-    entity,
+  const searchesNow = searchesCustomKeys && debouncedTerm === term;
+  const entity = "entity" in source ? source.entity : null;
+  const collections = "collections" in source ? source.collections : null;
+  const filterKeysQuery = useFilterKeysQuery(
+    searchesNow && entity !== null ? appId : undefined,
+    entity ?? "",
     noKeyNames,
     debouncedTerm,
   );
+  const fieldsQuery = useTileFieldsQuery(
+    appId,
+    searchesNow ? collections : null,
+    noKeyNames,
+    debouncedTerm,
+  );
+  const customKeysQuery = entity === null ? fieldsQuery : filterKeysQuery;
   // While the next search loads, the query keeps the previous response, which
   // may not match the current search text.
   const customKeysLoading =
@@ -151,8 +179,8 @@ function KeyList({
     searchesCustomKeys && !customKeysLoading && customKeysQuery.isError;
   const foundCustomKeys =
     searchesCustomKeys && !customKeysLoading && customKeysQuery.isSuccess
-      ? customKeysQuery.data.keys.filter(
-          (key) => key.key_group === customKeyGroup,
+      ? (customKeysQuery.data.keys as Key[]).filter(
+          (key) => key.key_group === customKeyGroup && (usable?.(key) ?? true),
         )
       : [];
 
@@ -182,7 +210,7 @@ function KeyList({
   // as a heading. Without a search there is one unnamed section, for the group
   // being browsed.
   const sections = (searching ? keyGroups : [group ?? ""])
-    .map((name): [string, FilterKey[]] => [
+    .map((name): [string, Key[]] => [
       name,
       matching.filter((key) => key.key_group === name),
     ])
@@ -192,6 +220,22 @@ function KeyList({
         (name === customKeyGroup && (customKeysLoading || customKeysFailed)),
     );
 
+  if (naming !== null) {
+    const prefix = naming.name_prefix!;
+    return (
+      <NameStep
+        label={naming.label}
+        initial={
+          selected?.name.startsWith(prefix)
+            ? selected.name.slice(prefix.length)
+            : ""
+        }
+        onBack={() => setNaming(null)}
+        onDone={(typed) => onSelect(namedKey(naming, typed))}
+      />
+    );
+  }
+
   return (
     <>
       <div className="p-2">
@@ -199,7 +243,7 @@ function KeyList({
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
           <Input
             autoFocus
-            placeholder="Search filters..."
+            placeholder={`Search ${noun}...`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             data-testid="filter-key-search"
@@ -220,7 +264,7 @@ function KeyList({
       <div className="max-h-80 overflow-auto p-1">
         {sections.length === 0 && (
           <p className="text-center py-2 text-sm text-muted-foreground font-body">
-            No filters found
+            No {noun} found
           </p>
         )}
 
@@ -239,7 +283,7 @@ function KeyList({
             )}
             {name === customKeyGroup && customKeysFailed && (
               <p className="font-body text-sm p-2">
-                Couldn&apos;t load custom filters. Close and open this list to
+                Couldn&apos;t load custom {noun}. Close and open this list to
                 try again
               </p>
             )}
@@ -247,10 +291,14 @@ function KeyList({
               <button
                 key={key.name}
                 type="button"
-                onClick={() => onSelect(key)}
+                onClick={() =>
+                  key.name_prefix === undefined ? onSelect(key) : setNaming(key)
+                }
                 data-testid={`filter-key-${key.name}`}
                 className={`flex flex-col items-start gap-0.5 w-full text-left px-2 py-1.5 rounded outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground ${
-                  selected?.name === key.name ? "bg-accent" : ""
+                  selected !== null && isSelected(key, selected.name)
+                    ? "bg-accent"
+                    : ""
                 }`}
               >
                 <span className="font-display text-sm">{key.label}</span>
@@ -265,11 +313,72 @@ function KeyList({
 
       {showsTruncatedNote && (
         <p className="font-body text-xs text-muted-foreground border-t px-3 py-2">
-          Showing the first {customKeyCount} custom filters. Keep typing to
+          Showing the first {customKeyCount} custom {noun}. Keep typing to
           narrow
         </p>
       )}
     </>
+  );
+}
+
+function isSelected(key: FilterKey, selectedName: string): boolean {
+  return key.name_prefix === undefined
+    ? key.name === selectedName
+    : selectedName.startsWith(key.name_prefix);
+}
+
+function NameStep({
+  label,
+  initial,
+  onBack,
+  onDone,
+}: {
+  label: string;
+  initial: string;
+  onBack: () => void;
+  onDone: (typed: string) => void;
+}) {
+  const [typed, setTyped] = useState(initial);
+  const name = typed.trim();
+  return (
+    <div className="flex flex-col gap-2 p-2">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-fit"
+        onClick={onBack}
+      >
+        <ChevronLeft /> {label}
+      </Button>
+      <div className="flex items-center gap-2">
+        <Input
+          autoFocus
+          aria-label={`${label} name`}
+          placeholder={`${label} name`}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          // The picker may be inside a form, so Enter must not submit it.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              if (name !== "") {
+                onDone(name);
+              }
+            }
+          }}
+          className="font-body text-sm"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={name === ""}
+          onClick={() => onDone(name)}
+        >
+          Done
+        </Button>
+      </div>
+    </div>
   );
 }
 

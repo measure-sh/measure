@@ -16,6 +16,11 @@ import (
 // features take. It encodes the ASCII letters "msfp" (measure funnel pins).
 const funnelPinsLockClass int32 = 0x6d736670
 
+// dashboardPinsLockClass is the first key of the two-key advisory lock around
+// changes to an app's pinned dashboards; the second key is a hash of the app
+// id. It encodes the ASCII letters "msdp" (measure dashboard pins).
+const dashboardPinsLockClass int32 = 0x6d736470
+
 // withPinsLock runs fn in a transaction that holds the app's pins lock. A pin
 // computes its position from the positions taken so far, and a reorder checks
 // the pinned set before rewriting it, so two changes running at once would
