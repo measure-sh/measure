@@ -393,7 +393,7 @@ func (h Handlers) GetFilterValues(c *gin.Context) {
 
 // queryLimitMessage is the error of a query that needed more memory or time
 // than the server allows. The dashboard shows this message to the user.
-const queryLimitMessage = "This query is larger than the current processing limits allow. Try a shorter date range or narrower filters, or run it again later."
+const queryLimitMessage = "This query is larger than the current processing limits allow. Try a shorter date range or narrower filters."
 
 // respondQueryError writes the error of a query. A query over the limits gets
 // status 422, so the dashboard can tell it apart from other failures.
