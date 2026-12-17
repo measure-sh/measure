@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"html/template"
 	"io"
@@ -84,7 +85,11 @@ func newEvalEnv(t *testing.T, defaultModelVar string) *evalEnv {
 	server := httptest.NewServer(evalCostProxy)
 	t.Cleanup(server.Close)
 	evalEnv := &evalEnv{apiKey: key, models: models, trials: trials, evalCostProxy: evalCostProxy, server: server}
-	evalEnv.evalJudge = &evalJudge{model: judgeModel, config: evalEnv.config(judgeModel), evalCostProxy: evalCostProxy}
+	judgeConfig := evalEnv.config(judgeModel)
+	if effort := strings.TrimSpace(os.Getenv("EVAL_JUDGE_REASONING_EFFORT")); effort != "" {
+		judgeConfig.sampling.Reasoning = &chatReasoning{Effort: effort}
+	}
+	evalEnv.evalJudge = &evalJudge{model: judgeModel, config: judgeConfig, evalCostProxy: evalCostProxy}
 	return evalEnv
 }
 
@@ -630,12 +635,16 @@ func failedOn(failures []string, cl evalClaim) bool {
 	})
 }
 
-// calibrateJudge stops the test when the judge grades a fixture wrongly,
-// since its verdicts on the models would then be unreliable too. A failing
-// fixture must fail on the claim it breaks, so a judge that fails it for
-// another reason does not count as right.
+// calibrateJudge stops the test if the judge misgrades a fixture, because its
+// verdicts on the models would then be unreliable. A failing fixture must be
+// failed on the claim it breaks; a failure for another reason does not count.
+// The judge grades at most -parallel fixtures at once, as in the trials.
 func (e *evalEnv) calibrateJudge(ctx context.Context, t *testing.T, cases []evalCase) {
 	t.Helper()
+	parallel, err := strconv.Atoi(flag.Lookup("test.parallel").Value.String())
+	if err != nil || parallel < 1 {
+		t.Fatalf("read -parallel: %v", err)
+	}
 	var (
 		wg         sync.WaitGroup
 		mu         sync.Mutex
@@ -643,10 +652,13 @@ func (e *evalEnv) calibrateJudge(ctx context.Context, t *testing.T, cases []eval
 		fixtures   int
 		cost       float64
 	)
+	slots := make(chan struct{}, parallel)
 	for _, evalCase := range cases {
 		for _, judgeFixture := range evalCase.fixtures {
 			fixtures++
 			wg.Go(func() {
+				slots <- struct{}{}
+				defer func() { <-slots }()
 				failures, ungraded, callCost := e.evalJudge.grade(ctx, evalCase.describeText(), judgeFixture.text, evalCase.claimsFor(judgeFixture.text))
 				mu.Lock()
 				defer mu.Unlock()

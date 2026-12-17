@@ -66,9 +66,16 @@ type chatRequest struct {
 // chatSampling fixes the temperature, seed and serving provider of every call
 // so that repeated runs of one model differ as little as the provider allows.
 type chatSampling struct {
-	Temperature *float64      `json:"temperature,omitempty"`
-	Seed        *int          `json:"seed,omitempty"`
-	Provider    *chatProvider `json:"provider,omitempty"`
+	Temperature *float64       `json:"temperature,omitempty"`
+	Seed        *int           `json:"seed,omitempty"`
+	Provider    *chatProvider  `json:"provider,omitempty"`
+	Reasoning   *chatReasoning `json:"reasoning,omitempty"`
+}
+
+// chatReasoning is OpenRouter's reasoning object. Effort is low, medium or
+// high.
+type chatReasoning struct {
+	Effort string `json:"effort"`
 }
 
 // chatProvider is OpenRouter's provider routing object. With AllowFallbacks
