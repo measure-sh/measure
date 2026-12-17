@@ -576,7 +576,7 @@ describe("Funnels Overview (MSW integration)", () => {
       );
     });
 
-    it("says a teammate changed the pins and shows the server's order when the save conflicts", async () => {
+    it("shows the server's order and asks to try again when the pinned funnels changed before saving the order", async () => {
       record("put", "/pinned", () =>
         HttpResponse.json(
           { error: "Pinned funnels have changed" },
@@ -595,7 +595,7 @@ describe("Funnels Overview (MSW integration)", () => {
 
       expect(
         await screen.findByText(
-          "A teammate changed the pinned funnels before your order was saved, please try again",
+          "Pinned funnels changed before your reorder, please try again",
         ),
       ).toBeTruthy();
       await waitFor(() => expect(pinnedGets).toHaveLength(2));

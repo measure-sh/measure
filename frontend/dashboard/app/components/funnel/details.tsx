@@ -180,10 +180,12 @@ function FunnelHeader({
 
   return (
     <div className="flex flex-col gap-3 w-full">
-      <div className="flex flex-wrap w-full items-center justify-between gap-2">
-        <p className="font-display text-2xl truncate min-w-0">{funnel.name}</p>
+      <div className="flex w-full items-center justify-between gap-4">
+        <p className="font-display text-2xl truncate min-w-0 select-none">
+          {funnel.name}
+        </p>
         {actions && (
-          <div className="flex flex-row gap-2">
+          <div className="flex flex-row gap-2 shrink-0">
             <SimpleTooltip content="Edit funnel" align="end">
               <Button
                 variant="outline"
@@ -950,8 +952,8 @@ export default function FunnelDetails({
             body={
               <p className="font-body">
                 Delete funnel{" "}
-                <span className="font-display">{funnel.name}</span>? This cannot
-                be undone.
+                <span className="font-display font-bold">{funnel.name}</span>?
+                This cannot be undone.
               </p>
             }
             open={deleteOpen}

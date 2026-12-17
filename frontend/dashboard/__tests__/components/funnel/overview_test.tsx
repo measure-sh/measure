@@ -885,7 +885,7 @@ describe("FunnelsOverview reordering pinned funnels", () => {
     expect(mockReorderMutateAsync).not.toHaveBeenCalled();
   });
 
-  it("asks to try again when a teammate changed the pinned funnels", async () => {
+  it("asks to try again when the pinned funnels changed before saving the order", async () => {
     mockReorderMutateAsync.mockRejectedValueOnce(
       new ApiError(409, "pinned funnels changed"),
     );
@@ -901,7 +901,7 @@ describe("FunnelsOverview reordering pinned funnels", () => {
 
     expect(mockToastNegative).toHaveBeenCalledTimes(1);
     expect(mockToastNegative).toHaveBeenCalledWith(
-      "A teammate changed the pinned funnels before your order was saved, please try again",
+      "Pinned funnels changed before your reorder, please try again",
     );
   });
 

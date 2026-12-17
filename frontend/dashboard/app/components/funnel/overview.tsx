@@ -174,7 +174,7 @@ export default function FunnelsOverview({ teamId }: { teamId: string }) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         toastNegative(
-          "A teammate changed the pinned funnels before your order was saved, please try again",
+          "Pinned funnels changed before your reorder, please try again",
         );
         return;
       }
