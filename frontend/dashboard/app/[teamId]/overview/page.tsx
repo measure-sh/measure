@@ -11,7 +11,10 @@ interface PageProps {
 export default function OverviewPage({ params }: PageProps) {
   const resolvedParams = use(params);
   useEffect(() => {
-    track("dashboard_opened", {
+    // This event was previously named dashboard_opened, so older Overview page
+    // views appear under that name in PostHog. Events starting with dashboard_
+    // are reserved for custom dashboards.
+    track("overview_viewed", {
       team_id: resolvedParams.teamId,
       feature_area: "overview",
       entry_point: "direct",
