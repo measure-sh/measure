@@ -100,6 +100,17 @@ func FireTeamCreatedEvent(ctx context.Context, user *User, team *Team) {
 	}, map[string]string{"team": teamID})
 }
 
+// FireNonDefaultTeamJoinedEvent records when a user joins a team other than
+// their personal team. This lets workflows exclude users who may already have
+// access to apps through that team.
+func FireNonDefaultTeamJoinedEvent(userID string, teamID uuid.UUID) {
+	posthog.Capture(userID, "non_default_team_joined", map[string]any{
+		"schema_version": "v1",
+		"team_id":        teamID.String(),
+		"$set":           map[string]any{"non_default_team_joined": true},
+	}, map[string]string{"team": teamID.String()})
+}
+
 // subscriptionCompositeID returns a stable identifier for a plan transition
 // used as the PostHog subscription_id. Autumn webhook retries reproduce the
 // same composite, so downstream systems dedupe naturally.

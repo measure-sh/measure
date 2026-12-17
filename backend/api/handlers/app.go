@@ -550,6 +550,8 @@ func (h Handlers) CreateApp(c *gin.Context) {
 		return
 	}
 
+	fireAppCreatedEvent(c.Request.Context(), deps.PgPool, userId, teamId, *app.ID)
+
 	c.JSON(http.StatusCreated, app)
 }
 

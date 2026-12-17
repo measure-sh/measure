@@ -381,6 +381,8 @@ func (h Handlers) InviteMembers(c *gin.Context) {
 
 		// Send emails to exisiting invitees
 		for _, invitee := range existingInvitees {
+			measure.FireNonDefaultTeamJoinedEvent(invitee.ID.String(), teamId)
+
 			subject, body := email.AddedToTeamEmail(*team.Name, invitee.Role.String(), *user.Email, deps.Config.SiteOrigin, teamId.String())
 
 			email.SendEmail(deps.Mail, email.EmailInfo{

@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/posthog"
+	"backend/testinfra"
+
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -96,4 +99,39 @@ func TestRenameApp(t *testing.T) {
 			t.Errorf("victim app was renamed via body id, want untouched")
 		}
 	})
+}
+
+func TestCreateAppRecordsAppCreated(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+	orig := deps.Config.BillingEnabled
+	deps.Config.BillingEnabled = false
+	t.Cleanup(func() { deps.Config.BillingEnabled = orig })
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
+	c, w := newTestGinContext("POST", "/teams/"+teamID.String()+"/apps", bytes.NewReader([]byte(`{"name":"test-app","retention":365}`)))
+	c.Set("userId", userID)
+	c.Params = gin.Params{{Key: "id", Value: teamID.String()}}
+	h.CreateApp(c)
+	posthog.Close()
+
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201, body: %s", w.Code, w.Body.String())
+	}
+	evt, found := stub.FindEvent("app_created")
+	if !found {
+		t.Fatal("app_created event not captured")
+	}
+	if evt["distinct_id"] != userID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	if appID := getFirstAppID(ctx, t, teamID); props["app_id"] != appID.String() {
+		t.Errorf("app_id = %v, want %s", props["app_id"], appID)
+	}
+	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }
