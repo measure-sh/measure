@@ -22,7 +22,7 @@ import (
 // compactionThresholdTokens triggers compaction: when the previous turn's
 // context grew past this many tokens, older turns are summarized before this
 // turn runs.
-const compactionThresholdTokens = 32000
+const compactionThresholdTokens = 200000
 
 const elidedToolResult = "(tool result elided)"
 
