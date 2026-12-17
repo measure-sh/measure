@@ -318,7 +318,7 @@ func TestRunTurnCompactsLongHistory(t *testing.T) {
 	// The newest assistant message reports a context already past the threshold.
 	if err := c.appendMessages(ctx, conv.ID, []storedMessage{
 		{msg: chatMessage{Role: "user", Content: "old q2"}},
-		{msg: chatMessage{Role: "assistant", Content: "old a2"}, model: "m", usage: chatUsage{PromptTokens: 33000, CompletionTokens: 100}},
+		{msg: chatMessage{Role: "assistant", Content: "old a2"}, model: "m", usage: chatUsage{PromptTokens: compactionThresholdTokens + 1000, CompletionTokens: 100}},
 	}); err != nil {
 		t.Fatalf("append turn 2: %v", err)
 	}
