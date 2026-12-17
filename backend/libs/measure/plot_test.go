@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/libs/session"
 	"backend/libs/span"
@@ -58,7 +59,7 @@ func (f plotFixture) spanFilter(from, to time.Time, timezone, plotTimeGroup stri
 	}
 }
 
-func (f plotFixture) journeyFilter(from, to time.Time, exprTree *filter.ExprTree) *filter.Filter {
+func (f plotFixture) journeyFilter(from, to time.Time, exprTree *dynamicquery.ExprTree) *filter.Filter {
 	return &filter.Filter{
 		AppID:    f.appID,
 		TeamID:   f.teamID,
@@ -424,7 +425,7 @@ func TestPlotMethodsRespectOptionalFilters(t *testing.T) {
 		seedBugReport(f.ctx, t, f.teamIDStr(), f.appIDStr(), uuid.New().String(), "test report", now)
 
 		flt := f.bugReportFilter(now.Add(-time.Hour), now.Add(time.Hour), "UTC", filter.PlotTimeGroupDays)
-		closedTree := leaf("bug_report_status", filter.OperatorIn, "closed")
+		closedTree := leaf("bug_report_status", dynamicquery.OperatorIn, "closed")
 		flt.ExprTree = &closedTree
 		items, err := f.app.GetBugReportInstancesPlot(f.ctx, deps.RchPool, flt)
 		if err != nil {
@@ -434,7 +435,7 @@ func TestPlotMethodsRespectOptionalFilters(t *testing.T) {
 			t.Fatalf("expected non-empty bug report plot for matching status")
 		}
 
-		openTree := leaf("bug_report_status", filter.OperatorIn, "open")
+		openTree := leaf("bug_report_status", dynamicquery.OperatorIn, "open")
 		flt.ExprTree = &openTree
 		items, err = f.app.GetBugReportInstancesPlot(f.ctx, deps.RchPool, flt)
 		if err != nil {

@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/libs/network"
@@ -191,7 +192,7 @@ func GetFunnels(ctx context.Context, pg *pgxpool.Pool, appID uuid.UUID, search s
 	stmt := selectFunnels().Where("funnels.app_id = ?", appID)
 	defer stmt.Close()
 	if search != "" {
-		stmt.Where("funnels.name ilike ?", "%"+filter.EscapeLikeWildcards(search)+"%")
+		stmt.Where("funnels.name ilike ?", "%"+dynamicquery.EscapeLikeWildcards(search)+"%")
 	}
 	stmt.OrderBy("funnels.updated_at desc", "funnels.id").
 		// one extra row tells whether another page exists
@@ -561,7 +562,7 @@ func SuggestFunnelEventNames(ctx context.Context, rch driver.Conn, teamID, appID
 		Where("event_name != ''")
 	defer stmt.Close()
 	if search != "" {
-		stmt.Where("event_name ilike ?", "%"+filter.EscapeLikeWildcards(search)+"%")
+		stmt.Where("event_name ilike ?", "%"+dynamicquery.EscapeLikeWildcards(search)+"%")
 	}
 	stmt.GroupBy("event_name").
 		OrderBy("max(timestamp) desc", "event_name").
@@ -1101,7 +1102,7 @@ func funnelPathsStmt(funnel Funnel, flt *filter.Filter, boundaries []time.Time) 
 // Custom key conditions only consider attributes set within the filter's
 // time range, so override the filter's range to match the range queried by
 // the funnel.
-func funnelPredicate(flt *filter.Filter, columns *filter.Columns, from, to time.Time) (*sqlf.Stmt, error) {
+func funnelPredicate(flt *filter.Filter, columns *dynamicquery.Columns, from, to time.Time) (*sqlf.Stmt, error) {
 	scoped := *flt
 	scoped.From = from
 	scoped.To = to

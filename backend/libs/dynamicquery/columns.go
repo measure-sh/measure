@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"errors"
@@ -11,82 +11,82 @@ import (
 
 var ErrKeyNotSupported = errors.New("Key not supported by this query")
 
-type columnKind int
+type ColumnKind int
 
 const (
-	columnText columnKind = iota // zero value, so a literal {expr: "x"} is a text column
-	columnUUID
-	columnTextArray
-	columnUUIDArray
-	columnEnumCodes
-	columnPredicates
+	ColumnText ColumnKind = iota // zero value, so a literal {Expr: "x"} is a text column
+	ColumnUUID
+	ColumnTextArray
+	ColumnUUIDArray
+	ColumnEnumCodes
+	ColumnPredicates
 )
 
-// column says how one key reads on one table.
-type column struct {
-	expr string
-	kind columnKind
+// Column says how one field reads on one table.
+type Column struct {
+	Expr string
+	Kind ColumnKind
 
 	// The integer the column stores each value name as.
-	codes map[string]int
+	Codes map[string]int
 
 	// The boolean SQL each value name stands for, when the key has no column
 	// of its own.
-	predicates map[string]string
+	Predicates map[string]string
 }
 
 // The zero value is no dialect, so every column set names the one it is
 // written for.
-type dialect int
+type Dialect int
 
 const (
-	_ dialect = iota
-	dialectClickHouse
-	dialectPostgres
+	_ Dialect = iota
+	DialectClickHouse
+	DialectPostgres
 )
 
-var listSyntax = map[dialect]struct{ in, notIn string }{
-	dialectClickHouse: {in: " in ?", notIn: " not in ?"},
-	dialectPostgres:   {in: " = any(?)", notIn: " <> all(?)"},
+var listSyntax = map[Dialect]struct{ in, notIn string }{
+	DialectClickHouse: {in: " in ?", notIn: " not in ?"},
+	DialectPostgres:   {in: " = any(?)", notIn: " <> all(?)"},
 }
 
 // Casts a uuid column to text; the column expression replaces %s.
-var uuidAsText = map[dialect]string{
-	dialectClickHouse: "toString(%s)",
-	dialectPostgres:   "%s::text",
+var uuidAsText = map[Dialect]string{
+	DialectClickHouse: "toString(%s)",
+	DialectPostgres:   "%s::text",
 }
 
-// Columns is how an entity's keys read on one table.
+// Columns is how the fields of one subject read on one table.
 type Columns struct {
-	dialect dialect
-	byKey   map[string]column
+	Dialect Dialect
+	ByKey   map[string]Column
 }
 
-// bindColumn turns one condition into a boolean SQL expression with the
-// values to bind.
-func bindColumn(columns *Columns, condition Condition) (*sqlf.Stmt, error) {
-	col, ok := columns.byKey[condition.KeyName]
+// Bind turns one condition into a boolean SQL expression with the values to
+// bind.
+func (columns *Columns) Bind(condition Condition) (*sqlf.Stmt, error) {
+	col, ok := columns.ByKey[condition.KeyName]
 	if !ok {
 		return nil, fmt.Errorf("%w: %q", ErrKeyNotSupported, condition.KeyName)
 	}
 
-	switch col.kind {
-	case columnText:
-		return bindTextColumn(columns.dialect, col, condition)
-	case columnUUID:
-		switch columns.dialect {
-		case dialectClickHouse:
+	switch col.Kind {
+	case ColumnText:
+		return bindTextColumn(columns.Dialect, col, condition)
+	case ColumnUUID:
+		switch columns.Dialect {
+		case DialectClickHouse:
 			return bindClickHouseUUIDColumn(col, condition)
-		case dialectPostgres:
+		case DialectPostgres:
 			return bindPostgresUUIDColumn(col, condition)
 		}
-	case columnTextArray:
+	case ColumnTextArray:
 		return bindTextArrayColumn(col, condition)
-	case columnUUIDArray:
+	case ColumnUUIDArray:
 		return bindUUIDArrayColumn(col, condition)
-	case columnEnumCodes:
-		return bindEnumCodesColumn(columns.dialect, col, condition)
-	case columnPredicates:
+	case ColumnEnumCodes:
+		return bindEnumCodesColumn(columns.Dialect, col, condition)
+	case ColumnPredicates:
 		return bindPredicatesColumn(col, condition)
 	}
 
@@ -95,20 +95,20 @@ func bindColumn(columns *Columns, condition Condition) (*sqlf.Stmt, error) {
 
 // Every text operator is answered here; which of them a key offers was
 // checked during validation.
-func bindTextColumn(dialect dialect, col column, condition Condition) (*sqlf.Stmt, error) {
+func bindTextColumn(dialect Dialect, col Column, condition Condition) (*sqlf.Stmt, error) {
 	switch condition.Operator {
 	case OperatorIn:
-		return sqlf.New(col.expr+listSyntax[dialect].in, condition.TextValues()), nil
+		return sqlf.New(col.Expr+listSyntax[dialect].in, condition.TextValues()), nil
 	case OperatorNotIn:
-		return sqlf.New(col.expr+listSyntax[dialect].notIn, condition.TextValues()), nil
+		return sqlf.New(col.Expr+listSyntax[dialect].notIn, condition.TextValues()), nil
 	case OperatorContains:
-		return sqlf.New(col.expr+" ilike ?", "%"+EscapeLikeWildcards(condition.TextValue())+"%"), nil
+		return sqlf.New(col.Expr+" ilike ?", "%"+EscapeLikeWildcards(condition.TextValue())+"%"), nil
 	case OperatorNotContains:
-		return sqlf.New(col.expr+" not ilike ?", "%"+EscapeLikeWildcards(condition.TextValue())+"%"), nil
+		return sqlf.New(col.Expr+" not ilike ?", "%"+EscapeLikeWildcards(condition.TextValue())+"%"), nil
 	case OperatorStartsWith:
-		return sqlf.New(col.expr+" ilike ?", EscapeLikeWildcards(condition.TextValue())+"%"), nil
+		return sqlf.New(col.Expr+" ilike ?", EscapeLikeWildcards(condition.TextValue())+"%"), nil
 	case OperatorEndsWith:
-		return sqlf.New(col.expr+" ilike ?", "%"+EscapeLikeWildcards(condition.TextValue())), nil
+		return sqlf.New(col.Expr+" ilike ?", "%"+EscapeLikeWildcards(condition.TextValue())), nil
 	}
 
 	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
@@ -127,24 +127,24 @@ func parseUUIDValues(condition Condition) ([]uuid.UUID, error) {
 }
 
 // An unset uuid column holds the nil uuid.
-func bindClickHouseUUIDColumn(col column, condition Condition) (*sqlf.Stmt, error) {
+func bindClickHouseUUIDColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
 	switch condition.Operator {
 	case OperatorIn:
 		ids, err := parseUUIDValues(condition)
 		if err != nil {
 			return nil, err
 		}
-		return sqlf.New(col.expr+listSyntax[dialectClickHouse].in, ids), nil
+		return sqlf.New(col.Expr+listSyntax[DialectClickHouse].in, ids), nil
 	case OperatorNotIn:
 		ids, err := parseUUIDValues(condition)
 		if err != nil {
 			return nil, err
 		}
-		return sqlf.New(col.expr+listSyntax[dialectClickHouse].notIn, ids), nil
+		return sqlf.New(col.Expr+listSyntax[DialectClickHouse].notIn, ids), nil
 	case OperatorIsSet:
-		return sqlf.New(col.expr+" <> ?", uuid.Nil), nil
+		return sqlf.New(col.Expr+" <> ?", uuid.Nil), nil
 	case OperatorIsNotSet:
-		return sqlf.New(col.expr+" = ?", uuid.Nil), nil
+		return sqlf.New(col.Expr+" = ?", uuid.Nil), nil
 	}
 
 	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
@@ -153,8 +153,8 @@ func bindClickHouseUUIDColumn(col column, condition Condition) (*sqlf.Stmt, erro
 // The Postgres driver runs in the simple protocol and cannot bind a slice of
 // uuids, so the column is compared as text against the uuids in canonical
 // form. An unset uuid column holds the nil uuid.
-func bindPostgresUUIDColumn(col column, condition Condition) (*sqlf.Stmt, error) {
-	expr := fmt.Sprintf(uuidAsText[dialectPostgres], col.expr)
+func bindPostgresUUIDColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
+	expr := fmt.Sprintf(uuidAsText[DialectPostgres], col.Expr)
 	switch condition.Operator {
 	case OperatorIn, OperatorNotIn:
 		ids, err := parseUUIDValues(condition)
@@ -166,9 +166,9 @@ func bindPostgresUUIDColumn(col column, condition Condition) (*sqlf.Stmt, error)
 			texts[i] = id.String()
 		}
 		if condition.Operator == OperatorNotIn {
-			return sqlf.New(expr+listSyntax[dialectPostgres].notIn, texts), nil
+			return sqlf.New(expr+listSyntax[DialectPostgres].notIn, texts), nil
 		}
-		return sqlf.New(expr+listSyntax[dialectPostgres].in, texts), nil
+		return sqlf.New(expr+listSyntax[DialectPostgres].in, texts), nil
 	case OperatorIsSet:
 		return sqlf.New(expr+" <> ?", uuid.Nil.String()), nil
 	case OperatorIsNotSet:
@@ -178,12 +178,12 @@ func bindPostgresUUIDColumn(col column, condition Condition) (*sqlf.Stmt, error)
 	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
 }
 
-func bindTextArrayColumn(col column, condition Condition) (*sqlf.Stmt, error) {
+func bindTextArrayColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
 	switch condition.Operator {
 	case OperatorIn:
-		return sqlf.New("hasAny("+col.expr+", ?)", condition.TextValues()), nil
+		return sqlf.New("hasAny("+col.Expr+", ?)", condition.TextValues()), nil
 	case OperatorNotIn:
-		return sqlf.New("not hasAny("+col.expr+", ?)", condition.TextValues()), nil
+		return sqlf.New("not hasAny("+col.Expr+", ?)", condition.TextValues()), nil
 	}
 
 	text := EscapeLikeWildcards(condition.TextValue())
@@ -199,7 +199,7 @@ func bindTextArrayColumn(col column, condition Condition) (*sqlf.Stmt, error) {
 		return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
 	}
 
-	anyMatch := "arrayExists(value -> value ilike ?, " + col.expr + ")"
+	anyMatch := "arrayExists(value -> value ilike ?, " + col.Expr + ")"
 	if condition.Operator == OperatorNotContains {
 		return sqlf.New("not "+anyMatch, pattern), nil
 	}
@@ -208,7 +208,7 @@ func bindTextArrayColumn(col column, condition Condition) (*sqlf.Stmt, error) {
 
 // Bound uuids arrive as text, so they are cast before the array functions
 // compare them.
-func bindUUIDArrayColumn(col column, condition Condition) (*sqlf.Stmt, error) {
+func bindUUIDArrayColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
 	switch condition.Operator {
 	case OperatorIn, OperatorNotIn:
 		ids, err := parseUUIDValues(condition)
@@ -216,22 +216,22 @@ func bindUUIDArrayColumn(col column, condition Condition) (*sqlf.Stmt, error) {
 			return nil, err
 		}
 		if condition.Operator == OperatorNotIn {
-			return sqlf.New("not hasAny("+col.expr+", cast(?, 'Array(UUID)'))", ids), nil
+			return sqlf.New("not hasAny("+col.Expr+", cast(?, 'Array(UUID)'))", ids), nil
 		}
-		return sqlf.New("hasAny("+col.expr+", cast(?, 'Array(UUID)'))", ids), nil
+		return sqlf.New("hasAny("+col.Expr+", cast(?, 'Array(UUID)'))", ids), nil
 	case OperatorIsSet:
-		return sqlf.New("arrayExists(value -> value <> toUUID(?), "+col.expr+")", uuid.Nil), nil
+		return sqlf.New("arrayExists(value -> value <> toUUID(?), "+col.Expr+")", uuid.Nil), nil
 	case OperatorIsNotSet:
-		return sqlf.New("has("+col.expr+", toUUID(?))", uuid.Nil), nil
+		return sqlf.New("has("+col.Expr+", toUUID(?))", uuid.Nil), nil
 	}
 
 	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
 }
 
-func bindEnumCodesColumn(dialect dialect, col column, condition Condition) (*sqlf.Stmt, error) {
+func bindEnumCodesColumn(dialect Dialect, col Column, condition Condition) (*sqlf.Stmt, error) {
 	bound := make([]int, 0, len(condition.Values))
 	for _, name := range condition.TextValues() {
-		code, ok := col.codes[name]
+		code, ok := col.Codes[name]
 		if !ok {
 			return nil, fmt.Errorf("Key %q has no value %q", condition.KeyName, name)
 		}
@@ -240,32 +240,32 @@ func bindEnumCodesColumn(dialect dialect, col column, condition Condition) (*sql
 
 	switch condition.Operator {
 	case OperatorIn:
-		return sqlf.New(col.expr+listSyntax[dialect].in, bound), nil
+		return sqlf.New(col.Expr+listSyntax[dialect].in, bound), nil
 	case OperatorNotIn:
-		return sqlf.New(col.expr+listSyntax[dialect].notIn, bound), nil
+		return sqlf.New(col.Expr+listSyntax[dialect].notIn, bound), nil
 	}
 
 	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
 }
 
-func bindPredicatesColumn(col column, condition Condition) (*sqlf.Stmt, error) {
+func bindPredicatesColumn(col Column, condition Condition) (*sqlf.Stmt, error) {
 	names := condition.TextValues()
 	exprs := make([]string, 0, len(names))
 	for _, name := range names {
-		predicate, ok := col.predicates[name]
+		predicate, ok := col.Predicates[name]
 		if !ok {
 			return nil, fmt.Errorf("Key %q has no value %q", condition.KeyName, name)
 		}
 		exprs = append(exprs, predicate)
 	}
 
-	anyMatch := "(" + strings.Join(exprs, " or ") + ")"
+	match := "(" + strings.Join(exprs, " or ") + ")"
 	switch condition.Operator {
 	case OperatorIn, OperatorEq:
-		return sqlf.New(anyMatch), nil
 	case OperatorNotIn:
-		return sqlf.New("not " + anyMatch), nil
+		match = "not " + match
+	default:
+		return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
 	}
-
-	return nil, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
+	return sqlf.New(match), nil
 }

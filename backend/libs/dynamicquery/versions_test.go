@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"math/rand/v2"

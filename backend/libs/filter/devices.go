@@ -1,12 +1,16 @@
 package filter
 
+import "backend/libs/dynamicquery"
+
 // DevicesEntity filters the devices page. Each list reads a different table, so
 // the entity exposes only keys supported by all of them.
 var DevicesEntity = Entity{
-	Name:         "devices",
-	Keys:         devicesKeys,
-	Columns:      DevicesEventsColumns,
-	ValueSources: []valueSource{devicesAppFiltersValues},
+	Source: dynamicquery.Source{
+		Columns:      DevicesEventsColumns,
+		ValueSources: []dynamicquery.ValueSource{devicesAppFiltersValues},
+	},
+	Name: "devices",
+	Keys: devicesKeys,
 }
 
 var devicesKeys = []Key{
@@ -20,29 +24,29 @@ var devicesKeys = []Key{
 }
 
 // DevicesEventsColumns maps device filter keys to events table columns.
-var DevicesEventsColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	versionName.Name:        {expr: "`attribute.app_version`"},
-	versionCode.Name:        {expr: "`attribute.app_build`"},
-	osName.Name:             {expr: "`attribute.os_name`"},
-	osVersion.Name:          {expr: "`attribute.os_version`"},
-	deviceName.Name:         {expr: "`attribute.device_name`"},
-	deviceManufacturer.Name: {expr: "`attribute.device_manufacturer`"},
-	deviceModel.Name:        {expr: "`attribute.device_model`"},
+var DevicesEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	versionName.Name:        {Expr: "`attribute.app_version`"},
+	versionCode.Name:        {Expr: "`attribute.app_build`"},
+	osName.Name:             {Expr: "`attribute.os_name`"},
+	osVersion.Name:          {Expr: "`attribute.os_version`"},
+	deviceName.Name:         {Expr: "`attribute.device_name`"},
+	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
+	deviceModel.Name:        {Expr: "`attribute.device_model`"},
 }}
 
 // DevicesSessionsColumns maps device filter keys to sessions table columns.
-var DevicesSessionsColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	versionName.Name:        {expr: "tupleElement(app_version, 1)"},
-	versionCode.Name:        {expr: "tupleElement(app_version, 2)"},
-	osName.Name:             {expr: "tupleElement(os_version, 1)"},
-	osVersion.Name:          {expr: "tupleElement(os_version, 2)"},
-	deviceName.Name:         {expr: "device_name"},
-	deviceManufacturer.Name: {expr: "device_manufacturer"},
-	deviceModel.Name:        {expr: "device_model"},
+var DevicesSessionsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	versionName.Name:        {Expr: "tupleElement(app_version, 1)"},
+	versionCode.Name:        {Expr: "tupleElement(app_version, 2)"},
+	osName.Name:             {Expr: "tupleElement(os_version, 1)"},
+	osVersion.Name:          {Expr: "tupleElement(os_version, 2)"},
+	deviceName.Name:         {Expr: "device_name"},
+	deviceManufacturer.Name: {Expr: "device_manufacturer"},
+	deviceModel.Name:        {Expr: "device_model"},
 }}
 
-var devicesAppFiltersValues = valueSource{
-	table:       "app_filters",
-	columns:     appFiltersColumns,
-	recencyExpr: "max(end_of_month)",
+var devicesAppFiltersValues = dynamicquery.ValueSource{
+	Table:       "app_filters",
+	Columns:     appFiltersColumns,
+	RecencyExpr: "max(end_of_month)",
 }

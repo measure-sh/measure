@@ -1,20 +1,24 @@
 package filter
 
-import "slices"
+import (
+	"slices"
+
+	"backend/libs/dynamicquery"
+)
 
 // The values the error_type key takes.
 const (
-	ErrorTypeCrash          = "Crash"
-	ErrorTypeANR            = "ANR"
-	ErrorTypeHandledError   = "Handled Error"
-	ErrorTypeUnhandledError = "Unhandled Error"
-	ErrorTypeAppHang        = "App Hang"
+	ErrorTypeCrash          = dynamicquery.ErrorTypeCrash
+	ErrorTypeANR            = dynamicquery.ErrorTypeANR
+	ErrorTypeHandledError   = dynamicquery.ErrorTypeHandledError
+	ErrorTypeUnhandledError = dynamicquery.ErrorTypeUnhandledError
+	ErrorTypeAppHang        = dynamicquery.ErrorTypeAppHang
 )
 
 // The values the app_hang_state key takes.
 const (
-	AppHangStateKilled    = "Killed"
-	AppHangStateRecovered = "Recovered"
+	AppHangStateKilled    = dynamicquery.AppHangStateKilled
+	AppHangStateRecovered = dynamicquery.AppHangStateRecovered
 )
 
 // ErrorsEntity filters an app's error groups. ErrorGroupEventsEntity filters
@@ -22,19 +26,23 @@ const (
 // group holds one kind of error.
 var (
 	ErrorsEntity = Entity{
-		Name:            "errors",
-		Keys:            errorsKeys,
-		Columns:         errorEventsColumns,
-		ValueSources:    []valueSource{errorsAppFiltersValues, errorEventsValues},
-		CustomKeySource: &errorCustomKeySource,
+		Source: dynamicquery.Source{
+			Columns:         errorEventsColumns,
+			ValueSources:    []dynamicquery.ValueSource{errorsAppFiltersValues, errorEventsValues},
+			CustomKeySource: &errorCustomKeySource,
+		},
+		Name: "errors",
+		Keys: errorsKeys,
 	}
 
 	ErrorGroupEventsEntity = Entity{
-		Name:            "error_group_events",
-		Keys:            errorGroupEventsKeys,
-		Columns:         errorEventsColumns,
-		ValueSources:    []valueSource{errorsAppFiltersValues, errorEventsValues},
-		CustomKeySource: &errorCustomKeySource,
+		Source: dynamicquery.Source{
+			Columns:         errorEventsColumns,
+			ValueSources:    []dynamicquery.ValueSource{errorsAppFiltersValues, errorEventsValues},
+			CustomKeySource: &errorCustomKeySource,
+		},
+		Name: "error_group_events",
+		Keys: errorGroupEventsKeys,
 	}
 )
 
@@ -60,21 +68,10 @@ var errorEventsKeys = []Key{
 	country,
 }
 
-// Rows written before the severity column existed have it empty; there
-// handled=false means the app died. So an unhandled non-fatal error only
-// matches rows that name their severity.
 const (
-	CrashSQL        = "(type = 'exception' and (`exception.severity` = 'fatal' or (`exception.severity` = '' and `exception.handled` = false)))"
-	HandledErrorSQL = "(type = 'exception' and (`exception.severity` = 'handled' or (`exception.severity` = '' and `exception.handled` = true)))"
+	CrashSQL        = dynamicquery.CrashSQL
+	HandledErrorSQL = dynamicquery.HandledErrorSQL
 )
-
-var errorTypePredicates = map[string]string{
-	ErrorTypeCrash:          CrashSQL,
-	ErrorTypeANR:            "(type = 'anr')",
-	ErrorTypeHandledError:   HandledErrorSQL,
-	ErrorTypeUnhandledError: "(type = 'exception' and `exception.severity` = 'unhandled')",
-	ErrorTypeAppHang:        "(type = 'app_hang')",
-}
 
 var appHangStatePredicates = map[string]string{
 	AppHangStateKilled:    "(type = 'app_hang' and `app_hang.state` = 'killed')",
@@ -86,50 +83,50 @@ var memoryErrorPredicates = map[string]string{
 	"false": "not (type = 'exception' and `exception.memory_error` != '')",
 }
 
-var errorEventsColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	errorType.Name:          {kind: columnPredicates, predicates: errorTypePredicates},
-	appHangState.Name:       {kind: columnPredicates, predicates: appHangStatePredicates},
-	memoryError.Name:        {kind: columnPredicates, predicates: memoryErrorPredicates},
-	versionName.Name:        {expr: "`attribute.app_version`"},
-	versionCode.Name:        {expr: "`attribute.app_build`"},
-	patchVersion.Name:       {expr: "`attribute.patch_version`"},
-	patchID.Name:            {expr: "`attribute.patch_id`", kind: columnUUID},
-	userID.Name:             {expr: "`attribute.user_id`"},
-	osName.Name:             {expr: "`attribute.os_name`"},
-	osVersion.Name:          {expr: "`attribute.os_version`"},
-	deviceName.Name:         {expr: "`attribute.device_name`"},
-	deviceModel.Name:        {expr: "`attribute.device_model`"},
-	deviceManufacturer.Name: {expr: "`attribute.device_manufacturer`"},
-	locale.Name:             {expr: "`attribute.device_locale`"},
-	networkType.Name:        {expr: "`attribute.network_type`"},
-	networkGeneration.Name:  {expr: "`attribute.network_generation`"},
-	networkProvider.Name:    {expr: "`attribute.network_provider`"},
-	country.Name:            {expr: "`inet.country_code`"},
+var errorEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	errorType.Name:          {Kind: dynamicquery.ColumnPredicates, Predicates: dynamicquery.ErrorTypePredicates},
+	appHangState.Name:       {Kind: dynamicquery.ColumnPredicates, Predicates: appHangStatePredicates},
+	memoryError.Name:        {Kind: dynamicquery.ColumnPredicates, Predicates: memoryErrorPredicates},
+	versionName.Name:        {Expr: "`attribute.app_version`"},
+	versionCode.Name:        {Expr: "`attribute.app_build`"},
+	patchVersion.Name:       {Expr: "`attribute.patch_version`"},
+	patchID.Name:            {Expr: "`attribute.patch_id`", Kind: dynamicquery.ColumnUUID},
+	userID.Name:             {Expr: "`attribute.user_id`"},
+	osName.Name:             {Expr: "`attribute.os_name`"},
+	osVersion.Name:          {Expr: "`attribute.os_version`"},
+	deviceName.Name:         {Expr: "`attribute.device_name`"},
+	deviceModel.Name:        {Expr: "`attribute.device_model`"},
+	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
+	locale.Name:             {Expr: "`attribute.device_locale`"},
+	networkType.Name:        {Expr: "`attribute.network_type`"},
+	networkGeneration.Name:  {Expr: "`attribute.network_generation`"},
+	networkProvider.Name:    {Expr: "`attribute.network_provider`"},
+	country.Name:            {Expr: "`inet.country_code`"},
 }}
 
-var errorsAppFiltersValues = valueSource{
-	table:       "app_filters",
-	columns:     appFiltersColumns,
-	recencyExpr: "max(end_of_month)",
+var errorsAppFiltersValues = dynamicquery.ValueSource{
+	Table:       "app_filters",
+	Columns:     appFiltersColumns,
+	RecencyExpr: "max(end_of_month)",
 }
 
 // app_filters has no user id column, so it is read from events.
-var errorEventsValues = valueSource{
-	table: "events",
-	columns: &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-		userID.Name: {expr: "`attribute.user_id`"},
+var errorEventsValues = dynamicquery.ValueSource{
+	Table: "events",
+	Columns: &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+		userID.Name: {Expr: "`attribute.user_id`"},
 	}},
-	recencyExpr: "max(timestamp)",
-	timeColumn:  "timestamp",
-	extraScope:  "type in ('exception', 'anr', 'app_hang')",
+	RecencyExpr: "max(timestamp)",
+	TimeColumn:  "timestamp",
+	ExtraScope:  "type in ('exception', 'anr', 'app_hang')",
 }
 
 // Custom keys are the user-defined attributes of the error event itself.
 // Bug report rows share the table and are excluded. The events table names
 // its id column id, not event_id.
-var errorCustomKeySource = customKeySource{
-	table:        "user_def_attrs",
-	idColumn:     "event_id",
-	entityColumn: "id",
-	extraScope:   "bug_report = false",
+var errorCustomKeySource = dynamicquery.CustomKeySource{
+	Table:        "user_def_attrs",
+	IDColumn:     "event_id",
+	EntityColumn: "id",
+	ExtraScope:   "bug_report = false",
 }

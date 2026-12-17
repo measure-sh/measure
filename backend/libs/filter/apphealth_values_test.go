@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -63,9 +64,9 @@ func TestAppHealthValues(t *testing.T) {
 
 	byName := IndexKeysByName(AppHealthEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) []string {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) []string {
 		t.Helper()
-		valueList, err := AppHealthEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := AppHealthEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -77,19 +78,19 @@ func TestAppHealthValues(t *testing.T) {
 	}
 
 	t.Run("version names come from the rollup, once each, newest first", func(t *testing.T) {
-		if got := list(t, "version_name", ValueRequest{}); len(got) != 2 || got[0] != "1.2.0" || got[1] != "1.1.0" {
+		if got := list(t, "version_name", dynamicquery.ValueRequest{}); len(got) != 2 || got[0] != "1.2.0" || got[1] != "1.1.0" {
 			t.Errorf("want [1.2.0 1.1.0], got %v", got)
 		}
 	})
 
 	t.Run("version codes are read from the version tuple, newest first", func(t *testing.T) {
-		if got := list(t, "version_code", ValueRequest{}); len(got) != 2 || got[0] != "120" || got[1] != "110" {
+		if got := list(t, "version_code", dynamicquery.ValueRequest{}); len(got) != 2 || got[0] != "120" || got[1] != "110" {
 			t.Errorf("want [120 110], got %v", got)
 		}
 	})
 
 	t.Run("another app's events stay out", func(t *testing.T) {
-		for _, text := range list(t, "version_name", ValueRequest{}) {
+		for _, text := range list(t, "version_name", dynamicquery.ValueRequest{}) {
 			if text == "9.0.0" {
 				t.Error("want the other app's version left out")
 			}
@@ -97,7 +98,7 @@ func TestAppHealthValues(t *testing.T) {
 	})
 
 	t.Run("typing narrows the list", func(t *testing.T) {
-		if got := list(t, "version_name", ValueRequest{Search: "1.2"}); len(got) != 1 || got[0] != "1.2.0" {
+		if got := list(t, "version_name", dynamicquery.ValueRequest{Search: "1.2"}); len(got) != 1 || got[0] != "1.2.0" {
 			t.Errorf("want [1.2.0], got %v", got)
 		}
 	})

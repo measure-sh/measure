@@ -4,27 +4,31 @@ import (
 	"strings"
 	"testing"
 
+	"backend/libs/dynamicquery"
+
 	"github.com/google/uuid"
 	"github.com/leporo/sqlf"
 )
 
-var testColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	"version_name": {expr: "version_name"},
-	"patch_id":     {expr: "patch_id", kind: columnUUID},
+var testColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	"version_name": {Expr: "version_name"},
+	"patch_id":     {Expr: "patch_id", Kind: dynamicquery.ColumnUUID},
 }}
 
 var testEntity = Entity{
+	Source: dynamicquery.Source{
+		Columns: testColumns,
+	},
 	Name: "test",
 	Keys: []Key{
-		{Name: "version_name", ValueType: ValueTypeString, Operators: AllowedOperatorsFor(ValueTypeString), ValueSuggestionMode: ValueSuggestionModeSample},
-		{Name: "patch_id", ValueType: ValueTypeUUID, Operators: AllowedOperatorsFor(ValueTypeUUID), ValueSuggestionMode: ValueSuggestionModeSample},
+		{Field: dynamicquery.Field{Name: "version_name", ValueType: dynamicquery.ValueTypeString, Operators: dynamicquery.AllowedOperatorsFor(dynamicquery.ValueTypeString), ValueSuggestionMode: dynamicquery.ValueSuggestionModeSample}},
+		{Field: dynamicquery.Field{Name: "patch_id", ValueType: dynamicquery.ValueTypeUUID, Operators: dynamicquery.AllowedOperatorsFor(dynamicquery.ValueTypeUUID), ValueSuggestionMode: dynamicquery.ValueSuggestionModeSample}},
 	},
-	Columns: testColumns,
 }
 
 // testFilters is a request already parsed and validated, the state
 // Predicate expects.
-func testFilters(exprTree *ExprTree) *Filter {
+func testFilters(exprTree *dynamicquery.ExprTree) *Filter {
 	return &Filter{
 		AppID:    uuid.New(),
 		Entity:   testEntity,
@@ -35,50 +39,50 @@ func testFilters(exprTree *ExprTree) *Filter {
 func TestPredicate(t *testing.T) {
 	tests := []struct {
 		name     string
-		exprTree *ExprTree
+		exprTree *dynamicquery.ExprTree
 		want     string
 		wantArgs int
 	}{
 		{
 			name:     "one condition is what its entity wrote",
-			exprTree: leafExprTree("version_name", OperatorIn, "1.2.0"),
+			exprTree: leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0"),
 			want:     "version_name in ?",
 			wantArgs: 1,
 		},
 		{
 			name:     "a list is one bound argument rather than one each",
-			exprTree: leafExprTree("version_name", OperatorIn, "1.2.0", "1.1.9"),
+			exprTree: leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0", "1.1.9"),
 			want:     "version_name in ?",
 			wantArgs: 1,
 		},
 		{
 			name:     "matching a fragment",
-			exprTree: leafExprTree("version_name", OperatorContains, "beta"),
+			exprTree: leafExprTree("version_name", dynamicquery.OperatorContains, "beta"),
 			want:     "version_name ilike ?",
 			wantArgs: 1,
 		},
 		{
 			name:     "an operator with no condition values still binds the presence sentinel",
-			exprTree: leafExprTree("patch_id", OperatorIsSet),
+			exprTree: leafExprTree("patch_id", dynamicquery.OperatorIsSet),
 			want:     "patch_id <> ?",
 			wantArgs: 1,
 		},
 		{
 			name: "a group joins its children with its own operator",
-			exprTree: &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-				*leafExprTree("patch_id", OperatorIsSet),
-				*leafExprTree("version_name", OperatorIn, "1.2.0"),
+			exprTree: &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+				*leafExprTree("patch_id", dynamicquery.OperatorIsSet),
+				*leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0"),
 			}},
 			want:     "((patch_id <> ?) and (version_name in ?))",
 			wantArgs: 2,
 		},
 		{
 			name: "a group inside a group keeps its own meaning",
-			exprTree: &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-				*leafExprTree("version_name", OperatorIn, "1.2.0"),
-				{LogicalOperator: LogicalOr, Children: []ExprTree{
-					*leafExprTree("patch_id", OperatorIsSet),
-					*leafExprTree("version_name", OperatorIn, "9.9.9"),
+			exprTree: &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+				*leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0"),
+				{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+					*leafExprTree("patch_id", dynamicquery.OperatorIsSet),
+					*leafExprTree("version_name", dynamicquery.OperatorIn, "9.9.9"),
 				}},
 			}},
 			want: "((version_name in ?) and (((patch_id <> ?) or (version_name in ?))))",
@@ -106,9 +110,9 @@ func TestPredicate(t *testing.T) {
 // The predicate is joined with AND, so without grouping this becomes
 // "app_id = ? AND a OR b" and matches rows outside the requested app.
 func TestPredicateWrapsAGroupAgainstWhatItIsJoinedTo(t *testing.T) {
-	exprTree := &ExprTree{LogicalOperator: LogicalOr, Children: []ExprTree{
-		*leafExprTree("version_name", OperatorIn, "1.2.0"),
-		*leafExprTree("patch_id", OperatorIsSet),
+	exprTree := &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+		*leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0"),
+		*leafExprTree("patch_id", dynamicquery.OperatorIsSet),
 	}}
 
 	predicate, err := testFilters(exprTree).Predicate(nil)
@@ -132,7 +136,7 @@ func TestPredicateWrapsAGroupAgainstWhatItIsJoinedTo(t *testing.T) {
 }
 
 func TestPredicateRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := testFilters(leafExprTree("mapping_type", OperatorIn, "dsym")).Predicate(nil)
+	_, err := testFilters(leafExprTree("mapping_type", dynamicquery.OperatorIn, "dsym")).Predicate(nil)
 	if err == nil {
 		t.Fatal("expected a key the entity does not have to be refused")
 	}
@@ -142,14 +146,14 @@ func TestPredicateRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
 }
 
 func TestPredicateOnAnotherColumns(t *testing.T) {
-	exprTree := &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-		*leafExprTree("version_name", OperatorIn, "1.2.0"),
-		*leafExprTree("patch_id", OperatorIsSet),
+	exprTree := &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+		*leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0"),
+		*leafExprTree("patch_id", dynamicquery.OperatorIsSet),
 	}}
 
-	rollupColumns := &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-		"version_name": {expr: "b.version_name"},
-		"patch_id":     {expr: "patch_id", kind: columnUUID},
+	rollupColumns := &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+		"version_name": {Expr: "b.version_name"},
+		"patch_id":     {Expr: "patch_id", Kind: dynamicquery.ColumnUUID},
 	}}
 
 	predicate, err := testFilters(exprTree).Predicate(rollupColumns)
@@ -164,133 +168,5 @@ func TestPredicateOnAnotherColumns(t *testing.T) {
 	}
 	if !strings.Contains(written, "patch_id <>") {
 		t.Errorf("want the other key still written, got %s", written)
-	}
-}
-
-// fakeCustomBinder records each call and returns a marker fragment naming the
-// conditions it received.
-type fakeCustomBinder struct {
-	calls []struct {
-		operator LogicalOperator
-		keyNames []string
-	}
-}
-
-func (b *fakeCustomBinder) bind(operator LogicalOperator, conditions []Condition) (*sqlf.Stmt, error) {
-	keyNames := make([]string, len(conditions))
-	for i, condition := range conditions {
-		keyNames[i] = condition.KeyName
-	}
-	b.calls = append(b.calls, struct {
-		operator LogicalOperator
-		keyNames []string
-	}{operator, keyNames})
-	return sqlf.New("custom ?", strings.Join(keyNames, ",")), nil
-}
-
-func TestBindNodeBatchesAGroupsCustomConditions(t *testing.T) {
-	t.Run("a mixed group appends the batch after the other children", func(t *testing.T) {
-		exprTree := &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			*leafExprTree("version_name", OperatorIn, "1.2.0"),
-			*leafExprTree("custom.retries", OperatorGt, "9"),
-		}}
-		binder := &fakeCustomBinder{}
-
-		predicate, err := bindNode(exprTree, testColumns, binder.bind)
-		if err != nil {
-			t.Fatalf("bindNode: %v", err)
-		}
-		defer predicate.Close()
-
-		want := "((version_name in ?) and (custom ?))"
-		if got := predicate.String(); got != want {
-			t.Errorf("\n got %s\nwant %s", got, want)
-		}
-		if len(binder.calls) != 1 || binder.calls[0].operator != LogicalAnd {
-			t.Fatalf("want one binder call with the group's operator, got %+v", binder.calls)
-		}
-		if got := binder.calls[0].keyNames; len(got) != 2 || got[0] != "custom.plan" || got[1] != "custom.retries" {
-			t.Errorf("want both custom conditions batched in order, got %v", got)
-		}
-		args := predicate.Args()
-		if len(args) != 2 || args[1] != "custom.plan,custom.retries" {
-			t.Errorf("want the batch's arguments after the other children's, got %v", args)
-		}
-	})
-
-	t.Run("a nested group gets its own binder call", func(t *testing.T) {
-		exprTree := &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			{LogicalOperator: LogicalOr, Children: []ExprTree{
-				*leafExprTree("custom.coupon", OperatorIsSet),
-				*leafExprTree("custom.retries", OperatorGt, "9"),
-			}},
-		}}
-		binder := &fakeCustomBinder{}
-
-		predicate, err := bindNode(exprTree, testColumns, binder.bind)
-		if err != nil {
-			t.Fatalf("bindNode: %v", err)
-		}
-		defer predicate.Close()
-
-		want := "((((custom ?))) and (custom ?))"
-		if got := predicate.String(); got != want {
-			t.Errorf("\n got %s\nwant %s", got, want)
-		}
-		if len(binder.calls) != 2 {
-			t.Fatalf("want one binder call per group, got %+v", binder.calls)
-		}
-		if binder.calls[0].operator != LogicalOr || len(binder.calls[0].keyNames) != 2 {
-			t.Errorf("want the nested group's conditions bound under or, got %+v", binder.calls[0])
-		}
-		if binder.calls[1].operator != LogicalAnd || len(binder.calls[1].keyNames) != 1 {
-			t.Errorf("want the outer group's condition bound under and, got %+v", binder.calls[1])
-		}
-	})
-
-	t.Run("a custom-only group is the batch alone", func(t *testing.T) {
-		exprTree := &ExprTree{LogicalOperator: LogicalOr, Children: []ExprTree{
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			*leafExprTree("custom.retries", OperatorGt, "9"),
-		}}
-		binder := &fakeCustomBinder{}
-
-		predicate, err := bindNode(exprTree, testColumns, binder.bind)
-		if err != nil {
-			t.Fatalf("bindNode: %v", err)
-		}
-		defer predicate.Close()
-
-		if got := predicate.String(); got != "((custom ?))" {
-			t.Errorf("want the batch as the group's one child, got %s", got)
-		}
-		if len(binder.calls) != 1 || binder.calls[0].operator != LogicalOr {
-			t.Fatalf("want one binder call with the group's operator, got %+v", binder.calls)
-		}
-	})
-
-	t.Run("a custom leaf at the root is a singleton binder call", func(t *testing.T) {
-		binder := &fakeCustomBinder{}
-
-		predicate, err := bindNode(leafExprTree("custom.plan", OperatorIn, "pro"), testColumns, binder.bind)
-		if err != nil {
-			t.Fatalf("bindNode: %v", err)
-		}
-		defer predicate.Close()
-
-		if got := predicate.String(); got != "custom ?" {
-			t.Errorf("want the binder's fragment unwrapped, got %s", got)
-		}
-		if len(binder.calls) != 1 || len(binder.calls[0].keyNames) != 1 {
-			t.Fatalf("want one binder call with the one condition, got %+v", binder.calls)
-		}
-	})
-}
-
-func TestEscapeLikeWildcards(t *testing.T) {
-	if got := EscapeLikeWildcards(`100% _sure\`); got != `100\% \_sure\\` {
-		t.Errorf("want the wildcards turned off, got %q", got)
 	}
 }

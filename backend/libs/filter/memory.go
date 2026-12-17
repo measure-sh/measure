@@ -1,12 +1,17 @@
 package filter
 
-import "backend/libs/devicememory"
+import (
+	"backend/libs/devicememory"
+	"backend/libs/dynamicquery"
+)
 
 var MemoryEntity = Entity{
-	Name:         "memory",
-	Keys:         memoryKeys,
-	Columns:      memoryEventsColumns,
-	ValueSources: []valueSource{memoryFixedKeyValues},
+	Source: dynamicquery.Source{
+		Columns:      memoryEventsColumns,
+		ValueSources: []dynamicquery.ValueSource{memoryFixedKeyValues},
+	},
+	Name: "memory",
+	Keys: memoryKeys,
 }
 
 var memoryKeys = []Key{
@@ -23,24 +28,24 @@ var memoryKeys = []Key{
 	deviceTotalMemory,
 }
 
-var memoryEventsColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	appState.Name:           {kind: columnPredicates, predicates: appStatePredicates},
-	versionName.Name:        {expr: "`attribute.app_version`"},
-	versionCode.Name:        {expr: "`attribute.app_build`"},
-	patchVersion.Name:       {expr: "`attribute.patch_version`"},
-	patchID.Name:            {expr: "`attribute.patch_id`", kind: columnUUID},
-	osName.Name:             {expr: "`attribute.os_name`"},
-	osVersion.Name:          {expr: "`attribute.os_version`"},
-	deviceName.Name:         {expr: "`attribute.device_name`"},
-	deviceModel.Name:        {expr: "`attribute.device_model`"},
-	deviceManufacturer.Name: {expr: "`attribute.device_manufacturer`"},
-	deviceTotalMemory.Name:  {kind: columnPredicates, predicates: devicememory.Predicates("if(type = 'memory_usage_absolute', `memory_usage_absolute.max_memory`, `attribute.device_total_memory`)")},
+var memoryEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	appState.Name:           {Kind: dynamicquery.ColumnPredicates, Predicates: appStatePredicates},
+	versionName.Name:        {Expr: "`attribute.app_version`"},
+	versionCode.Name:        {Expr: "`attribute.app_build`"},
+	patchVersion.Name:       {Expr: "`attribute.patch_version`"},
+	patchID.Name:            {Expr: "`attribute.patch_id`", Kind: dynamicquery.ColumnUUID},
+	osName.Name:             {Expr: "`attribute.os_name`"},
+	osVersion.Name:          {Expr: "`attribute.os_version`"},
+	deviceName.Name:         {Expr: "`attribute.device_name`"},
+	deviceModel.Name:        {Expr: "`attribute.device_model`"},
+	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
+	deviceTotalMemory.Name:  {Kind: dynamicquery.ColumnPredicates, Predicates: devicememory.Predicates("if(type = 'memory_usage_absolute', `memory_usage_absolute.max_memory`, `attribute.device_total_memory`)")},
 }}
 
-var memoryFixedKeyValues = valueSource{
-	table:       "app_filters",
-	columns:     appFiltersColumns,
-	recencyExpr: "max(end_of_month)",
+var memoryFixedKeyValues = dynamicquery.ValueSource{
+	Table:       "app_filters",
+	Columns:     appFiltersColumns,
+	RecencyExpr: "max(end_of_month)",
 }
 
 // App state filters Android readings only. iOS readings always pass.

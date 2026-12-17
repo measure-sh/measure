@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -69,9 +70,9 @@ func TestErrorValues(t *testing.T) {
 
 	byName := IndexKeysByName(ErrorsEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) []string {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) []string {
 		t.Helper()
-		valueList, err := ErrorsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := ErrorsEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -83,7 +84,7 @@ func TestErrorValues(t *testing.T) {
 	}
 
 	t.Run("version names come from the rollup, once each", func(t *testing.T) {
-		got := list(t, "version_name", ValueRequest{})
+		got := list(t, "version_name", dynamicquery.ValueRequest{})
 		slices.Sort(got)
 		if !slices.Equal(got, []string{"1.0.0", "1.1.0", "1.2.0"}) {
 			t.Errorf("want the app's three versions, got %v", got)
@@ -91,49 +92,49 @@ func TestErrorValues(t *testing.T) {
 	})
 
 	t.Run("device attributes come from the rollup", func(t *testing.T) {
-		if got := list(t, "device_name", ValueRequest{}); !slices.Equal(got, []string{"pixel"}) {
+		if got := list(t, "device_name", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{"pixel"}) {
 			t.Errorf("want [pixel], got %v", got)
 		}
-		if got := list(t, "country", ValueRequest{}); !slices.Equal(got, []string{"US"}) {
+		if got := list(t, "country", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{"US"}) {
 			t.Errorf("want [US], got %v", got)
 		}
 	})
 
 	t.Run("patch values leave out the errors without a patch", func(t *testing.T) {
-		if got := list(t, "patch_id", ValueRequest{}); !slices.Equal(got, []string{patchID.String()}) {
+		if got := list(t, "patch_id", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{patchID.String()}) {
 			t.Errorf("want the one patch id, got %v", got)
 		}
-		if got := list(t, "patch_version", ValueRequest{}); !slices.Equal(got, []string{"1.2.0-patch.3"}) {
+		if got := list(t, "patch_version", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{"1.2.0-patch.3"}) {
 			t.Errorf("want the one patch version, got %v", got)
 		}
 	})
 
 	t.Run("user ids come from the error events, most recent first", func(t *testing.T) {
-		if got := list(t, "user_id", ValueRequest{}); !slices.Equal(got, []string{"zoe", "ana"}) {
+		if got := list(t, "user_id", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{"zoe", "ana"}) {
 			t.Errorf("want [zoe ana], got %v", got)
 		}
 	})
 
 	t.Run("a user id seen only outside an error is not suggested", func(t *testing.T) {
-		if got := list(t, "user_id", ValueRequest{Search: "browsing"}); len(got) != 0 {
+		if got := list(t, "user_id", dynamicquery.ValueRequest{Search: "browsing"}); len(got) != 0 {
 			t.Errorf("want no user ids, got %v", got)
 		}
 	})
 
 	t.Run("typing narrows the user ids", func(t *testing.T) {
-		if got := list(t, "user_id", ValueRequest{Search: "an"}); !slices.Equal(got, []string{"ana"}) {
+		if got := list(t, "user_id", dynamicquery.ValueRequest{Search: "an"}); !slices.Equal(got, []string{"ana"}) {
 			t.Errorf("want [ana], got %v", got)
 		}
 	})
 
 	t.Run("another app's errors stay out", func(t *testing.T) {
-		if got := list(t, "user_id", ValueRequest{}); slices.Contains(got, "other") {
+		if got := list(t, "user_id", dynamicquery.ValueRequest{}); slices.Contains(got, "other") {
 			t.Errorf("want the other app's user id left out, got %v", got)
 		}
 	})
 
 	t.Run("the error type is the key's own value list, with no table read", func(t *testing.T) {
-		valueList, err := ErrorsEntity.SuggestKeyValues(ctx, nil, nil, teamID, appID, byName["error_type"], ValueRequest{})
+		valueList, err := ErrorsEntity.SuggestValues(ctx, nil, nil, teamID, appID, byName["error_type"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch error_type values: %v", err)
 		}

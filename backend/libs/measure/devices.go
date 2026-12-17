@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"backend/libs/chquery"
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 
@@ -98,7 +99,7 @@ type DeviceSessionsPlotPoint struct {
 	SessionCount       uint64 `json:"session_count"`
 }
 
-func applyDevicesPredicate(stmt *sqlf.Stmt, flt *filter.Filter, columns *filter.Columns) error {
+func applyDevicesPredicate(stmt *sqlf.Stmt, flt *filter.Filter, columns *dynamicquery.Columns) error {
 	if !flt.HasFilterExpr() {
 		return nil
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"backend/libs/chquery"
+	"backend/libs/dynamicquery"
 	"backend/libs/logcomment"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
@@ -61,7 +62,7 @@ type Filter struct {
 	// it. ExprTree is the same expression parsed.
 	FilterExpr string `form:"filter_expr"`
 
-	ExprTree *ExprTree
+	ExprTree *dynamicquery.ExprTree
 
 	// SamplePercent is the percent of the app's installations that a sampled
 	// query reads. Zero lets the query select its own sample. A query that
@@ -108,19 +109,19 @@ func (flt *Filter) NeedsWholeGroup() bool {
 	return needsWholeGroup(flt.ExprTree)
 }
 
-func needsWholeGroup(node *ExprTree) bool {
+func needsWholeGroup(node *dynamicquery.ExprTree) bool {
 	if !node.IsGroup() {
 		switch node.Condition.Operator {
-		case OperatorNotIn, OperatorNotContains, OperatorIsNotSet:
+		case dynamicquery.OperatorNotIn, dynamicquery.OperatorNotContains, dynamicquery.OperatorIsNotSet:
 			return true
 		}
 		return false
 	}
 
-	if node.LogicalOperator == LogicalAnd && len(node.Children) > 1 {
+	if node.LogicalOperator == dynamicquery.LogicalAnd && len(node.Children) > 1 {
 		return true
 	}
-	return slices.ContainsFunc(node.Children, func(child ExprTree) bool {
+	return slices.ContainsFunc(node.Children, func(child dynamicquery.ExprTree) bool {
 		return needsWholeGroup(&child)
 	})
 }
@@ -203,7 +204,7 @@ func (flt *Filter) Validate() error {
 		return errors.New("Filter entity is not set")
 	}
 
-	return ValidateFilterExpr(flt.ExprTree, IndexKeysByName(flt.Entity.Keys))
+	return dynamicquery.ValidateFilterExpr(flt.ExprTree, keyFields(flt.Entity.Keys))
 }
 
 // WithFilterQuerySettings tags each ClickHouse query with a name using the

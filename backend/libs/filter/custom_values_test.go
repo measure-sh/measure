@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -42,10 +43,10 @@ func seedSpanUDAttrs(ctx context.Context, t *testing.T) (teamID, appID, otherApp
 	return teamID, appID, otherAppID
 }
 
-func customKeyNames(keys []Key) []string {
-	names := make([]string, len(keys))
-	for i, key := range keys {
-		names[i] = key.Name
+func fieldNames(fields []dynamicquery.Field) []string {
+	names := make([]string, len(fields))
+	for i, field := range fields {
+		names[i] = field.Name
 	}
 	return names
 }
@@ -55,7 +56,7 @@ func TestFetchSpanCustomKeys(t *testing.T) {
 	teamID, appID, _ := seedSpanUDAttrs(ctx, t)
 
 	t.Run("every key comes back ordered by name", func(t *testing.T) {
-		keys, truncated, err := SpansEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "", CustomKeyLimit)
+		keys, truncated, err := SpansEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "", dynamicquery.CustomKeyLimit)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
@@ -64,7 +65,7 @@ func TestFetchSpanCustomKeys(t *testing.T) {
 		}
 
 		want := []string{"custom.flag", "custom.is_premium", "custom.plan", "custom.ratio", "custom.retries"}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != len(want) {
 			t.Fatalf("want %v, got %v", want, got)
 		}
@@ -76,70 +77,70 @@ func TestFetchSpanCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a listing past the limit reports truncation", func(t *testing.T) {
-		keys, truncated, err := SpansEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "", 2)
+		keys, truncated, err := SpansEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "", 2)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
 		if !truncated {
 			t.Error("want the listing marked truncated")
 		}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != 2 || got[0] != "custom.flag" || got[1] != "custom.is_premium" {
 			t.Errorf("want the first two keys by name, got %v", got)
 		}
 	})
 
 	t.Run("search matches attribute names regardless of case", func(t *testing.T) {
-		keys, truncated, err := SpansEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "RE", CustomKeyLimit)
+		keys, truncated, err := SpansEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "RE", dynamicquery.CustomKeyLimit)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
 		if truncated {
 			t.Error("want both matching keys in the list")
 		}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != 2 || got[0] != "custom.is_premium" || got[1] != "custom.retries" {
 			t.Errorf("want is_premium and retries, got %v", got)
 		}
 	})
 
 	t.Run("search filters keys before applying the limit", func(t *testing.T) {
-		keys, truncated, err := SpansEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "r", 2)
+		keys, truncated, err := SpansEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "r", 2)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
 		if !truncated {
 			t.Error("want the list truncated after three matches")
 		}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != 2 || got[0] != "custom.is_premium" || got[1] != "custom.ratio" {
 			t.Errorf("want the first two matching keys by name, got %v", got)
 		}
 	})
 
 	t.Run("search treats wildcard characters as plain text", func(t *testing.T) {
-		keys, _, err := SpansEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "_", CustomKeyLimit)
+		keys, _, err := SpansEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "_", dynamicquery.CustomKeyLimit)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != 1 || got[0] != "custom.is_premium" {
 			t.Errorf("want only the key whose name contains an underscore, got %v", got)
 		}
 	})
 
 	t.Run("each key carries its stored type", func(t *testing.T) {
-		keys, _, err := SpansEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "", CustomKeyLimit)
+		keys, _, err := SpansEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "", dynamicquery.CustomKeyLimit)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
 
-		byName := IndexKeysByName(keys)
-		wantTypes := map[string]ValueType{
-			"custom.plan":       ValueTypeString,
-			"custom.is_premium": ValueTypeBool,
-			"custom.retries":    ValueTypeInt64,
-			"custom.ratio":      ValueTypeFloat64,
+		byName := dynamicquery.IndexFieldsByName(keys)
+		wantTypes := map[string]dynamicquery.ValueType{
+			"custom.plan":       dynamicquery.ValueTypeString,
+			"custom.is_premium": dynamicquery.ValueTypeBool,
+			"custom.retries":    dynamicquery.ValueTypeInt64,
+			"custom.ratio":      dynamicquery.ValueTypeFloat64,
 		}
 		for name, want := range wantTypes {
 			if got := byName[name].ValueType; got != want {
@@ -180,8 +181,8 @@ func TestListKeysResolvesRequestedNames(t *testing.T) {
 		if !found {
 			t.Fatal("want the requested key appended")
 		}
-		if key.ValueType != ValueTypeInt64 {
-			t.Errorf("want type %q, got %q", ValueTypeInt64, key.ValueType)
+		if key.ValueType != dynamicquery.ValueTypeInt64 {
+			t.Errorf("want type %q, got %q", dynamicquery.ValueTypeInt64, key.ValueType)
 		}
 	})
 
@@ -230,32 +231,32 @@ func TestFetchSpanCustomKeysByName(t *testing.T) {
 	teamID, appID, _ := seedSpanUDAttrs(ctx, t)
 
 	t.Run("only the requested names come back", func(t *testing.T) {
-		keys, err := SpansEntity.CustomKeySource.fetchKeysByName(ctx, chConn, teamID, appID, []string{"plan", "retries", "nope"})
+		keys, err := SpansEntity.CustomKeySource.FetchFieldsByName(ctx, chConn, teamID, appID, []string{"plan", "retries", "nope"})
 		if err != nil {
 			t.Fatalf("fetch custom keys by name: %v", err)
 		}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != 2 || got[0] != "custom.plan" || got[1] != "custom.retries" {
 			t.Errorf("want [custom.plan custom.retries], got %v", got)
 		}
 	})
 
 	t.Run("no names read nothing", func(t *testing.T) {
-		keys, err := SpansEntity.CustomKeySource.fetchKeysByName(ctx, chConn, teamID, appID, nil)
+		keys, err := SpansEntity.CustomKeySource.FetchFieldsByName(ctx, chConn, teamID, appID, nil)
 		if err != nil {
 			t.Fatalf("fetch custom keys by name: %v", err)
 		}
 		if len(keys) != 0 {
-			t.Errorf("want no keys, got %v", customKeyNames(keys))
+			t.Errorf("want no keys, got %v", fieldNames(keys))
 		}
 	})
 
 	t.Run("a key written under two types offers the last one", func(t *testing.T) {
-		keys, err := SpansEntity.CustomKeySource.fetchKeysByName(ctx, chConn, teamID, appID, []string{"flag"})
+		keys, err := SpansEntity.CustomKeySource.FetchFieldsByName(ctx, chConn, teamID, appID, []string{"flag"})
 		if err != nil {
 			t.Fatalf("fetch custom keys by name: %v", err)
 		}
-		if len(keys) != 1 || keys[0].ValueType != ValueTypeBool {
+		if len(keys) != 1 || keys[0].ValueType != dynamicquery.ValueTypeBool {
 			t.Errorf("want one bool key, got %v", keys)
 		}
 	})
@@ -265,9 +266,9 @@ func TestCustomSpanKeyValues(t *testing.T) {
 	ctx := context.Background()
 	teamID, appID, otherAppID := seedSpanUDAttrs(ctx, t)
 
-	list := func(t *testing.T, key Key, valueRequest ValueRequest) ([]string, bool) {
+	list := func(t *testing.T, key Key, valueRequest dynamicquery.ValueRequest) ([]string, bool) {
 		t.Helper()
-		valueList, err := SpansEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, key, valueRequest)
+		valueList, err := SpansEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, key.Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -278,10 +279,10 @@ func TestCustomSpanKeyValues(t *testing.T) {
 		return texts, valueList.Truncated
 	}
 
-	plan := CustomKey("plan", ValueTypeString)
+	plan := CustomKey("plan", dynamicquery.ValueTypeString)
 
 	t.Run("string values come back most recently written first", func(t *testing.T) {
-		got, truncated := list(t, plan, ValueRequest{})
+		got, truncated := list(t, plan, dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want the whole list for two values")
 		}
@@ -291,14 +292,14 @@ func TestCustomSpanKeyValues(t *testing.T) {
 	})
 
 	t.Run("a value last written more than 30 days ago stays out", func(t *testing.T) {
-		got, _ := list(t, plan, ValueRequest{Search: "legacy"})
+		got, _ := list(t, plan, dynamicquery.ValueRequest{Search: "legacy"})
 		if len(got) != 0 {
 			t.Errorf("want no values, got %v", got)
 		}
 	})
 
 	t.Run("an empty stored value stays out", func(t *testing.T) {
-		got, _ := list(t, plan, ValueRequest{})
+		got, _ := list(t, plan, dynamicquery.ValueRequest{})
 		for _, text := range got {
 			if text == "" {
 				t.Error("want empty values left out of the list")
@@ -307,14 +308,14 @@ func TestCustomSpanKeyValues(t *testing.T) {
 	})
 
 	t.Run("search narrows the list", func(t *testing.T) {
-		got, _ := list(t, plan, ValueRequest{Search: "fr"})
+		got, _ := list(t, plan, dynamicquery.ValueRequest{Search: "fr"})
 		if len(got) != 1 || got[0] != "free" {
 			t.Errorf("want [free], got %v", got)
 		}
 	})
 
 	t.Run("a list past the limit reports truncation", func(t *testing.T) {
-		got, truncated := list(t, plan, ValueRequest{Limit: 1})
+		got, truncated := list(t, plan, dynamicquery.ValueRequest{Limit: 1})
 		if !truncated {
 			t.Error("want the list marked truncated")
 		}
@@ -324,13 +325,13 @@ func TestCustomSpanKeyValues(t *testing.T) {
 	})
 
 	t.Run("another app's values stay out", func(t *testing.T) {
-		got, _ := list(t, plan, ValueRequest{})
+		got, _ := list(t, plan, dynamicquery.ValueRequest{})
 		for _, text := range got {
 			if text == "enterprise" {
 				t.Error("want another app's value out of this app's list")
 			}
 		}
-		valueList, err := SpansEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, otherAppID, plan, ValueRequest{})
+		valueList, err := SpansEntity.SuggestValues(ctx, pgPool, chConn, teamID, otherAppID, plan.Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -340,14 +341,14 @@ func TestCustomSpanKeyValues(t *testing.T) {
 	})
 
 	t.Run("a bool key lists its fixed set", func(t *testing.T) {
-		got, _ := list(t, CustomKey("is_premium", ValueTypeBool), ValueRequest{})
+		got, _ := list(t, CustomKey("is_premium", dynamicquery.ValueTypeBool), dynamicquery.ValueRequest{})
 		if len(got) != 2 || got[0] != "true" || got[1] != "false" {
 			t.Errorf("want [true false], got %v", got)
 		}
 	})
 
 	t.Run("a number key takes typed-in values only", func(t *testing.T) {
-		_, err := SpansEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, CustomKey("retries", ValueTypeInt64), ValueRequest{})
+		_, err := SpansEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, CustomKey("retries", dynamicquery.ValueTypeInt64).Field, dynamicquery.ValueRequest{})
 		if err == nil {
 			t.Error("want a number key's value list refused")
 		}

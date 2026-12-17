@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"backend/libs/artdump"
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/testinfra"
@@ -172,7 +173,7 @@ func TestSessionSearchFindsADumpOnlyANR(t *testing.T) {
 	search := func(t *testing.T, keyword string) []uuid.UUID {
 		t.Helper()
 		flt := dumpANRFilter(teamID, appID, filter.SessionsEntity, ts)
-		exprTree := leaf("session_error_text", filter.OperatorContains, keyword)
+		exprTree := leaf("session_error_text", dynamicquery.OperatorContains, keyword)
 		flt.ExprTree = &exprTree
 
 		sessions, _, _, err := App{ID: &appID, TeamId: teamID}.GetSessionsWithFilter(ctx, deps.RchPool, flt)

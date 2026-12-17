@@ -1,10 +1,12 @@
-package filter
+package dynamicquery
 
 import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/leporo/sqlf"
 )
 
@@ -29,7 +31,7 @@ type customConditionMatch struct {
 
 // Values are stored as text, so numeric comparisons cast them to the key's
 // type.
-func matchCustomCondition(key Key, condition Condition) (customConditionMatch, error) {
+func matchCustomCondition(key Field, condition Condition) (customConditionMatch, error) {
 	rawName := strings.TrimPrefix(key.Name, CustomKeyPrefix)
 	storedType := string(key.ValueType)
 
@@ -121,30 +123,43 @@ func matchCustomCondition(key Key, condition Condition) (customConditionMatch, e
 	return customConditionMatch{}, fmt.Errorf("Key %q cannot be filtered with %q", condition.KeyName, condition.Operator)
 }
 
-type customBinder struct {
-	source     customKeySource
-	scope      customKeyScope
-	keysByName map[string]Key
+// CustomKeyScope is the request context a custom-field binding queries with.
+// The version lists mirror app version conditions already present in the
+// filter. A custom field binding may use it to reduce scans.
+type CustomKeyScope struct {
+	TeamID       uuid.UUID
+	AppID        uuid.UUID
+	From         time.Time
+	To           time.Time
+	VersionNames [][]string
+	VersionCodes [][]string
+}
+
+// CustomBinder binds the conditions on the custom fields of Source.
+type CustomBinder struct {
+	Source       CustomKeySource
+	Scope        CustomKeyScope
+	FieldsByName map[string]Field
 }
 
 const customAttrScope = " where team_id = toUUID(?) and app_id = toUUID(?)" +
 	" and timestamp >= ? and timestamp <= ?"
 
-// Every membership subquery scans only the rows its entity owns.
-func (b *customBinder) scopeSQL() string {
-	if b.source.extraScope == "" {
+// Every membership subquery scans only the rows its subject owns.
+func (b *CustomBinder) scopeSQL() string {
+	if b.Source.ExtraScope == "" {
 		return customAttrScope
 	}
-	return customAttrScope + " and " + b.source.extraScope
+	return customAttrScope + " and " + b.Source.ExtraScope
 }
 
-// bind turns one group's conditions on the source's custom keys into a
+// Bind turns one group's conditions on the source's custom keys into a
 // membership subquery. Multiple conditions are evaluated with countIf over
 // one grouped query, so the attribute table is scanned once for the group.
-func (b *customBinder) bind(operator LogicalOperator, conditions []Condition) (*sqlf.Stmt, error) {
+func (b *CustomBinder) Bind(operator LogicalOperator, conditions []Condition) (*sqlf.Stmt, error) {
 	matches := make([]customConditionMatch, len(conditions))
 	for i, condition := range conditions {
-		key, found := b.keysByName[condition.KeyName]
+		key, found := b.FieldsByName[condition.KeyName]
 		if !found {
 			return nil, fmt.Errorf("%w: %q", ErrKeyNotSupported, condition.KeyName)
 		}
@@ -168,7 +183,7 @@ func (b *customBinder) bind(operator LogicalOperator, conditions []Condition) (*
 // allOf builds the membership query for AND conditions.
 // Positive conditions require a matching row; negated conditions require
 // zero matching (offending) rows.
-func (b *customBinder) allOf(matches []customConditionMatch) *sqlf.Stmt {
+func (b *CustomBinder) allOf(matches []customConditionMatch) *sqlf.Stmt {
 	anyPositive := slices.ContainsFunc(matches, func(match customConditionMatch) bool {
 		return !match.negated
 	})
@@ -200,7 +215,7 @@ func (b *customBinder) allOf(matches []customConditionMatch) *sqlf.Stmt {
 // anyOf builds the membership query for OR conditions.
 // Positive conditions can share a grouped query; negated conditions stay
 // as separate NOT IN branches.
-func (b *customBinder) anyOf(matches []customConditionMatch) *sqlf.Stmt {
+func (b *CustomBinder) anyOf(matches []customConditionMatch) *sqlf.Stmt {
 	// Separate positive and negated conditions because they have different
 	// membership semantics when combined with OR.
 	positives := []customConditionMatch{}
@@ -245,14 +260,14 @@ func (b *customBinder) anyOf(matches []customConditionMatch) *sqlf.Stmt {
 
 // versionConditions writes the scope's version lists as subquery conditions to
 // reduce the rows scanned.
-func (b *customBinder) versionConditions() (string, []any) {
+func (b *CustomBinder) versionConditions() (string, []any) {
 	var text strings.Builder
 	args := []any{}
-	for _, names := range b.scope.VersionNames {
+	for _, names := range b.Scope.VersionNames {
 		text.WriteString(" and tupleElement(app_version, 1) in ?")
 		args = append(args, names)
 	}
-	for _, codes := range b.scope.VersionCodes {
+	for _, codes := range b.Scope.VersionCodes {
 		text.WriteString(" and tupleElement(app_version, 2) in ?")
 		args = append(args, codes)
 	}
@@ -260,20 +275,19 @@ func (b *customBinder) versionConditions() (string, []any) {
 }
 
 // A negated condition uses NOT IN so IDs without the attribute also match.
-func (b *customBinder) single(match customConditionMatch) (string, []any) {
+func (b *CustomBinder) single(match customConditionMatch) (string, []any) {
 	operator := "in"
 	if match.negated {
 		operator = "not in"
 	}
 	versionSQL, versionArgs := b.versionConditions()
-	text := b.source.matchColumn() + " " + operator + " (" +
-		"select " + b.source.idColumn + " from " + b.source.table +
+	text := b.Source.matchColumn() + " " + operator + " (" +
+		"select " + b.Source.IDColumn + " from " + b.Source.Table +
 		b.scopeSQL() +
 		versionSQL +
 		" and " + match.sql +
 		")"
-	args := make([]any, 0, 4+len(versionArgs)+len(match.args))
-	args = append(args, b.scope.TeamID, b.scope.AppID, b.scope.From, b.scope.To)
+	args := []any{b.Scope.TeamID, b.Scope.AppID, b.Scope.From, b.Scope.To}
 	args = append(args, versionArgs...)
 	args = append(args, match.args...)
 	return text, args
@@ -281,7 +295,7 @@ func (b *customBinder) single(match customConditionMatch) (string, []any) {
 
 // grouped evaluates several conditions in one scan; the caller supplies the
 // HAVING expression.
-func (b *customBinder) grouped(operator string, matches []customConditionMatch, having string, havingArgs []any) (string, []any) {
+func (b *CustomBinder) grouped(operator string, matches []customConditionMatch, having string, havingArgs []any) (string, []any) {
 	rawNames := []string{}
 	for _, match := range matches {
 		if !slices.Contains(rawNames, match.rawName) {
@@ -290,16 +304,15 @@ func (b *customBinder) grouped(operator string, matches []customConditionMatch, 
 	}
 
 	versionSQL, versionArgs := b.versionConditions()
-	text := b.source.matchColumn() + " " + operator + " (" +
-		"select " + b.source.idColumn + " from " + b.source.table +
+	text := b.Source.matchColumn() + " " + operator + " (" +
+		"select " + b.Source.IDColumn + " from " + b.Source.Table +
 		b.scopeSQL() +
 		versionSQL +
 		" and key in ?" +
-		" group by " + b.source.idColumn +
+		" group by " + b.Source.IDColumn +
 		" having " + having +
 		")"
-	args := make([]any, 0, 5+len(versionArgs)+len(havingArgs))
-	args = append(args, b.scope.TeamID, b.scope.AppID, b.scope.From, b.scope.To)
+	args := []any{b.Scope.TeamID, b.Scope.AppID, b.Scope.From, b.Scope.To}
 	args = append(args, versionArgs...)
 	args = append(args, rawNames)
 	args = append(args, havingArgs...)

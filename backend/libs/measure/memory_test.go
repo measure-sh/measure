@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/libs/opsys"
 	"backend/testinfra"
@@ -248,20 +249,20 @@ func TestMemoryUsageQueries(t *testing.T) {
 					flt := f.memoryFilter(base.Add(-time.Minute), base.Add(time.Minute), "UTC", "")
 					switch filterName {
 					case "version":
-						flt.ExprTree = &filter.ExprTree{Condition: &filter.Condition{KeyName: "version_name", Operator: filter.OperatorIn, Values: []filter.Value{{Text: "v1"}}}}
+						flt.ExprTree = &dynamicquery.ExprTree{Condition: &dynamicquery.Condition{KeyName: "version_name", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: "v1"}}}}
 					case "version-and-device":
-						flt.ExprTree = &filter.ExprTree{Children: []filter.ExprTree{
-							{Condition: &filter.Condition{KeyName: "version_name", Operator: filter.OperatorNotIn, Values: []filter.Value{{Text: "v2"}}}},
-							{Condition: &filter.Condition{KeyName: "device_name", Operator: filter.OperatorIn, Values: []filter.Value{{Text: "device"}}}},
-						}, LogicalOperator: filter.LogicalAnd}
+						flt.ExprTree = &dynamicquery.ExprTree{Children: []dynamicquery.ExprTree{
+							{Condition: &dynamicquery.Condition{KeyName: "version_name", Operator: dynamicquery.OperatorNotIn, Values: []dynamicquery.Value{{Text: "v2"}}}},
+							{Condition: &dynamicquery.Condition{KeyName: "device_name", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: "device"}}}},
+						}, LogicalOperator: dynamicquery.LogicalAnd}
 					case "excluded":
-						flt.ExprTree = &filter.ExprTree{Condition: &filter.Condition{KeyName: "version_name", Operator: filter.OperatorNotIn, Values: []filter.Value{{Text: "v1"}}}}
+						flt.ExprTree = &dynamicquery.ExprTree{Condition: &dynamicquery.Condition{KeyName: "version_name", Operator: dynamicquery.OperatorNotIn, Values: []dynamicquery.Value{{Text: "v1"}}}}
 					case "device-memory-known", "device-memory-unknown":
 						tier := "5-6gb"
 						if filterName == "device-memory-unknown" {
 							tier = "unknown"
 						}
-						flt.ExprTree = &filter.ExprTree{Condition: &filter.Condition{KeyName: "device_total_memory", Operator: filter.OperatorIn, Values: []filter.Value{{Text: tier}}}}
+						flt.ExprTree = &dynamicquery.ExprTree{Condition: &dynamicquery.Condition{KeyName: "device_total_memory", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: tier}}}}
 					case "app-state":
 						setMemoryFilterExpr(t, flt, "app_state:eq:background")
 					}

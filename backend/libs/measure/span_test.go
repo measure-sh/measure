@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/testinfra"
 
@@ -82,7 +83,7 @@ func newSpanFixture(t *testing.T) (spanFixture, time.Time) {
 	}, base
 }
 
-func (f spanFixture) newFilter(from, to time.Time, exprTree *filter.ExprTree) *filter.Filter {
+func (f spanFixture) newFilter(from, to time.Time, exprTree *dynamicquery.ExprTree) *filter.Filter {
 	return &filter.Filter{
 		AppID:    f.appID,
 		TeamID:   f.teamID,
@@ -121,7 +122,7 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("version filter", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorIn, "v1")
+		exprTree := leaf("version_name", dynamicquery.OperatorIn, "v1")
 		got := spanVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
@@ -129,7 +130,7 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("status filter translates names to codes", func(t *testing.T) {
-		exprTree := leaf("span_status", filter.OperatorIn, "error")
+		exprTree := leaf("span_status", dynamicquery.OperatorIn, "error")
 		got := spanVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -137,7 +138,7 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("os name filter reads the version tuple", func(t *testing.T) {
-		exprTree := leaf("os_name", filter.OperatorIn, "iOS")
+		exprTree := leaf("os_name", dynamicquery.OperatorIn, "iOS")
 		got := spanVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -145,7 +146,7 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("device name substring match", func(t *testing.T) {
-		exprTree := leaf("device_name", filter.OperatorContains, "phone")
+		exprTree := leaf("device_name", dynamicquery.OperatorContains, "phone")
 		got := spanVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -153,9 +154,9 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("or group matches either side", func(t *testing.T) {
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "v1"),
-			leaf("span_status", filter.OperatorIn, "error"),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "v1"),
+			leaf("span_status", dynamicquery.OperatorIn, "error"),
 		}}
 		got := spanVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 2 {
@@ -164,7 +165,7 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("a filter matching nothing", func(t *testing.T) {
-		exprTree := leaf("network_type", filter.OperatorIn, "vpn")
+		exprTree := leaf("network_type", dynamicquery.OperatorIn, "vpn")
 		got := spanVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 0 {
 			t.Fatalf("want no spans, got %v", got)
@@ -220,7 +221,7 @@ func TestGetMetricsPlotForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("device name filter binds the rollup's flat column", func(t *testing.T) {
-		exprTree := leaf("device_name", filter.OperatorIn, "pixel 4a")
+		exprTree := leaf("device_name", dynamicquery.OperatorIn, "pixel 4a")
 		got := metricsVersions(t, f.newFilter(from, to, &exprTree), f, filter.PlotTimeGroupDays)
 		if len(got) != 1 || !got["v1 (1)"] {
 			t.Fatalf("want only v1 (1), got %v", got)
@@ -228,7 +229,7 @@ func TestGetMetricsPlotForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("os name filter reads the rollup's version tuple", func(t *testing.T) {
-		exprTree := leaf("os_name", filter.OperatorIn, "iOS")
+		exprTree := leaf("os_name", dynamicquery.OperatorIn, "iOS")
 		got := metricsVersions(t, f.newFilter(from, to, &exprTree), f, filter.PlotTimeGroupDays)
 		if len(got) != 1 || !got["v2 (2)"] {
 			t.Fatalf("want only v2 (2), got %v", got)
@@ -236,7 +237,7 @@ func TestGetMetricsPlotForSpanNameWithFilter(t *testing.T) {
 	})
 
 	t.Run("status filter translates names to codes", func(t *testing.T) {
-		exprTree := leaf("span_status", filter.OperatorIn, "error")
+		exprTree := leaf("span_status", dynamicquery.OperatorIn, "error")
 		got := metricsVersions(t, f.newFilter(from, to, &exprTree), f, filter.PlotTimeGroupDays)
 		if len(got) != 1 || !got["v2 (2)"] {
 			t.Fatalf("want only v2 (2), got %v", got)
@@ -322,7 +323,7 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 
 	// The unpinned spans of newSpanFixture carry no attributes, so a custom
 	// condition matching both attributed spans still returns two of the four.
-	listVersions := func(t *testing.T, exprTree filter.ExprTree) []string {
+	listVersions := func(t *testing.T, exprTree dynamicquery.ExprTree) []string {
 		t.Helper()
 		flt := f.newFilter(from, to, &exprTree)
 		resolveCustomKeys(t, flt)
@@ -338,14 +339,14 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	}
 
 	t.Run("string value narrows to its span", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.plan", filter.OperatorIn, "pro"))
+		got := listVersions(t, leaf("custom.plan", dynamicquery.OperatorIn, "pro"))
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
 		}
 	})
 
 	t.Run("a list of string values matches each", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.plan", filter.OperatorIn, "pro", "free"))
+		got := listVersions(t, leaf("custom.plan", dynamicquery.OperatorIn, "pro", "free"))
 		if len(got) != 2 {
 			t.Fatalf("want both attributed spans, got %v", got)
 		}
@@ -353,26 +354,26 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 
 	t.Run("numbers compare as numbers", func(t *testing.T) {
 		// As text, "10" orders before "9"; the cast compares them as numbers.
-		got := listVersions(t, leaf("custom.retries", filter.OperatorGt, "9"))
+		got := listVersions(t, leaf("custom.retries", dynamicquery.OperatorGt, "9"))
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
 		}
 
-		got = listVersions(t, leaf("custom.retries", filter.OperatorGt, "5"))
+		got = listVersions(t, leaf("custom.retries", dynamicquery.OperatorGt, "5"))
 		if len(got) != 2 {
 			t.Fatalf("want both attributed spans, got %v", got)
 		}
 	})
 
 	t.Run("bool value narrows to its span", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.is_premium", filter.OperatorEq, "true"))
+		got := listVersions(t, leaf("custom.is_premium", dynamicquery.OperatorEq, "true"))
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
 		}
 	})
 
 	t.Run("is_set matches spans carrying the attribute", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.coupon", filter.OperatorIsSet))
+		got := listVersions(t, leaf("custom.coupon", dynamicquery.OperatorIsSet))
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
 		}
@@ -382,7 +383,7 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 		// Of the four http_request spans, only the attributed v1 span carries
 		// the coupon attribute, so the other three remain: the attributed v2
 		// span and the two unattributed spans of the base fixture.
-		got := listVersions(t, leaf("custom.coupon", filter.OperatorIsNotSet))
+		got := listVersions(t, leaf("custom.coupon", dynamicquery.OperatorIsNotSet))
 		if len(got) != 3 {
 			t.Fatalf("want the three spans without the attribute, got %v", got)
 		}
@@ -392,31 +393,31 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 		// Of the four http_request spans, only the pro span is excluded: the
 		// free span and the two unattributed spans of the base fixture stay,
 		// like a fixed key's empty column value would.
-		got := listVersions(t, leaf("custom.plan", filter.OperatorNotIn, "pro"))
+		got := listVersions(t, leaf("custom.plan", dynamicquery.OperatorNotIn, "pro"))
 		if len(got) != 3 {
 			t.Fatalf("want the three spans without plan pro, got %v", got)
 		}
 	})
 
 	t.Run("is_set matches every type the attribute was written under", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.badge", filter.OperatorIsSet))
+		got := listVersions(t, leaf("custom.badge", dynamicquery.OperatorIsSet))
 		if len(got) != 2 {
 			t.Fatalf("want the string-typed and bool-typed spans, got %v", got)
 		}
 	})
 
 	t.Run("a custom key beside a built-in key", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("version_name", filter.OperatorIn, "v1"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("version_name", dynamicquery.OperatorIn, "v1"),
 		}})
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
 		}
 
-		got = listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("version_name", filter.OperatorIn, "v2"),
+		got = listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("version_name", dynamicquery.OperatorIn, "v2"),
 		}})
 		if len(got) != 0 {
 			t.Fatalf("want no spans, got %v", got)
@@ -424,9 +425,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a custom key inside an or group", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "free"),
-			leaf("version_name", filter.OperatorIn, "v1"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "free"),
+			leaf("version_name", dynamicquery.OperatorIn, "v1"),
 		}})
 		if len(got) != 3 {
 			t.Fatalf("want the free span and both v1 spans, got %v", got)
@@ -434,9 +435,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("two custom conditions under and share one scan", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}})
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
@@ -444,9 +445,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a positive and a negative under and", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.retries", filter.OperatorGt, "5"),
-			leaf("custom.plan", filter.OperatorNotIn, "pro"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
+			leaf("custom.plan", dynamicquery.OperatorNotIn, "pro"),
 		}})
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -454,9 +455,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a positive and is_not_set under and", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro", "free"),
-			leaf("custom.coupon", filter.OperatorIsNotSet),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro", "free"),
+			leaf("custom.coupon", dynamicquery.OperatorIsNotSet),
 		}})
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -465,9 +466,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 
 	t.Run("negatives only under and keep spans without the attributes", func(t *testing.T) {
 		// Only the pro span carries an offending row for either condition.
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorNotIn, "pro"),
-			leaf("custom.coupon", filter.OperatorIsNotSet),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorNotIn, "pro"),
+			leaf("custom.coupon", dynamicquery.OperatorIsNotSet),
 		}})
 		if len(got) != 3 {
 			t.Fatalf("want the three spans without plan pro or a coupon, got %v", got)
@@ -475,9 +476,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("or of two positive custom conditions", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "9"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "9"),
 		}})
 		if len(got) != 2 {
 			t.Fatalf("want both attributed spans, got %v", got)
@@ -487,9 +488,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	t.Run("or with a negative keeps spans without the attribute", func(t *testing.T) {
 		// Only the pro span is excluded: it carries the coupon and its retries
 		// value of 9 is not above 9.
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("custom.retries", filter.OperatorGt, "9"),
-			leaf("custom.coupon", filter.OperatorIsNotSet),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("custom.retries", dynamicquery.OperatorGt, "9"),
+			leaf("custom.coupon", dynamicquery.OperatorIsNotSet),
 		}})
 		if len(got) != 3 {
 			t.Fatalf("want every span but the couponed one, got %v", got)
@@ -499,9 +500,9 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	t.Run("a numeric comparison inside a shared scan", func(t *testing.T) {
 		// The scan also reads the plan rows, whose text is not numeric, so the
 		// numeric term evaluates over rows that cast to null.
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "free"),
-			leaf("custom.retries", filter.OperatorGt, "9"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "free"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "9"),
 		}})
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -509,14 +510,14 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a root version condition narrows the attribute scan without changing results", func(t *testing.T) {
-		customOnly := filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		customOnly := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}}
-		withVersion := filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "v1"),
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		withVersion := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "v1"),
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}}
 
 		got, want := listVersions(t, withVersion), listVersions(t, customOnly)
@@ -529,10 +530,10 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a root version condition matching no attributed span returns nothing", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "v2"),
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "v2"),
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}})
 		if len(got) != 0 {
 			t.Fatalf("want no spans, got %v", got)
@@ -540,7 +541,7 @@ func TestGetSpansForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("an unknown custom key fails validation", func(t *testing.T) {
-		exprTree := leaf("custom.nope", filter.OperatorIn, "x")
+		exprTree := leaf("custom.nope", dynamicquery.OperatorIn, "x")
 		flt := f.newFilter(from, to, &exprTree)
 		if err := flt.ResolveCustomKeys(context.Background(), deps.RchPool); err != nil {
 			t.Fatalf("ResolveCustomKeys: %v", err)
@@ -559,7 +560,7 @@ func TestGetMetricsPlotForSpanNameWithCustomKeys(t *testing.T) {
 	f, base := newCustomKeySpanFixture(t)
 	from, to := base.Add(-time.Hour), base.Add(time.Hour)
 
-	plotVersions := func(t *testing.T, exprTree filter.ExprTree) map[string]bool {
+	plotVersions := func(t *testing.T, exprTree dynamicquery.ExprTree) map[string]bool {
 		t.Helper()
 		flt := f.newFilter(from, to, &exprTree)
 		flt.PlotTimeGroup = filter.PlotTimeGroupDays
@@ -580,7 +581,7 @@ func TestGetMetricsPlotForSpanNameWithCustomKeys(t *testing.T) {
 		// The query ends 5 minutes after base, before v2's attributes end.
 		// The v2 series should still be included because its bucket overlaps
 		// the plot range.
-		exprTree := leaf("custom.plan", filter.OperatorIn, "free")
+		exprTree := leaf("custom.plan", dynamicquery.OperatorIn, "free")
 		flt := f.newFilter(from, base.Add(5*time.Minute), &exprTree)
 		flt.PlotTimeGroup = filter.PlotTimeGroupDays
 		resolveCustomKeys(t, flt)
@@ -594,23 +595,23 @@ func TestGetMetricsPlotForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("string value narrows the rollup by span id", func(t *testing.T) {
-		got := plotVersions(t, leaf("custom.plan", filter.OperatorIn, "pro"))
+		got := plotVersions(t, leaf("custom.plan", dynamicquery.OperatorIn, "pro"))
 		if len(got) != 1 || !got["v1 (1)"] {
 			t.Fatalf("want only v1 (1), got %v", got)
 		}
 	})
 
 	t.Run("numbers compare as numbers", func(t *testing.T) {
-		got := plotVersions(t, leaf("custom.retries", filter.OperatorGt, "9"))
+		got := plotVersions(t, leaf("custom.retries", dynamicquery.OperatorGt, "9"))
 		if len(got) != 1 || !got["v2 (2)"] {
 			t.Fatalf("want only v2 (2), got %v", got)
 		}
 	})
 
 	t.Run("a custom key beside a built-in key", func(t *testing.T) {
-		got := plotVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "free"),
-			leaf("os_name", filter.OperatorIn, "Android"),
+		got := plotVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "free"),
+			leaf("os_name", dynamicquery.OperatorIn, "Android"),
 		}})
 		if len(got) != 1 || !got["v2 (2)"] {
 			t.Fatalf("want only v2 (2), got %v", got)
@@ -618,9 +619,9 @@ func TestGetMetricsPlotForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("two custom conditions under and share one scan", func(t *testing.T) {
-		got := plotVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		got := plotVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}})
 		if len(got) != 1 || !got["v1 (1)"] {
 			t.Fatalf("want only v1 (1), got %v", got)
@@ -630,11 +631,11 @@ func TestGetMetricsPlotForSpanNameWithCustomKeys(t *testing.T) {
 	t.Run("or with a negative beside a built-in key", func(t *testing.T) {
 		// The only iOS span carries no attributes at all, so it can match only
 		// through the negative side.
-		got := plotVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("os_name", filter.OperatorIn, "iOS"),
-			{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-				leaf("custom.plan", filter.OperatorIn, "pro"),
-				leaf("custom.coupon", filter.OperatorIsNotSet),
+		got := plotVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("os_name", dynamicquery.OperatorIn, "iOS"),
+			{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+				leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+				leaf("custom.coupon", dynamicquery.OperatorIsNotSet),
 			}},
 		}})
 		if len(got) != 1 || !got["v2 (2)"] {
@@ -643,10 +644,10 @@ func TestGetMetricsPlotForSpanNameWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("a root version condition narrows the rollup's attribute scan", func(t *testing.T) {
-		got := plotVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "v1"),
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		got := plotVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "v1"),
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}})
 		if len(got) != 1 || !got["v1 (1)"] {
 			t.Fatalf("want only v1 (1), got %v", got)

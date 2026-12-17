@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -65,9 +66,9 @@ func TestNetworkValues(t *testing.T) {
 
 	byName := IndexKeysByName(NetworkEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) []string {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) []string {
 		t.Helper()
-		valueList, err := NetworkEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := NetworkEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -79,31 +80,31 @@ func TestNetworkValues(t *testing.T) {
 	}
 
 	t.Run("version names come from the rollup, once each, newest first", func(t *testing.T) {
-		if got := list(t, "version_name", ValueRequest{}); len(got) != 2 || got[0] != "1.2.0" || got[1] != "1.1.0" {
+		if got := list(t, "version_name", dynamicquery.ValueRequest{}); len(got) != 2 || got[0] != "1.2.0" || got[1] != "1.1.0" {
 			t.Errorf("want [1.2.0 1.1.0], got %v", got)
 		}
 	})
 
 	t.Run("device attributes come from the rollup", func(t *testing.T) {
-		if got := list(t, "device_name", ValueRequest{}); len(got) != 1 || got[0] != "pixel" {
+		if got := list(t, "device_name", dynamicquery.ValueRequest{}); len(got) != 1 || got[0] != "pixel" {
 			t.Errorf("want [pixel], got %v", got)
 		}
-		if got := list(t, "country", ValueRequest{}); len(got) != 1 || got[0] != "US" {
+		if got := list(t, "country", dynamicquery.ValueRequest{}); len(got) != 1 || got[0] != "US" {
 			t.Errorf("want [US], got %v", got)
 		}
 	})
 
 	t.Run("patch values leave out the requests without a patch", func(t *testing.T) {
-		if got := list(t, "patch_id", ValueRequest{}); len(got) != 1 || got[0] != patchID.String() {
+		if got := list(t, "patch_id", dynamicquery.ValueRequest{}); len(got) != 1 || got[0] != patchID.String() {
 			t.Errorf("want the one patch id, got %v", got)
 		}
-		if got := list(t, "patch_version", ValueRequest{}); len(got) != 1 || got[0] != "1.2.0-patch.3" {
+		if got := list(t, "patch_version", dynamicquery.ValueRequest{}); len(got) != 1 || got[0] != "1.2.0-patch.3" {
 			t.Errorf("want the one patch version, got %v", got)
 		}
 	})
 
 	t.Run("http methods are the key's own values, with no table read", func(t *testing.T) {
-		valueList, err := NetworkEntity.SuggestKeyValues(ctx, nil, nil, teamID, appID, byName["http_method"], ValueRequest{})
+		valueList, err := NetworkEntity.SuggestValues(ctx, nil, nil, teamID, appID, byName["http_method"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch http methods: %v", err)
 		}
@@ -113,7 +114,7 @@ func TestNetworkValues(t *testing.T) {
 	})
 
 	t.Run("another app's requests stay out", func(t *testing.T) {
-		for _, text := range list(t, "version_name", ValueRequest{}) {
+		for _, text := range list(t, "version_name", dynamicquery.ValueRequest{}) {
 			if text == "9.0.0" {
 				t.Error("want the other app's version left out")
 			}
@@ -121,7 +122,7 @@ func TestNetworkValues(t *testing.T) {
 	})
 
 	t.Run("typing narrows the list", func(t *testing.T) {
-		if got := list(t, "version_name", ValueRequest{Search: "1.2"}); len(got) != 1 || got[0] != "1.2.0" {
+		if got := list(t, "version_name", dynamicquery.ValueRequest{Search: "1.2"}); len(got) != 1 || got[0] != "1.2.0" {
 			t.Errorf("want [1.2.0], got %v", got)
 		}
 	})

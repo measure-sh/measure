@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"context"
@@ -13,32 +13,32 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
-// customKeySource says where an entity's user-defined attributes are read
-// from: a ClickHouse table holding one row per entity row, attribute and
+// CustomKeySource says where a subject's user-defined attributes are read
+// from: a ClickHouse table holding one row per subject row, attribute and
 // value, with the value of every type stored in one String column.
-type customKeySource struct {
-	table string
+type CustomKeySource struct {
+	Table string
 
-	// idColumn identifies the entity row an attribute row belongs to, and is
+	// IDColumn identifies the subject row an attribute row belongs to, and is
 	// what membership subqueries select.
-	idColumn string
+	IDColumn string
 
-	// entityColumn is the entity table's column a membership subquery
-	// compares idColumn against, when the two are named differently: the
-	// events table calls event_id id. Empty means the same name as idColumn.
-	entityColumn string
+	// EntityColumn is the subject table's column a membership subquery
+	// compares IDColumn against, when the two are named differently: the
+	// events table calls event_id id. Empty means the same name as IDColumn.
+	EntityColumn string
 
-	// extraScope is an extra boolean SQL clause for tables shared by more than
-	// one entity, such as the bug_report flag of user_def_attrs; empty when
-	// the table holds one entity's rows only.
-	extraScope string
+	// ExtraScope is an extra boolean SQL clause for tables shared by more than
+	// one subject, such as the bug_report flag of user_def_attrs; empty when
+	// the table holds one subject's rows only.
+	ExtraScope string
 }
 
-func (s customKeySource) matchColumn() string {
-	if s.entityColumn != "" {
-		return s.entityColumn
+func (s CustomKeySource) matchColumn() string {
+	if s.EntityColumn != "" {
+		return s.EntityColumn
 	}
-	return s.idColumn
+	return s.IDColumn
 }
 
 // keyQuery reads an app's user-defined attribute keys with their types. An
@@ -48,16 +48,16 @@ func (s customKeySource) matchColumn() string {
 // The scan is on the full table without a time bound. If needed in future:
 // time bound it so only keys in time range show up or add a rollup of
 // distinct keys and values like the span_filters rollup that fixed keys read.
-func (s customKeySource) keyQuery(teamID, appID uuid.UUID) *sqlf.Stmt {
+func (s CustomKeySource) keyQuery(teamID, appID uuid.UUID) *sqlf.Stmt {
 	stmt := sqlf.
-		From(s.table).
+		From(s.Table).
 		Select("key").
 		Select("argMax(type, timestamp) as type").
 		Where("team_id = toUUID(?)", teamID).
 		Where("app_id = toUUID(?)", appID)
 
-	if s.extraScope != "" {
-		stmt.Where(s.extraScope)
+	if s.ExtraScope != "" {
+		stmt.Where(s.ExtraScope)
 	}
 
 	return stmt.
@@ -65,8 +65,8 @@ func (s customKeySource) keyQuery(teamID, appID uuid.UUID) *sqlf.Stmt {
 		OrderBy("key")
 }
 
-func (s customKeySource) fetchKeys(ctx context.Context, chPool driver.Conn, teamID, appID uuid.UUID, search string, limit int) (keys []Key, truncated bool, err error) {
-	ctx, span := startReadSpan(ctx, "filter.custom_keys", s.table, teamID, appID,
+func (s CustomKeySource) FetchFields(ctx context.Context, chPool driver.Conn, teamID, appID uuid.UUID, search string, limit int) (keys []Field, truncated bool, err error) {
+	ctx, span := startReadSpan(ctx, "filter.custom_keys", s.Table, teamID, appID,
 		attribute.Int("filter.limit", limit),
 		attribute.Bool("filter.search", search != ""))
 	defer func() {
@@ -100,12 +100,12 @@ func (s customKeySource) fetchKeys(ctx context.Context, chPool driver.Conn, team
 	return keys, false, nil
 }
 
-func (s customKeySource) fetchKeysByName(ctx context.Context, chPool driver.Conn, teamID, appID uuid.UUID, rawNames []string) (keys []Key, err error) {
+func (s CustomKeySource) FetchFieldsByName(ctx context.Context, chPool driver.Conn, teamID, appID uuid.UUID, rawNames []string) (keys []Field, err error) {
 	if len(rawNames) == 0 {
 		return nil, nil
 	}
 
-	ctx, span := startReadSpan(ctx, "filter.custom_keys_by_name", s.table, teamID, appID,
+	ctx, span := startReadSpan(ctx, "filter.custom_keys_by_name", s.Table, teamID, appID,
 		attribute.Int("filter.names", len(rawNames)))
 	defer func() {
 		endReadSpan(span, err, attribute.Int("filter.keys", len(keys)))
@@ -125,10 +125,10 @@ func (s customKeySource) fetchKeysByName(ctx context.Context, chPool driver.Conn
 // The scan reads the raw attribute table within the suggestion window. If
 // it gets slow, add a rollup of distinct keys and values like the
 // span_filters rollup that fixed keys read.
-func (s customKeySource) suggestValues(ctx context.Context, chPool driver.Conn, teamID, appID uuid.UUID, key Key, valueRequest ValueRequest) (valueList ValueList, err error) {
+func (s CustomKeySource) SuggestValues(ctx context.Context, chPool driver.Conn, teamID, appID uuid.UUID, key Field, valueRequest ValueRequest) (valueList ValueList, err error) {
 	limit := valueRequest.effectiveLimit()
 
-	ctx, span := startReadSpan(ctx, "filter.custom_values", s.table, teamID, appID,
+	ctx, span := startReadSpan(ctx, "filter.custom_values", s.Table, teamID, appID,
 		attribute.String("filter.key", key.Name),
 		attribute.Int("filter.limit", limit),
 		attribute.Bool("filter.search", valueRequest.Search != ""))
@@ -141,15 +141,15 @@ func (s customKeySource) suggestValues(ctx context.Context, chPool driver.Conn, 
 	ctx = chquery.WithTeamScope(ctx, teamID)
 
 	stmt := sqlf.
-		From(s.table).
+		From(s.Table).
 		Select("value").
 		Select("max(timestamp) as recency").
 		Where("team_id = toUUID(?)", teamID).
 		Where("app_id = toUUID(?)", appID).
 		Where("timestamp >= ?", suggestionWindowStart())
 
-	if s.extraScope != "" {
-		stmt.Where(s.extraScope)
+	if s.ExtraScope != "" {
+		stmt.Where(s.ExtraScope)
 	}
 
 	stmt.
@@ -174,7 +174,7 @@ func (s customKeySource) suggestValues(ctx context.Context, chPool driver.Conn, 
 	return readSuggestedValues(rows, key, limit)
 }
 
-func readCustomKeys(ctx context.Context, ch driver.Conn, teamID uuid.UUID, stmt *sqlf.Stmt) ([]Key, error) {
+func readCustomKeys(ctx context.Context, ch driver.Conn, teamID uuid.UUID, stmt *sqlf.Stmt) ([]Field, error) {
 	ctx = chquery.WithTeamScope(ctx, teamID)
 
 	rows, err := ch.Query(ctx, stmt.String(), stmt.Args()...)
@@ -183,7 +183,7 @@ func readCustomKeys(ctx context.Context, ch driver.Conn, teamID uuid.UUID, stmt 
 	}
 	defer rows.Close()
 
-	keys := []Key{}
+	keys := []Field{}
 	for rows.Next() {
 		var rawName, storedType string
 		if err := rows.Scan(&rawName, &storedType); err != nil {
@@ -193,7 +193,7 @@ func readCustomKeys(ctx context.Context, ch driver.Conn, teamID uuid.UUID, stmt 
 		if !ok {
 			return nil, fmt.Errorf("Attribute %q stores values of unknown type %q", rawName, storedType)
 		}
-		keys = append(keys, CustomKey(rawName, valueType))
+		keys = append(keys, CustomField(rawName, valueType))
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("Failed to read the user-defined attribute keys: %w", err)

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -66,16 +67,16 @@ func TestJourneysValues(t *testing.T) {
 
 	byName := IndexKeysByName(JourneysEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) ([]Value, bool) {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) ([]dynamicquery.Value, bool) {
 		t.Helper()
-		valueList, err := JourneysEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := JourneysEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
 		return valueList.Values, valueList.Truncated
 	}
 
-	texts := func(values []Value) []string {
+	texts := func(values []dynamicquery.Value) []string {
 		out := make([]string, len(values))
 		for i, value := range values {
 			out[i] = value.Text
@@ -84,7 +85,7 @@ func TestJourneysValues(t *testing.T) {
 	}
 
 	t.Run("version names come from the rollup, once each, newest first", func(t *testing.T) {
-		values, truncated := list(t, "version_name", ValueRequest{})
+		values, truncated := list(t, "version_name", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want the whole list for two version names")
 		}
@@ -94,14 +95,14 @@ func TestJourneysValues(t *testing.T) {
 	})
 
 	t.Run("version codes are read from the version tuple, newest first", func(t *testing.T) {
-		values, _ := list(t, "version_code", ValueRequest{})
+		values, _ := list(t, "version_code", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 2 || got[0] != "120" || got[1] != "110" {
 			t.Errorf("want [120 110], got %v", got)
 		}
 	})
 
 	t.Run("patch ids leave out events without a patch", func(t *testing.T) {
-		values, _ := list(t, "patch_id", ValueRequest{})
+		values, _ := list(t, "patch_id", dynamicquery.ValueRequest{})
 		got := texts(values)
 		if len(got) != 2 {
 			t.Fatalf("want the two patches, got %v", got)
@@ -121,14 +122,14 @@ func TestJourneysValues(t *testing.T) {
 	})
 
 	t.Run("patch versions leave out the patch that named none", func(t *testing.T) {
-		values, _ := list(t, "patch_version", ValueRequest{})
+		values, _ := list(t, "patch_version", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 1 || got[0] != "1.2.0-patch.3" {
 			t.Errorf("want only the named patch version, got %v", got)
 		}
 	})
 
 	t.Run("another app's events stay out", func(t *testing.T) {
-		values, _ := list(t, "version_name", ValueRequest{})
+		values, _ := list(t, "version_name", dynamicquery.ValueRequest{})
 		for _, text := range texts(values) {
 			if text == "9.0.0" {
 				t.Error("want the other app's version left out")
@@ -137,7 +138,7 @@ func TestJourneysValues(t *testing.T) {
 	})
 
 	t.Run("typing narrows the list", func(t *testing.T) {
-		values, _ := list(t, "version_name", ValueRequest{Search: "1.2"})
+		values, _ := list(t, "version_name", dynamicquery.ValueRequest{Search: "1.2"})
 		if got := texts(values); len(got) != 1 || got[0] != "1.2.0" {
 			t.Errorf("want [1.2.0], got %v", got)
 		}
