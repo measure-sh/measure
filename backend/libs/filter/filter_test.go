@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
+
 	"github.com/google/uuid"
 )
 
@@ -44,7 +46,7 @@ func TestFilterValidate(t *testing.T) {
 			name: "a filter whose keys the entity has",
 			build: func() *Filter {
 				flt := base()
-				flt.ExprTree = leafExprTree("version_name", OperatorIn, "1.2.0")
+				flt.ExprTree = leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0")
 				return flt
 			},
 		},
@@ -159,7 +161,7 @@ func TestFilterValidate(t *testing.T) {
 			build: func() *Filter {
 				flt := base()
 				flt.Entity = Entity{}
-				flt.ExprTree = leafExprTree("version_name", OperatorIn, "1.2.0")
+				flt.ExprTree = leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0")
 				return flt
 			},
 			wantErr: "entity is not set",
@@ -168,7 +170,7 @@ func TestFilterValidate(t *testing.T) {
 			name: "a filter naming a key the entity does not have",
 			build: func() *Filter {
 				flt := base()
-				flt.ExprTree = leafExprTree("device_cohort", OperatorIn, "beta")
+				flt.ExprTree = leafExprTree("device_cohort", dynamicquery.OperatorIn, "beta")
 				return flt
 			},
 			wantErr: "device_cohort",
@@ -265,14 +267,14 @@ func TestHasFilterExpr(t *testing.T) {
 		t.Error("want no filter on a bare request")
 	}
 
-	flt.ExprTree = leafExprTree("version_name", OperatorIn, "1.2.0")
+	flt.ExprTree = leafExprTree("version_name", dynamicquery.OperatorIn, "1.2.0")
 	if !flt.HasFilterExpr() {
 		t.Error("want a filter once a tree is loaded")
 	}
 }
 
 func TestIndexKeysByName(t *testing.T) {
-	byName := IndexKeysByName([]Key{{Name: "a"}, {Name: "b"}})
+	byName := IndexKeysByName([]Key{{Field: dynamicquery.Field{Name: "a"}}, {Field: dynamicquery.Field{Name: "b"}}})
 
 	if len(byName) != 2 {
 		t.Fatalf("want 2 keys, got %d", len(byName))

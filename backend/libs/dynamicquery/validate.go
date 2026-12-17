@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"errors"
@@ -39,7 +39,7 @@ func (e *ValidationError) Error() string {
 	return fmt.Sprintf("%s (+%d more)", e.Issues[0].Message, len(e.Issues)-1)
 }
 
-func ValidateFilterExpr(exprTree *ExprTree, keysByName map[string]Key) error {
+func ValidateFilterExpr(exprTree *ExprTree, keysByName map[string]Field) error {
 	if exprTree == nil {
 		return &ValidationError{Issues: []FilterExprIssue{{Message: "Filter expression is empty"}}}
 	}
@@ -59,7 +59,7 @@ func ValidateFilterExpr(exprTree *ExprTree, keysByName map[string]Key) error {
 // validateNode returns an error only when the walk cannot continue: the tree
 // is too deep, or a group is malformed. Condition errors are collected so the
 // walk can report multiple problems at once.
-func validateNode(exprTree *ExprTree, keysByName map[string]Key, depth int, conditions *int, found *ValidationError) error {
+func validateNode(exprTree *ExprTree, keysByName map[string]Field, depth int, conditions *int, found *ValidationError) error {
 	if depth > MaxDepth {
 		return fmt.Errorf("Filter groups nest deeper than %d levels", MaxDepth)
 	}
@@ -97,7 +97,7 @@ func validateNode(exprTree *ExprTree, keysByName map[string]Key, depth int, cond
 	return nil
 }
 
-func validateCondition(condition Condition, keysByName map[string]Key) error {
+func validateCondition(condition Condition, keysByName map[string]Field) error {
 	key, ok := keysByName[condition.KeyName]
 	if !ok {
 		return fmt.Errorf("Unknown key: %q", condition.KeyName)
@@ -132,7 +132,7 @@ func validateCondition(condition Condition, keysByName map[string]Key) error {
 	return nil
 }
 
-func checkValueType(key Key, operator Operator, value Value) error {
+func checkValueType(key Field, operator Operator, value Value) error {
 	if isTextMatch(operator) {
 		return nil
 	}
@@ -169,7 +169,7 @@ func checkValueType(key Key, operator Operator, value Value) error {
 	return nil
 }
 
-func checkInteger(key Key, text string, low, high int64) error {
+func checkInteger(key Field, text string, low, high int64) error {
 	number, err := strconv.ParseInt(text, 10, 64)
 	if err != nil {
 		if errors.Is(err, strconv.ErrRange) {
@@ -183,6 +183,6 @@ func checkInteger(key Key, text string, low, high int64) error {
 	return nil
 }
 
-func outsideRange(key Key, text string, low, high int64) error {
+func outsideRange(key Field, text string, low, high int64) error {
 	return fmt.Errorf("Key %q takes an integer between %d and %d, got %q", key.Name, low, high, text)
 }

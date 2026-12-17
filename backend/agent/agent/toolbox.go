@@ -17,6 +17,7 @@ import (
 
 	"backend/libs/ambient"
 	"backend/libs/chquery"
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/libs/group"
@@ -1734,7 +1735,7 @@ func (c *Config) mcpPrepareFilter(ctx context.Context, entity filter.Entity, raw
 // through unchanged.
 func mcpFilterExprError(err error) error {
 	var parseErr *filter.ParseError
-	var invalid *filter.ValidationError
+	var invalid *dynamicquery.ValidationError
 	switch {
 	case errors.As(err, &parseErr):
 		return fmt.Errorf("filter_expr could not be parsed: %s at position %d", parseErr.Message, parseErr.Position)
@@ -1873,10 +1874,10 @@ func (c *Config) mcpGetFilterValues(ctx context.Context, in mcpGetFilterValuesIn
 
 	limit := in.Limit
 	if limit <= 0 {
-		limit = filter.DefaultValueLimit
+		limit = dynamicquery.DefaultValueLimit
 	}
-	if limit > filter.MaxValueLimit {
-		return nil, nil, fmt.Errorf("limit cannot be more than %d", filter.MaxValueLimit)
+	if limit > dynamicquery.MaxValueLimit {
+		return nil, nil, fmt.Errorf("limit cannot be more than %d", dynamicquery.MaxValueLimit)
 	}
 
 	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
@@ -1892,11 +1893,11 @@ func (c *Config) mcpGetFilterValues(ctx context.Context, in mcpGetFilterValuesIn
 	if !found {
 		return nil, nil, fmt.Errorf("entity %q has no key %q", entity.Name, in.KeyName)
 	}
-	if key.ValueSuggestionMode == filter.ValueSuggestionModeNone {
+	if key.ValueSuggestionMode == dynamicquery.ValueSuggestionModeNone {
 		return nil, nil, fmt.Errorf("key %q takes typed values only and has no value list", key.Name)
 	}
 
-	valueList, err := entity.SuggestKeyValues(ctx, deps.PgPool, deps.RchPool, teamID, appID, key, filter.ValueRequest{
+	valueList, err := entity.SuggestValues(ctx, deps.PgPool, deps.RchPool, teamID, appID, key.Field, dynamicquery.ValueRequest{
 		Search: in.Search,
 		Limit:  limit,
 	})
@@ -2950,10 +2951,10 @@ func (c *Config) mcpGetBuilds(ctx context.Context, in mcpGetBuildsInput) (*mcpsd
 // buildDashboardURL links to the app's Builds page, filtered to this build
 // and the time range of the get_builds call.
 func buildDashboardURL(origin string, teamID, appID uuid.UUID, from, to time.Time, build measure.Build) string {
-	condition := func(key, value string) filter.ExprTree {
-		return filter.ExprTree{Condition: &filter.Condition{KeyName: key, Operator: filter.OperatorIn, Values: []filter.Value{{Text: value}}}}
+	condition := func(key, value string) dynamicquery.ExprTree {
+		return dynamicquery.ExprTree{Condition: &dynamicquery.Condition{KeyName: key, Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: value}}}}
 	}
-	exprTree := filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
+	exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
 		condition("version_name", build.VersionName),
 		condition("version_code", build.VersionCode),
 	}}

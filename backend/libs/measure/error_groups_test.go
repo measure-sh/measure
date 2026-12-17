@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/libs/group"
@@ -161,7 +162,7 @@ func newErrorKindsFixture(t *testing.T) errorKindsFixture {
 	return f
 }
 
-func (f errorKindsFixture) newFilter(exprTree *filter.ExprTree) *filter.Filter {
+func (f errorKindsFixture) newFilter(exprTree *dynamicquery.ExprTree) *filter.Filter {
 	flt := f.errorFilter(f.ts.Add(-time.Hour), f.ts.Add(time.Hour), "UTC", filter.PlotTimeGroupDays)
 	flt.ExprTree = exprTree
 	return flt
@@ -262,7 +263,7 @@ func TestGetErrorGroupsWithFilterByErrorType(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		operator filter.Operator
+		operator dynamicquery.Operator
 		values   []string
 		want     []string
 	}{
@@ -298,7 +299,7 @@ func TestGetErrorGroupsWithFilterByErrorType(t *testing.T) {
 		},
 		{
 			name:     "not in leaves a kind out",
-			operator: filter.OperatorNotIn,
+			operator: dynamicquery.OperatorNotIn,
 			values:   []string{filter.ErrorTypeCrash},
 			want:     []string{fpANR, fpHandled, fpLegacyHandled, fpUnhandled, fpAppHang},
 		},
@@ -308,7 +309,7 @@ func TestGetErrorGroupsWithFilterByErrorType(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			operator := test.operator
 			if operator == "" {
-				operator = filter.OperatorIn
+				operator = dynamicquery.OperatorIn
 			}
 			exprTree := leaf("error_type", operator, test.values...)
 			want := slices.Clone(test.want)
@@ -325,54 +326,54 @@ func TestGetErrorGroupsWithFilterByAttributes(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		exprTree filter.ExprTree
+		exprTree dynamicquery.ExprTree
 		want     []string
 	}{
 		{
 			name:     "version name",
-			exprTree: leaf("version_name", filter.OperatorIn, "1.2.0"),
+			exprTree: leaf("version_name", dynamicquery.OperatorIn, "1.2.0"),
 			want:     []string{fpPatched},
 		},
 		{
 			name:     "version code",
-			exprTree: leaf("version_code", filter.OperatorIn, "120"),
+			exprTree: leaf("version_code", dynamicquery.OperatorIn, "120"),
 			want:     []string{fpPatched},
 		},
 		{
 			name:     "patch id",
-			exprTree: leaf("patch_id", filter.OperatorIn, f.patchID.String()),
+			exprTree: leaf("patch_id", dynamicquery.OperatorIn, f.patchID.String()),
 			want:     []string{fpPatched},
 		},
 		{
 			name:     "patch version",
-			exprTree: leaf("patch_version", filter.OperatorIn, "1.2.0-patch.3"),
+			exprTree: leaf("patch_version", dynamicquery.OperatorIn, "1.2.0-patch.3"),
 			want:     []string{fpPatched},
 		},
 		{
 			name:     "no patch",
-			exprTree: leaf("patch_id", filter.OperatorIsNotSet),
+			exprTree: leaf("patch_id", dynamicquery.OperatorIsNotSet),
 			want:     []string{fpCrash, fpANR, fpHandled, fpUnhandled, fpLegacyCrash, fpLegacyHandled, fpAppHang},
 		},
 		{
 			name:     "user id",
-			exprTree: leaf("user_id", filter.OperatorIn, "ana"),
+			exprTree: leaf("user_id", dynamicquery.OperatorIn, "ana"),
 			want:     []string{fpCrash, fpPatched},
 		},
 		{
 			name:     "os name",
-			exprTree: leaf("os_name", filter.OperatorIn, "ios"),
+			exprTree: leaf("os_name", dynamicquery.OperatorIn, "ios"),
 			want:     []string{fpPatched, fpAppHang},
 		},
 		{
 			name:     "country",
-			exprTree: leaf("country", filter.OperatorIn, "IN"),
+			exprTree: leaf("country", dynamicquery.OperatorIn, "IN"),
 			want:     []string{fpPatched, fpAppHang},
 		},
 		{
 			name: "an error kind and an os name together",
-			exprTree: filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-				leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash),
-				leaf("os_name", filter.OperatorIn, "android"),
+			exprTree: dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+				leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash),
+				leaf("os_name", dynamicquery.OperatorIn, "android"),
 			}},
 			want: []string{fpCrash, fpLegacyCrash},
 		},
@@ -397,7 +398,7 @@ func TestGetErrorGroupsWithFilterByCustomAttribute(t *testing.T) {
 		EventID: f.crashEvent.String(), Key: "plan", Value: "pro", Timestamp: f.ts,
 	})
 
-	list := func(t *testing.T, exprTree filter.ExprTree) []string {
+	list := func(t *testing.T, exprTree dynamicquery.ExprTree) []string {
 		t.Helper()
 		flt := f.newFilter(&exprTree)
 		resolveCustomKeys(t, flt)
@@ -405,15 +406,15 @@ func TestGetErrorGroupsWithFilterByCustomAttribute(t *testing.T) {
 	}
 
 	t.Run("a value narrows to the error carrying it", func(t *testing.T) {
-		if got := list(t, leaf("custom.plan", filter.OperatorIn, "pro")); !slices.Equal(got, []string{fpCrash}) {
+		if got := list(t, leaf("custom.plan", dynamicquery.OperatorIn, "pro")); !slices.Equal(got, []string{fpCrash}) {
 			t.Fatalf("want the crash group, got %v", got)
 		}
 	})
 
 	t.Run("a custom key beside a built-in key", func(t *testing.T) {
-		got := list(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash),
+		got := list(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash),
 		}})
 		if !slices.Equal(got, []string{fpCrash}) {
 			t.Fatalf("want the crash group, got %v", got)
@@ -421,7 +422,7 @@ func TestGetErrorGroupsWithFilterByCustomAttribute(t *testing.T) {
 	})
 
 	t.Run("an attribute no error carries matches nothing", func(t *testing.T) {
-		if got := list(t, leaf("custom.plan", filter.OperatorIn, "free")); len(got) != 0 {
+		if got := list(t, leaf("custom.plan", dynamicquery.OperatorIn, "free")); len(got) != 0 {
 			t.Fatalf("want no groups, got %v", got)
 		}
 	})
@@ -825,7 +826,7 @@ func TestGetErrorGroupsWithFilterByMemoryError(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			exprTree := leaf("memory_error", filter.OperatorEq, test.value)
+			exprTree := leaf("memory_error", dynamicquery.OperatorEq, test.value)
 			if got := groupIDs(t, f, f.newFilter(&exprTree)); !slices.Equal(got, test.want) {
 				t.Fatalf("want %v, got %v", test.want, got)
 			}

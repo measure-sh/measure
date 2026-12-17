@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"errors"
@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-func testKeys() map[string]Key {
-	return IndexKeysByName([]Key{
+func testKeys() map[string]Field {
+	return IndexFieldsByName([]Field{
 		{Name: "version_name", ValueType: ValueTypeString, Operators: AllowedOperatorsFor(ValueTypeString), ValueSuggestionMode: ValueSuggestionModeSample},
 		{Name: "mapping_type", ValueType: ValueTypeEnum, Operators: AllowedOperatorsFor(ValueTypeEnum), ValueSuggestionMode: ValueSuggestionModeSample},
 		{Name: "patch_id", ValueType: ValueTypeUUID, Operators: AllowedOperatorsFor(ValueTypeUUID), ValueSuggestionMode: ValueSuggestionModeSample},
@@ -240,29 +240,6 @@ func TestValidateValueTypes(t *testing.T) {
 	}
 }
 
-func TestIssueSpanSlicesTheFilterExprItCameFrom(t *testing.T) {
-	const filter = `version_name:in:1.2.0 AND file_size:eq:[xyz]`
-
-	exprTree, err := ParseFilterExpr(filter)
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-
-	err = ValidateFilterExpr(exprTree, testKeys())
-	var invalid *ValidationError
-	if !errors.As(err, &invalid) || len(invalid.Issues) != 1 {
-		t.Fatalf("want the one bad condition, got %v", err)
-	}
-
-	issue := invalid.Issues[0]
-	if issue.Span == nil {
-		t.Fatal("want a span over the condition")
-	}
-	if got := filter[issue.Span.Start:issue.Span.End]; got != "file_size:eq:[xyz]" {
-		t.Errorf("want the span over the whole condition, got %q", got)
-	}
-}
-
 func TestIssueAboutTheWholeFilterHasNoSpan(t *testing.T) {
 	err := ValidateFilterExpr(&ExprTree{LogicalOperator: LogicalAnd}, testKeys())
 
@@ -273,47 +250,6 @@ func TestIssueAboutTheWholeFilterHasNoSpan(t *testing.T) {
 	if issue := invalid.Issues[0]; issue.Span != nil {
 		t.Errorf("want no span, got %d to %d", issue.Span.Start, issue.Span.End)
 	}
-}
-
-func TestValidateReportsEveryIssue(t *testing.T) {
-	exprTree, err := ParseFilterExpr("apps_versions:in:1.2.1 AND file_size:eq:xyz AND version_name:in:1.2.0")
-	if err != nil {
-		t.Fatalf("parse: %v", err)
-	}
-
-	err = ValidateFilterExpr(exprTree, testKeys())
-	if err == nil {
-		t.Fatal("expected the filter to be refused")
-	}
-
-	var invalid *ValidationError
-	if !errors.As(err, &invalid) {
-		t.Fatalf("expected a *ValidationError, got %T", err)
-	}
-	if len(invalid.Issues) != 2 {
-		t.Fatalf("expected both bad conditions, got %d: %+v", len(invalid.Issues), invalid.Issues)
-	}
-
-	first := invalid.Issues[0]
-	if first.Span == nil || first.Span.Start != 0 {
-		t.Errorf("expected the first condition to start at 0, got %+v", first.Span)
-	}
-	if !strings.Contains(first.Message, "Unknown key") {
-		t.Errorf("expected a message about the key, got %q", first.Message)
-	}
-
-	second := invalid.Issues[1]
-	if second.Span == nil || second.Span.Start != 27 {
-		t.Errorf("expected the second condition to start at 27, got %+v", second.Span)
-	}
-	if !strings.Contains(second.Message, "takes an integer") {
-		t.Errorf("expected a message about the value, got %q", second.Message)
-	}
-
-	if !strings.Contains(err.Error(), "(+1 more)") {
-		t.Errorf("expected the summary to count the rest, got %q", err.Error())
-	}
-
 }
 
 func TestValidateRefusesAFilterNamingAKeyTheEntityDoesNotHave(t *testing.T) {
@@ -394,4 +330,74 @@ func TestAllowedOperatorsFor(t *testing.T) {
 			t.Errorf("want no operators, got %v", operators)
 		}
 	})
+}
+
+func TestValidationErrorReportsEveryConditionIssueWithItsSpan(t *testing.T) {
+	first := leafExprTree("device_cohort", OperatorIn, "beta")
+	first.Condition.TextPosition, first.Condition.TextEnd = 3, 20
+	second := leafExprTree("file_size", OperatorGt, "big")
+	second.Condition.TextPosition, second.Condition.TextEnd = 25, 40
+	exprTree := &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{*first, *second}}
+
+	err := ValidateFilterExpr(exprTree, testKeys())
+
+	var invalid *ValidationError
+	if !errors.As(err, &invalid) || len(invalid.Issues) != 2 {
+		t.Fatalf("want two issues, got %v", err)
+	}
+	if span := invalid.Issues[0].Span; span == nil || span.Start != 3 || span.End != 20 {
+		t.Errorf("want the first issue at 3 to 20, got %+v", span)
+	}
+	if span := invalid.Issues[1].Span; span == nil || span.Start != 25 || span.End != 40 {
+		t.Errorf("want the second issue at 25 to 40, got %+v", span)
+	}
+	if got := err.Error(); got != `Unknown key: "device_cohort" (+1 more)` {
+		t.Errorf("want the first issue and the count of the rest, got %q", got)
+	}
+}
+
+func TestValidationErrorMessage(t *testing.T) {
+	if got := (&ValidationError{}).Error(); got != "filter cannot be used" {
+		t.Errorf("want the generic message for no issues, got %q", got)
+	}
+	one := &ValidationError{Issues: []FilterExprIssue{{Message: "first"}}}
+	if got := one.Error(); got != "first" {
+		t.Errorf("want the issue alone, got %q", got)
+	}
+}
+
+func TestValidateRangesOfNumberTypes(t *testing.T) {
+	keys := IndexFieldsByName([]Field{
+		{Name: "u32", ValueType: ValueTypeUInt32, Operators: AllowedOperatorsFor(ValueTypeUInt32)},
+		{Name: "i64", ValueType: ValueTypeInt64, Operators: AllowedOperatorsFor(ValueTypeInt64)},
+		{Name: "f64", ValueType: ValueTypeFloat64, Operators: AllowedOperatorsFor(ValueTypeFloat64)},
+		{Name: "flag", ValueType: ValueTypeBool, Operators: AllowedOperatorsFor(ValueTypeBool)},
+	})
+	tests := []struct {
+		key, text string
+		wantError string
+	}{
+		{"u32", "4294967295", ""},
+		{"u32", "4294967296", "between 0 and 4294967295"},
+		{"i64", "9223372036854775807", ""},
+		{"i64", "9223372036854775808", "takes an integer between"},
+		{"f64", "1.5e3", ""},
+		{"f64", "abc", `Key "f64" takes a number, got "abc"`},
+		{"flag", "true", ""},
+		{"flag", "maybe", `Key "flag" takes true or false, got "maybe"`},
+	}
+	for _, test := range tests {
+		t.Run(test.key+" "+test.text, func(t *testing.T) {
+			err := ValidateFilterExpr(leafExprTree(test.key, OperatorEq, test.text), keys)
+			if test.wantError == "" {
+				if err != nil {
+					t.Errorf("want the value accepted, got %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Errorf("want error containing %q, got %v", test.wantError, err)
+			}
+		})
+	}
 }

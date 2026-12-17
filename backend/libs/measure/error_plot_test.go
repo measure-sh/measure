@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/testinfra"
@@ -42,7 +43,7 @@ func issueBucketCounts(items []event.IssueInstance) map[string]uint64 {
 func TestGetErrorPlotInstancesCountsEveryErrorKind(t *testing.T) {
 	f := newErrorKindsFixture(t)
 
-	total := func(t *testing.T, exprTree *filter.ExprTree) uint64 {
+	total := func(t *testing.T, exprTree *dynamicquery.ExprTree) uint64 {
 		t.Helper()
 		items, err := f.app.GetErrorPlotInstances(f.ctx, deps.RchPool, f.newFilter(exprTree))
 		if err != nil {
@@ -59,19 +60,19 @@ func TestGetErrorPlotInstancesCountsEveryErrorKind(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		exprTree  filter.ExprTree
+		exprTree  dynamicquery.ExprTree
 		wantTotal uint64
 	}{
-		{"a crash covers the severity and the legacy unhandled row", leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash), 3},
-		{"an anr", leaf("error_type", filter.OperatorIn, filter.ErrorTypeANR), 1},
-		{"a handled error covers the legacy handled row", leaf("error_type", filter.OperatorIn, filter.ErrorTypeHandledError), 2},
-		{"an unhandled error needs a named severity", leaf("error_type", filter.OperatorIn, filter.ErrorTypeUnhandledError), 1},
-		{"an app hang covers both states", leaf("error_type", filter.OperatorIn, filter.ErrorTypeAppHang), 2},
-		{"not an anr", leaf("error_type", filter.OperatorNotIn, filter.ErrorTypeANR), 8},
-		{"one version", leaf("version_name", filter.OperatorIn, "1.2.0"), 1},
-		{"one user", leaf("user_id", filter.OperatorIn, "ana"), 2},
-		{"one patch", leaf("patch_version", filter.OperatorIn, "1.2.0-patch.3"), 1},
-		{"one os", leaf("os_name", filter.OperatorIn, "android"), 6},
+		{"a crash covers the severity and the legacy unhandled row", leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash), 3},
+		{"an anr", leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeANR), 1},
+		{"a handled error covers the legacy handled row", leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeHandledError), 2},
+		{"an unhandled error needs a named severity", leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeUnhandledError), 1},
+		{"an app hang covers both states", leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeAppHang), 2},
+		{"not an anr", leaf("error_type", dynamicquery.OperatorNotIn, filter.ErrorTypeANR), 8},
+		{"one version", leaf("version_name", dynamicquery.OperatorIn, "1.2.0"), 1},
+		{"one user", leaf("user_id", dynamicquery.OperatorIn, "ana"), 2},
+		{"one patch", leaf("patch_version", dynamicquery.OperatorIn, "1.2.0-patch.3"), 1},
+		{"one os", leaf("os_name", dynamicquery.OperatorIn, "android"), 6},
 	}
 
 	for _, test := range tests {
@@ -84,9 +85,9 @@ func TestGetErrorPlotInstancesCountsEveryErrorKind(t *testing.T) {
 	}
 
 	t.Run("an error kind and an os name together", func(t *testing.T) {
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash),
-			leaf("os_name", filter.OperatorIn, "android"),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash),
+			leaf("os_name", dynamicquery.OperatorIn, "android"),
 		}}
 		if got := total(t, &exprTree); got != 2 {
 			t.Fatalf("instances = %d, want 2", got)
@@ -124,7 +125,7 @@ func TestGetErrorPlotInstancesEmptyWhenNoMatchingData(t *testing.T) {
 func TestGetErrorGroupPlotInstancesScopesToTheFingerprint(t *testing.T) {
 	f := newErrorKindsFixture(t)
 
-	total := func(t *testing.T, fingerprint string, exprTree *filter.ExprTree) uint64 {
+	total := func(t *testing.T, fingerprint string, exprTree *dynamicquery.ExprTree) uint64 {
 		t.Helper()
 		items, err := f.app.GetErrorGroupPlotInstances(f.ctx, deps.RchPool, fingerprint, f.newFilter(exprTree))
 		if err != nil {
@@ -133,16 +134,16 @@ func TestGetErrorGroupPlotInstancesScopesToTheFingerprint(t *testing.T) {
 		return sumIssueInstances(items)
 	}
 
-	crash := leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash)
-	anr := leaf("error_type", filter.OperatorIn, filter.ErrorTypeANR)
-	appHang := leaf("error_type", filter.OperatorIn, filter.ErrorTypeAppHang)
-	killed := leaf("app_hang_state", filter.OperatorIn, filter.AppHangStateKilled)
-	recovered := leaf("app_hang_state", filter.OperatorIn, filter.AppHangStateRecovered)
+	crash := leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash)
+	anr := leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeANR)
+	appHang := leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeAppHang)
+	killed := leaf("app_hang_state", dynamicquery.OperatorIn, filter.AppHangStateKilled)
+	recovered := leaf("app_hang_state", dynamicquery.OperatorIn, filter.AppHangStateRecovered)
 
 	tests := []struct {
 		name        string
 		fingerprint string
-		exprTree    *filter.ExprTree
+		exprTree    *dynamicquery.ExprTree
 		wantTotal   uint64
 	}{
 		{"an exception fingerprint with no filter", fpCrash, nil, 1},
@@ -251,7 +252,7 @@ func TestGetErrorPlotInstancesGroupsByVersion(t *testing.T) {
 	})
 
 	flt := f.errorFilter(ts.Add(-time.Hour), ts.Add(time.Hour), "UTC", filter.PlotTimeGroupDays)
-	exprTree := leaf("version_name", filter.OperatorIn, "v1")
+	exprTree := leaf("version_name", dynamicquery.OperatorIn, "v1")
 	flt.ExprTree = &exprTree
 
 	items, err := f.app.GetErrorPlotInstances(f.ctx, deps.RchPool, flt)
@@ -302,7 +303,7 @@ func TestGetErrorGroupAttributesDistribution(t *testing.T) {
 	})
 
 	t.Run("an app hang state filter reads the attributes of that state", func(t *testing.T) {
-		exprTree := leaf("app_hang_state", filter.OperatorIn, filter.AppHangStateRecovered)
+		exprTree := leaf("app_hang_state", dynamicquery.OperatorIn, filter.AppHangStateRecovered)
 		distribution, err := f.app.GetErrorGroupAttributesDistribution(f.ctx, deps.RchPool, fpAppHang, f.newFilter(&exprTree))
 		if err != nil {
 			t.Fatalf("GetErrorGroupAttributesDistribution: %v", err)
@@ -314,7 +315,7 @@ func TestGetErrorGroupAttributesDistribution(t *testing.T) {
 	})
 
 	t.Run("a filter the error does not match empties every attribute", func(t *testing.T) {
-		exprTree := leaf("os_name", filter.OperatorIn, "ios")
+		exprTree := leaf("os_name", dynamicquery.OperatorIn, "ios")
 		distribution, err := f.app.GetErrorGroupAttributesDistribution(f.ctx, deps.RchPool, fpANR, f.newFilter(&exprTree))
 		if err != nil {
 			t.Fatalf("GetErrorGroupAttributesDistribution: %v", err)
@@ -503,7 +504,7 @@ func TestTopAttributeValues(t *testing.T) {
 func TestGetErrorsWithFilter(t *testing.T) {
 	f := newErrorKindsFixture(t)
 
-	count := func(t *testing.T, fingerprint string, exprTree *filter.ExprTree) int {
+	count := func(t *testing.T, fingerprint string, exprTree *dynamicquery.ExprTree) int {
 		t.Helper()
 		events, _, _, err := f.app.GetErrorsWithFilter(f.ctx, deps.RchPool, fingerprint, f.newFilter(exprTree))
 		if err != nil {
@@ -525,14 +526,14 @@ func TestGetErrorsWithFilter(t *testing.T) {
 	})
 
 	t.Run("a filter the event does not match returns nothing", func(t *testing.T) {
-		exprTree := leaf("os_name", filter.OperatorIn, "ios")
+		exprTree := leaf("os_name", dynamicquery.OperatorIn, "ios")
 		if got := count(t, fpCrash, &exprTree); got != 0 {
 			t.Fatalf("want no events, got %d", got)
 		}
 	})
 
 	t.Run("an error kind filter reaches the anr query too", func(t *testing.T) {
-		exprTree := leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash)
+		exprTree := leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash)
 		if got := count(t, fpANR, &exprTree); got != 0 {
 			t.Fatalf("want no events, got %d", got)
 		}
@@ -583,7 +584,7 @@ func TestGetErrorsWithFilter(t *testing.T) {
 	})
 
 	t.Run("an app hang state filter returns only that state", func(t *testing.T) {
-		exprTree := leaf("app_hang_state", filter.OperatorIn, filter.AppHangStateKilled)
+		exprTree := leaf("app_hang_state", dynamicquery.OperatorIn, filter.AppHangStateKilled)
 		events, _, _, err := f.app.GetErrorsWithFilter(f.ctx, deps.RchPool, fpAppHang, f.newFilter(&exprTree))
 		if err != nil {
 			t.Fatalf("GetErrorsWithFilter: %v", err)
@@ -601,14 +602,14 @@ func TestGetErrorsWithFilter(t *testing.T) {
 	})
 
 	t.Run("an app hang state filter reaches the exception query too", func(t *testing.T) {
-		exprTree := leaf("app_hang_state", filter.OperatorIn, filter.AppHangStateKilled)
+		exprTree := leaf("app_hang_state", dynamicquery.OperatorIn, filter.AppHangStateKilled)
 		if got := count(t, fpCrash, &exprTree); got != 0 {
 			t.Fatalf("want no events, got %d", got)
 		}
 	})
 
 	t.Run("an error kind filter reaches the app hang query too", func(t *testing.T) {
-		exprTree := leaf("error_type", filter.OperatorIn, filter.ErrorTypeCrash)
+		exprTree := leaf("error_type", dynamicquery.OperatorIn, filter.ErrorTypeCrash)
 		if got := count(t, fpAppHang, &exprTree); got != 0 {
 			t.Fatalf("want no events, got %d", got)
 		}

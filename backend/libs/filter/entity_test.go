@@ -1,11 +1,14 @@
 package filter
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"backend/libs/dynamicquery"
 
 	"github.com/google/uuid"
 	"github.com/leporo/sqlf"
@@ -13,37 +16,37 @@ import (
 
 var allEntities = []Entity{BuildsEntity, SpansEntity, BugReportsEntity, SessionsEntity, ErrorsEntity, JourneysEntity, FunnelsEntity, AlertsEntity, NetworkEntity, AppHealthEntity, MemoryEntity, ProfilesEntity}
 
-func sampleValues(t *testing.T, key Key, operator Operator) []Value {
+func sampleValues(t *testing.T, key Key, operator dynamicquery.Operator) []dynamicquery.Value {
 	t.Helper()
 
 	switch operator {
-	case OperatorIsSet, OperatorIsNotSet:
+	case dynamicquery.OperatorIsSet, dynamicquery.OperatorIsNotSet:
 		return nil
 	}
 
 	var text string
 	switch key.ValueType {
-	case ValueTypeEnum:
+	case dynamicquery.ValueTypeEnum:
 		if len(key.EnumValues) == 0 {
 			t.Fatalf("key %q holds a fixed set of values but declares none", key.Name)
 		}
 		text = key.EnumValues[0]
-	case ValueTypeUUID:
+	case dynamicquery.ValueTypeUUID:
 		text = uuid.New().String()
-	case ValueTypeInt32, ValueTypeInt64, ValueTypeUInt32, ValueTypeFloat64:
+	case dynamicquery.ValueTypeInt32, dynamicquery.ValueTypeInt64, dynamicquery.ValueTypeUInt32, dynamicquery.ValueTypeFloat64:
 		text = "1024"
-	case ValueTypeBool:
+	case dynamicquery.ValueTypeBool:
 		text = "true"
-	case ValueTypeDatetime:
+	case dynamicquery.ValueTypeDatetime:
 		text = time.Now().UTC().Format(time.RFC3339)
 	default:
 		text = "1.2.0"
 	}
 
-	if operator == OperatorBetween {
-		return []Value{{Text: text}, {Text: text}}
+	if operator == dynamicquery.OperatorBetween {
+		return []dynamicquery.Value{{Text: text}, {Text: text}}
 	}
-	return []Value{{Text: text}}
+	return []dynamicquery.Value{{Text: text}}
 }
 
 func TestEntitiesFillEveryField(t *testing.T) {
@@ -65,7 +68,7 @@ func TestEntitiesFillEveryField(t *testing.T) {
 // A column set without a dialect writes no list syntax and runs no value
 // query, so every set the package declares must name one.
 func TestEveryColumnSetNamesADialect(t *testing.T) {
-	sets := map[string]*Columns{
+	sets := map[string]*dynamicquery.Columns{
 		"SpanMetricsColumns":        SpanMetricsColumns,
 		"SessionsAggregatedColumns": SessionsAggregatedColumns,
 		"NetworkMetricsColumns":     NetworkMetricsColumns,
@@ -76,12 +79,12 @@ func TestEveryColumnSetNamesADialect(t *testing.T) {
 			sets[entity.Name] = entity.Columns
 		}
 		for _, source := range entity.ValueSources {
-			sets[entity.Name+" values from "+source.table] = source.columns
+			sets[entity.Name+" values from "+source.Table] = source.Columns
 		}
 	}
 
 	for name, columns := range sets {
-		if columns.dialect == 0 {
+		if columns.Dialect == 0 {
 			t.Errorf("column set %s names no dialect", name)
 		}
 	}
@@ -138,7 +141,7 @@ func TestKeysOnlyOfferOperatorsTheirValueTypeAllows(t *testing.T) {
 	for _, entity := range allEntities {
 		t.Run(entity.Name, func(t *testing.T) {
 			for _, key := range entity.Keys {
-				allowed := AllowedOperatorsFor(key.ValueType)
+				allowed := dynamicquery.AllowedOperatorsFor(key.ValueType)
 				for _, operator := range key.Operators {
 					if !slices.Contains(allowed, operator) {
 						t.Errorf("key %q offers %q, which a %q key may not", key.Name, operator, key.ValueType)
@@ -153,10 +156,10 @@ func TestEnumValuesAndTheFullListModeGoTogether(t *testing.T) {
 	for _, entity := range allEntities {
 		t.Run(entity.Name, func(t *testing.T) {
 			for _, key := range entity.Keys {
-				if key.ValueSuggestionMode == ValueSuggestionModeFullList && len(key.EnumValues) == 0 {
+				if key.ValueSuggestionMode == dynamicquery.ValueSuggestionModeFullList && len(key.EnumValues) == 0 {
 					t.Errorf("key %q lists its values in full but declares none", key.Name)
 				}
-				if len(key.EnumValues) > 0 && key.ValueSuggestionMode != ValueSuggestionModeFullList {
+				if len(key.EnumValues) > 0 && key.ValueSuggestionMode != dynamicquery.ValueSuggestionModeFullList {
 					t.Errorf("key %q declares a fixed set of values but does not list them in full", key.Name)
 				}
 			}
@@ -192,13 +195,13 @@ func TestEntitiesBindEveryOperatorTheyOffer(t *testing.T) {
 			for _, key := range entity.Keys {
 				t.Run(key.Name, func(t *testing.T) {
 					for _, operator := range key.Operators {
-						condition := Condition{
+						condition := dynamicquery.Condition{
 							KeyName:  key.Name,
 							Operator: operator,
 							Values:   sampleValues(t, key, operator),
 						}
 
-						stmt, err := bindColumn(entity.Columns, condition)
+						stmt, err := entity.Columns.Bind(condition)
 						if err != nil {
 							t.Errorf("Operator %q: %v", operator, err)
 							continue
@@ -215,10 +218,10 @@ func TestEntitiesBindEveryOperatorTheyOffer(t *testing.T) {
 }
 
 func TestBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(BuildsEntity.Columns, Condition{
+	_, err := BuildsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "device_cohort",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "beta"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "beta"}},
 	})
 
 	if err == nil {
@@ -262,10 +265,10 @@ func TestSpansEntityOffersEverySpanKey(t *testing.T) {
 }
 
 func TestSpansBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(SpansEntity.Columns, Condition{
+	_, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "mapping_type",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "proguard"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "proguard"}},
 	})
 
 	if err == nil {
@@ -277,10 +280,10 @@ func TestSpansBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
 }
 
 func TestSpanStatusBindsTheColumnCodes(t *testing.T) {
-	stmt, err := bindColumn(SpansEntity.Columns, Condition{
+	stmt, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "span_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "unset"}, {Text: "error"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "unset"}, {Text: "error"}},
 	})
 	if err != nil {
 		t.Fatalf("bind span_status: %v", err)
@@ -298,10 +301,10 @@ func TestSpanStatusBindsTheColumnCodes(t *testing.T) {
 		t.Errorf("want the codes [0 2] bound, got %v", args[0])
 	}
 
-	if _, err := bindColumn(SpansEntity.Columns, Condition{
+	if _, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "span_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "cancelled"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "cancelled"}},
 	}); err == nil {
 		t.Error("want a status name the column does not store refused")
 	}
@@ -329,10 +332,10 @@ func TestBugReportsEntityOffersEveryBugReportKey(t *testing.T) {
 }
 
 func TestBugReportsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(BugReportsEntity.Columns, Condition{
+	_, err := BugReportsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "span_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "error"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "error"}},
 	})
 
 	if err == nil {
@@ -344,10 +347,10 @@ func TestBugReportsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
 }
 
 func TestBugReportStatusBindsTheColumnCodes(t *testing.T) {
-	stmt, err := bindColumn(BugReportsEntity.Columns, Condition{
+	stmt, err := BugReportsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "bug_report_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "open"}, {Text: "closed"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "open"}, {Text: "closed"}},
 	})
 	if err != nil {
 		t.Fatalf("bind bug_report_status: %v", err)
@@ -365,10 +368,10 @@ func TestBugReportStatusBindsTheColumnCodes(t *testing.T) {
 		t.Errorf("want the codes [0 1] bound, got %v", args[0])
 	}
 
-	notIn, err := bindColumn(BugReportsEntity.Columns, Condition{
+	notIn, err := BugReportsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "bug_report_status",
-		Operator: OperatorNotIn,
-		Values:   []Value{{Text: "closed"}},
+		Operator: dynamicquery.OperatorNotIn,
+		Values:   []dynamicquery.Value{{Text: "closed"}},
 	})
 	if err != nil {
 		t.Fatalf("bind bug_report_status not_in: %v", err)
@@ -381,10 +384,10 @@ func TestBugReportStatusBindsTheColumnCodes(t *testing.T) {
 		t.Errorf("want the code [1] bound, got %v", notIn.Args()[0])
 	}
 
-	if _, err := bindColumn(BugReportsEntity.Columns, Condition{
+	if _, err := BugReportsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "bug_report_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "resolved"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "resolved"}},
 	}); err == nil {
 		t.Error("want a status name the column does not store refused")
 	}
@@ -409,10 +412,10 @@ func TestJourneysEntityOffersEveryJourneyKey(t *testing.T) {
 }
 
 func TestJourneysBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(JourneysEntity.Columns, Condition{
+	_, err := JourneysEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "user_id",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "alice"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "alice"}},
 	})
 
 	if err == nil {
@@ -442,10 +445,10 @@ func TestFunnelsEntityOffersEveryFunnelKey(t *testing.T) {
 }
 
 func TestFunnelsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(FunnelsEntity.Columns, Condition{
+	_, err := FunnelsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "user_id",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "user-1"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "user-1"}},
 	})
 
 	if err == nil {
@@ -471,10 +474,10 @@ func TestAppHealthEntityOffersEveryAppHealthKey(t *testing.T) {
 }
 
 func TestAppHealthBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(AppHealthEntity.Columns, Condition{
+	_, err := AppHealthEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "os_name",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "android"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "android"}},
 	})
 
 	if err == nil {
@@ -535,10 +538,10 @@ func TestNetworkEntityOffersEveryNetworkKey(t *testing.T) {
 }
 
 func TestNetworkBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(NetworkEntity.Columns, Condition{
+	_, err := NetworkEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "span_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "error"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "error"}},
 	})
 
 	if err == nil {
@@ -550,13 +553,13 @@ func TestNetworkBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
 }
 
 func TestNetworkHttpMethodComparesLowercased(t *testing.T) {
-	condition := Condition{
+	condition := dynamicquery.Condition{
 		KeyName:  "http_method",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "get"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "get"}},
 	}
 
-	onEvents, err := bindColumn(NetworkEntity.Columns, condition)
+	onEvents, err := NetworkEntity.Columns.Bind(condition)
 	if err != nil {
 		t.Fatalf("bind http_method: %v", err)
 	}
@@ -565,7 +568,7 @@ func TestNetworkHttpMethodComparesLowercased(t *testing.T) {
 		t.Errorf("want the method column lowercased, got %q", got)
 	}
 
-	onMetrics, err := bindColumn(NetworkMetricsColumns, condition)
+	onMetrics, err := NetworkMetricsColumns.Bind(condition)
 	if err != nil {
 		t.Fatalf("bind http_method on the rollup: %v", err)
 	}
@@ -607,11 +610,11 @@ func TestNetworkMetricsKeyBindingsReadTheRollupArrays(t *testing.T) {
 func TestNetworkMetricsBindEveryOperatorTheKeysOffer(t *testing.T) {
 	for _, key := range NetworkEntity.Keys {
 		t.Run(key.Name, func(t *testing.T) {
-			if _, bound := NetworkMetricsColumns.byKey[key.Name]; !bound {
+			if _, bound := NetworkMetricsColumns.ByKey[key.Name]; !bound {
 				t.Fatalf("key %q has no rollup binding", key.Name)
 			}
 			for _, operator := range key.Operators {
-				stmt, err := bindColumn(NetworkMetricsColumns, Condition{
+				stmt, err := NetworkMetricsColumns.Bind(dynamicquery.Condition{
 					KeyName:  key.Name,
 					Operator: operator,
 					Values:   sampleValues(t, key, operator),
@@ -652,10 +655,10 @@ func TestSessionsEntityOffersEverySessionKey(t *testing.T) {
 }
 
 func TestSessionsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(SessionsEntity.Columns, Condition{
+	_, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "span_status",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "error"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "error"}},
 	})
 
 	if err == nil {
@@ -667,13 +670,13 @@ func TestSessionsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
 }
 
 func TestSessionEventsBindPredicates(t *testing.T) {
-	bind := func(t *testing.T, operator Operator, names ...string) *sqlf.Stmt {
+	bind := func(t *testing.T, operator dynamicquery.Operator, names ...string) *sqlf.Stmt {
 		t.Helper()
-		values := make([]Value, len(names))
+		values := make([]dynamicquery.Value, len(names))
 		for i, name := range names {
-			values[i] = Value{Text: name}
+			values[i] = dynamicquery.Value{Text: name}
 		}
-		stmt, err := bindColumn(SessionsEntity.Columns, Condition{
+		stmt, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "session_events",
 			Operator: operator,
 			Values:   values,
@@ -685,7 +688,7 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 	}
 
 	t.Run("one value", func(t *testing.T) {
-		stmt := bind(t, OperatorIn, "anr")
+		stmt := bind(t, dynamicquery.OperatorIn, "anr")
 		defer stmt.Close()
 
 		if got, want := stmt.String(), "(anr_count >= 1)"; got != want {
@@ -697,7 +700,7 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 	})
 
 	t.Run("many values", func(t *testing.T) {
-		stmt := bind(t, OperatorIn, "fatal_error", "anr")
+		stmt := bind(t, dynamicquery.OperatorIn, "fatal_error", "anr")
 		defer stmt.Close()
 
 		if got, want := stmt.String(), "(fatal_exception_count >= 1 or anr_count >= 1)"; got != want {
@@ -706,7 +709,7 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 	})
 
 	t.Run("not in", func(t *testing.T) {
-		stmt := bind(t, OperatorNotIn, "bug_report")
+		stmt := bind(t, dynamicquery.OperatorNotIn, "bug_report")
 		defer stmt.Close()
 
 		if got, want := stmt.String(), "not (bug_report_count >= 1)"; got != want {
@@ -715,7 +718,7 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 	})
 
 	t.Run("user interaction is any gesture", func(t *testing.T) {
-		stmt := bind(t, OperatorIn, "user_interaction")
+		stmt := bind(t, dynamicquery.OperatorIn, "user_interaction")
 		defer stmt.Close()
 
 		want := "((event_type_counts['gesture_click'] >= 1 or event_type_counts['gesture_long_click'] >= 1 or event_type_counts['gesture_scroll'] >= 1))"
@@ -725,10 +728,10 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 	})
 
 	t.Run("unknown value", func(t *testing.T) {
-		_, err := bindColumn(SessionsEntity.Columns, Condition{
+		_, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "session_events",
-			Operator: OperatorIn,
-			Values:   []Value{{Text: "screen_view"}},
+			Operator: dynamicquery.OperatorIn,
+			Values:   []dynamicquery.Value{{Text: "screen_view"}},
 		})
 		if err == nil {
 			t.Fatal("want an event kind the entity does not know refused")
@@ -739,10 +742,10 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 	})
 
 	t.Run("operator it does not offer", func(t *testing.T) {
-		_, err := bindColumn(SessionsEntity.Columns, Condition{
+		_, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "session_events",
-			Operator: OperatorContains,
-			Values:   []Value{{Text: "anr"}},
+			Operator: dynamicquery.OperatorContains,
+			Values:   []dynamicquery.Value{{Text: "anr"}},
 		})
 		if err == nil {
 			t.Fatal("want contains on events refused")
@@ -751,13 +754,13 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 }
 
 func TestSessionLifecycleBindsPredicates(t *testing.T) {
-	bind := func(t *testing.T, operator Operator, names ...string) (*sqlf.Stmt, error) {
+	bind := func(t *testing.T, operator dynamicquery.Operator, names ...string) (*sqlf.Stmt, error) {
 		t.Helper()
-		values := make([]Value, len(names))
+		values := make([]dynamicquery.Value, len(names))
 		for i, name := range names {
-			values[i] = Value{Text: name}
+			values[i] = dynamicquery.Value{Text: name}
 		}
-		return bindColumn(SessionsEntity.Columns, Condition{
+		return SessionsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "session_foreground_background",
 			Operator: operator,
 			Values:   values,
@@ -773,7 +776,7 @@ func TestSessionLifecycleBindsPredicates(t *testing.T) {
 		" or event_type_counts['screen_view'] >= 1)"
 
 	t.Run("foreground is any indicator", func(t *testing.T) {
-		stmt, err := bind(t, OperatorIn, "foreground")
+		stmt, err := bind(t, dynamicquery.OperatorIn, "foreground")
 		if err != nil {
 			t.Fatalf("bind lifecycle: %v", err)
 		}
@@ -788,7 +791,7 @@ func TestSessionLifecycleBindsPredicates(t *testing.T) {
 	})
 
 	t.Run("background is the background lifecycle count", func(t *testing.T) {
-		stmt, err := bind(t, OperatorIn, "background")
+		stmt, err := bind(t, dynamicquery.OperatorIn, "background")
 		if err != nil {
 			t.Fatalf("bind lifecycle: %v", err)
 		}
@@ -800,7 +803,7 @@ func TestSessionLifecycleBindsPredicates(t *testing.T) {
 	})
 
 	t.Run("both values match either", func(t *testing.T) {
-		stmt, err := bind(t, OperatorIn, "foreground", "background")
+		stmt, err := bind(t, dynamicquery.OperatorIn, "foreground", "background")
 		if err != nil {
 			t.Fatalf("bind lifecycle: %v", err)
 		}
@@ -812,7 +815,7 @@ func TestSessionLifecycleBindsPredicates(t *testing.T) {
 	})
 
 	t.Run("not in", func(t *testing.T) {
-		stmt, err := bind(t, OperatorNotIn, "foreground")
+		stmt, err := bind(t, dynamicquery.OperatorNotIn, "foreground")
 		if err != nil {
 			t.Fatalf("bind lifecycle: %v", err)
 		}
@@ -824,7 +827,7 @@ func TestSessionLifecycleBindsPredicates(t *testing.T) {
 	})
 
 	t.Run("unknown value", func(t *testing.T) {
-		_, err := bind(t, OperatorIn, "hibernating")
+		_, err := bind(t, dynamicquery.OperatorIn, "hibernating")
 		if err == nil {
 			t.Fatal("want a lifecycle the entity does not know refused")
 		}
@@ -834,19 +837,19 @@ func TestSessionLifecycleBindsPredicates(t *testing.T) {
 	})
 
 	t.Run("operator it does not offer", func(t *testing.T) {
-		if _, err := bind(t, OperatorContains, "foreground"); err == nil {
+		if _, err := bind(t, dynamicquery.OperatorContains, "foreground"); err == nil {
 			t.Fatal("want contains on lifecycle refused")
 		}
 	})
 }
 
 func TestSessionTextKeysReadTheSessionArrays(t *testing.T) {
-	bind := func(t *testing.T, keyName string, operator Operator, text string) (*sqlf.Stmt, error) {
+	bind := func(t *testing.T, keyName string, operator dynamicquery.Operator, text string) (*sqlf.Stmt, error) {
 		t.Helper()
-		return bindColumn(SessionsEntity.Columns, Condition{
+		return SessionsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  keyName,
 			Operator: operator,
-			Values:   []Value{{Text: text}},
+			Values:   []dynamicquery.Value{{Text: text}},
 		})
 	}
 
@@ -862,17 +865,17 @@ func TestSessionTextKeysReadTheSessionArrays(t *testing.T) {
 
 	tests := []struct {
 		keyName  string
-		operator Operator
+		operator dynamicquery.Operator
 		want     string
 	}{
-		{"session_custom_event", OperatorIn, "hasAny(unique_custom_type_names, ?)"},
-		{"session_custom_event", OperatorContains, "arrayExists(value -> value ilike ?, unique_custom_type_names)"},
-		{"session_log", OperatorContains, "arrayExists(value -> value ilike ?, unique_logs)"},
-		{"session_log", OperatorNotContains, "not arrayExists(value -> value ilike ?, unique_logs)"},
-		{"session_error_text", OperatorContains, "arrayExists(value -> value ilike ?, " + errorTextArrays + ")"},
-		{"session_error_text", OperatorEndsWith, "arrayExists(value -> value ilike ?, " + errorTextArrays + ")"},
-		{"session_screen", OperatorIn, "hasAny(" + screenArrays + ", ?)"},
-		{"session_screen", OperatorStartsWith, "arrayExists(value -> value ilike ?, " + screenArrays + ")"},
+		{"session_custom_event", dynamicquery.OperatorIn, "hasAny(unique_custom_type_names, ?)"},
+		{"session_custom_event", dynamicquery.OperatorContains, "arrayExists(value -> value ilike ?, unique_custom_type_names)"},
+		{"session_log", dynamicquery.OperatorContains, "arrayExists(value -> value ilike ?, unique_logs)"},
+		{"session_log", dynamicquery.OperatorNotContains, "not arrayExists(value -> value ilike ?, unique_logs)"},
+		{"session_error_text", dynamicquery.OperatorContains, "arrayExists(value -> value ilike ?, " + errorTextArrays + ")"},
+		{"session_error_text", dynamicquery.OperatorEndsWith, "arrayExists(value -> value ilike ?, " + errorTextArrays + ")"},
+		{"session_screen", dynamicquery.OperatorIn, "hasAny(" + screenArrays + ", ?)"},
+		{"session_screen", dynamicquery.OperatorStartsWith, "arrayExists(value -> value ilike ?, " + screenArrays + ")"},
 	}
 
 	for _, test := range tests {
@@ -902,7 +905,7 @@ func TestSessionTextKeysReadTheSessionArrays(t *testing.T) {
 			if err := flt.BuildExprTree(); err != nil {
 				t.Fatalf("build: %v", err)
 			}
-			var invalid *ValidationError
+			var invalid *dynamicquery.ValidationError
 			if err := flt.Validate(); !errors.As(err, &invalid) {
 				t.Errorf("want %q refused, got %v", refused, err)
 			}
@@ -927,42 +930,42 @@ func TestSessionsAggregatedKeyBindingsReadThePerSessionTotals(t *testing.T) {
 
 	tests := []struct {
 		keyName  string
-		operator Operator
+		operator dynamicquery.Operator
 		values   []string
 		want     string
 	}{
-		{"session_events", OperatorIn, []string{"fatal_error"}, "(sum(fatal_exception_count) >= 1)"},
-		{"session_events", OperatorNotIn, []string{"anr"}, "not (sum(anr_count) >= 1)"},
-		{"session_events", OperatorIn, []string{"user_interaction"}, "((" + gestureCounts + "))"},
-		{"session_events", OperatorIn, []string{"recovered_app_hang"}, "(sum(app_hang_recovered_count) >= 1)"},
-		{"session_events", OperatorIn, []string{"killed_app_hang"}, "(sum(app_hang_killed_count) >= 1)"},
-		{"session_events", OperatorIn, []string{"recovered_app_hang", "killed_app_hang"},
+		{"session_events", dynamicquery.OperatorIn, []string{"fatal_error"}, "(sum(fatal_exception_count) >= 1)"},
+		{"session_events", dynamicquery.OperatorNotIn, []string{"anr"}, "not (sum(anr_count) >= 1)"},
+		{"session_events", dynamicquery.OperatorIn, []string{"user_interaction"}, "((" + gestureCounts + "))"},
+		{"session_events", dynamicquery.OperatorIn, []string{"recovered_app_hang"}, "(sum(app_hang_recovered_count) >= 1)"},
+		{"session_events", dynamicquery.OperatorIn, []string{"killed_app_hang"}, "(sum(app_hang_killed_count) >= 1)"},
+		{"session_events", dynamicquery.OperatorIn, []string{"recovered_app_hang", "killed_app_hang"},
 			"(sum(app_hang_recovered_count) >= 1 or sum(app_hang_killed_count) >= 1)"},
-		{"session_events", OperatorNotIn, []string{"killed_app_hang"}, "not (sum(app_hang_killed_count) >= 1)"},
-		{"session_foreground_background", OperatorIn, []string{"foreground"}, "((sum(foreground_count) >= 1 or " + gestureCounts +
+		{"session_events", dynamicquery.OperatorNotIn, []string{"killed_app_hang"}, "not (sum(app_hang_killed_count) >= 1)"},
+		{"session_foreground_background", dynamicquery.OperatorIn, []string{"foreground"}, "((sum(foreground_count) >= 1 or " + gestureCounts +
 			" or sumMap(event_type_counts)['lifecycle_activity'] >= 1" +
 			" or sumMap(event_type_counts)['lifecycle_view_controller'] >= 1" +
 			" or sumMap(event_type_counts)['screen_view'] >= 1))"},
-		{"session_foreground_background", OperatorIn, []string{"background"}, "(sum(background_count) >= 1)"},
-		{"user_id", OperatorIn, []string{"alice"}, "hasAny(groupUniqArrayArray(user_ids), ?)"},
-		{"patch_id", OperatorIsNotSet, nil, "max(patch_id) = ?"},
-		{"patch_version", OperatorIn, []string{"1.2.0-patch.3"}, "max(patch_version) in ?"},
-		{"session_log", OperatorContains, []string{"boom"}, "arrayExists(value -> value ilike ?, groupUniqArrayArray(unique_logs))"},
-		{"session_screen", OperatorIn, []string{"Checkout"}, "hasAny(" + screenArrays + ", ?)"},
-		{"session_error_text", OperatorContains, []string{"boom"}, "arrayExists(value -> value ilike ?, " + errorTextArrays + ")"},
+		{"session_foreground_background", dynamicquery.OperatorIn, []string{"background"}, "(sum(background_count) >= 1)"},
+		{"user_id", dynamicquery.OperatorIn, []string{"alice"}, "hasAny(groupUniqArrayArray(user_ids), ?)"},
+		{"patch_id", dynamicquery.OperatorIsNotSet, nil, "max(patch_id) = ?"},
+		{"patch_version", dynamicquery.OperatorIn, []string{"1.2.0-patch.3"}, "max(patch_version) in ?"},
+		{"session_log", dynamicquery.OperatorContains, []string{"boom"}, "arrayExists(value -> value ilike ?, groupUniqArrayArray(unique_logs))"},
+		{"session_screen", dynamicquery.OperatorIn, []string{"Checkout"}, "hasAny(" + screenArrays + ", ?)"},
+		{"session_error_text", dynamicquery.OperatorContains, []string{"boom"}, "arrayExists(value -> value ilike ?, " + errorTextArrays + ")"},
 	}
 
 	for _, test := range tests {
 		t.Run(test.keyName+" "+string(test.operator), func(t *testing.T) {
-			values := make([]Value, len(test.values))
+			values := make([]dynamicquery.Value, len(test.values))
 			for i, text := range test.values {
-				values[i] = Value{Text: text}
+				values[i] = dynamicquery.Value{Text: text}
 			}
 
-			if _, bound := SessionsAggregatedColumns.byKey[test.keyName]; !bound {
+			if _, bound := SessionsAggregatedColumns.ByKey[test.keyName]; !bound {
 				t.Fatalf("key %q has no aggregated binding", test.keyName)
 			}
-			stmt, err := bindColumn(SessionsAggregatedColumns, Condition{KeyName: test.keyName, Operator: test.operator, Values: values})
+			stmt, err := SessionsAggregatedColumns.Bind(dynamicquery.Condition{KeyName: test.keyName, Operator: test.operator, Values: values})
 			if err != nil {
 				t.Fatalf("bind %s: %v", test.keyName, err)
 			}
@@ -1038,13 +1041,13 @@ func TestErrorsEntityHasNoAppHangStateKey(t *testing.T) {
 }
 
 func TestAppHangStateBindsPredicates(t *testing.T) {
-	bind := func(t *testing.T, operator Operator, names ...string) (*sqlf.Stmt, error) {
+	bind := func(t *testing.T, operator dynamicquery.Operator, names ...string) (*sqlf.Stmt, error) {
 		t.Helper()
-		values := make([]Value, len(names))
+		values := make([]dynamicquery.Value, len(names))
 		for i, name := range names {
-			values[i] = Value{Text: name}
+			values[i] = dynamicquery.Value{Text: name}
 		}
-		return bindColumn(ErrorGroupEventsEntity.Columns, Condition{
+		return ErrorGroupEventsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "app_hang_state",
 			Operator: operator,
 			Values:   values,
@@ -1058,14 +1061,14 @@ func TestAppHangStateBindsPredicates(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		operator Operator
+		operator dynamicquery.Operator
 		values   []string
 		want     string
 	}{
-		{"killed", OperatorIn, []string{AppHangStateKilled}, "(" + killedSQL + ")"},
-		{"recovered", OperatorIn, []string{AppHangStateRecovered}, "(" + recoveredSQL + ")"},
-		{"both states match either", OperatorIn, []string{AppHangStateKilled, AppHangStateRecovered}, "(" + killedSQL + " or " + recoveredSQL + ")"},
-		{"not in", OperatorNotIn, []string{AppHangStateKilled}, "not (" + killedSQL + ")"},
+		{"killed", dynamicquery.OperatorIn, []string{AppHangStateKilled}, "(" + killedSQL + ")"},
+		{"recovered", dynamicquery.OperatorIn, []string{AppHangStateRecovered}, "(" + recoveredSQL + ")"},
+		{"both states match either", dynamicquery.OperatorIn, []string{AppHangStateKilled, AppHangStateRecovered}, "(" + killedSQL + " or " + recoveredSQL + ")"},
+		{"not in", dynamicquery.OperatorNotIn, []string{AppHangStateKilled}, "not (" + killedSQL + ")"},
 	}
 
 	for _, test := range tests {
@@ -1086,7 +1089,7 @@ func TestAppHangStateBindsPredicates(t *testing.T) {
 	}
 
 	t.Run("unknown value", func(t *testing.T) {
-		_, err := bind(t, OperatorIn, "Frozen")
+		_, err := bind(t, dynamicquery.OperatorIn, "Frozen")
 		if err == nil {
 			t.Fatal("want an app hang state the entity does not know refused")
 		}
@@ -1097,10 +1100,10 @@ func TestAppHangStateBindsPredicates(t *testing.T) {
 }
 
 func TestErrorsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := bindColumn(ErrorsEntity.Columns, Condition{
+	_, err := ErrorsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "session_events",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "anr"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "anr"}},
 	})
 
 	if err == nil {
@@ -1112,13 +1115,13 @@ func TestErrorsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
 }
 
 func TestErrorTypeBindsPredicates(t *testing.T) {
-	bind := func(t *testing.T, operator Operator, names ...string) (*sqlf.Stmt, error) {
+	bind := func(t *testing.T, operator dynamicquery.Operator, names ...string) (*sqlf.Stmt, error) {
 		t.Helper()
-		values := make([]Value, len(names))
+		values := make([]dynamicquery.Value, len(names))
 		for i, name := range names {
-			values[i] = Value{Text: name}
+			values[i] = dynamicquery.Value{Text: name}
 		}
-		return bindColumn(ErrorsEntity.Columns, Condition{
+		return ErrorsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "error_type",
 			Operator: operator,
 			Values:   values,
@@ -1135,18 +1138,18 @@ func TestErrorTypeBindsPredicates(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		operator Operator
+		operator dynamicquery.Operator
 		values   []string
 		want     string
 	}{
-		{"a crash", OperatorIn, []string{ErrorTypeCrash}, "(" + crashSQL + ")"},
-		{"an anr", OperatorIn, []string{ErrorTypeANR}, "(" + anrSQL + ")"},
-		{"a handled error", OperatorIn, []string{ErrorTypeHandledError}, "(" + handledSQL + ")"},
-		{"an unhandled error", OperatorIn, []string{ErrorTypeUnhandledError}, "(" + unhandledSQL + ")"},
-		{"an app hang", OperatorIn, []string{ErrorTypeAppHang}, "(" + appHangSQL + ")"},
-		{"many values match either", OperatorIn, []string{ErrorTypeCrash, ErrorTypeANR}, "(" + crashSQL + " or " + anrSQL + ")"},
-		{"not in", OperatorNotIn, []string{ErrorTypeANR}, "not (" + anrSQL + ")"},
-		{"not in many", OperatorNotIn, []string{ErrorTypeHandledError, ErrorTypeUnhandledError}, "not (" + handledSQL + " or " + unhandledSQL + ")"},
+		{"a crash", dynamicquery.OperatorIn, []string{ErrorTypeCrash}, "(" + crashSQL + ")"},
+		{"an anr", dynamicquery.OperatorIn, []string{ErrorTypeANR}, "(" + anrSQL + ")"},
+		{"a handled error", dynamicquery.OperatorIn, []string{ErrorTypeHandledError}, "(" + handledSQL + ")"},
+		{"an unhandled error", dynamicquery.OperatorIn, []string{ErrorTypeUnhandledError}, "(" + unhandledSQL + ")"},
+		{"an app hang", dynamicquery.OperatorIn, []string{ErrorTypeAppHang}, "(" + appHangSQL + ")"},
+		{"many values match either", dynamicquery.OperatorIn, []string{ErrorTypeCrash, ErrorTypeANR}, "(" + crashSQL + " or " + anrSQL + ")"},
+		{"not in", dynamicquery.OperatorNotIn, []string{ErrorTypeANR}, "not (" + anrSQL + ")"},
+		{"not in many", dynamicquery.OperatorNotIn, []string{ErrorTypeHandledError, ErrorTypeUnhandledError}, "not (" + handledSQL + " or " + unhandledSQL + ")"},
 	}
 
 	for _, test := range tests {
@@ -1167,7 +1170,7 @@ func TestErrorTypeBindsPredicates(t *testing.T) {
 	}
 
 	t.Run("unknown value", func(t *testing.T) {
-		_, err := bind(t, OperatorIn, "Kernel Panic")
+		_, err := bind(t, dynamicquery.OperatorIn, "Kernel Panic")
 		if err == nil {
 			t.Fatal("want an error kind the entity does not know refused")
 		}
@@ -1177,7 +1180,7 @@ func TestErrorTypeBindsPredicates(t *testing.T) {
 	})
 
 	t.Run("operator it does not offer", func(t *testing.T) {
-		if _, err := bind(t, OperatorContains, ErrorTypeCrash); err == nil {
+		if _, err := bind(t, dynamicquery.OperatorContains, ErrorTypeCrash); err == nil {
 			t.Fatal("want contains on the error type refused")
 		}
 	})
@@ -1188,35 +1191,35 @@ func TestErrorsBindKeysToEventColumns(t *testing.T) {
 
 	tests := []struct {
 		keyName  string
-		operator Operator
+		operator dynamicquery.Operator
 		values   []string
 		want     string
 	}{
-		{"version_name", OperatorIn, []string{"1.2.0"}, "`attribute.app_version` in ?"},
-		{"version_code", OperatorNotIn, []string{"120"}, "`attribute.app_build` not in ?"},
-		{"patch_version", OperatorContains, []string{"patch"}, "`attribute.patch_version` ilike ?"},
-		{"patch_id", OperatorIn, []string{patch.String()}, "`attribute.patch_id` in ?"},
-		{"patch_id", OperatorIsSet, nil, "`attribute.patch_id` <> ?"},
-		{"patch_id", OperatorIsNotSet, nil, "`attribute.patch_id` = ?"},
-		{"user_id", OperatorIn, []string{"alice"}, "`attribute.user_id` in ?"},
-		{"os_name", OperatorIn, []string{"android"}, "`attribute.os_name` in ?"},
-		{"os_version", OperatorStartsWith, []string{"14"}, "`attribute.os_version` ilike ?"},
-		{"device_name", OperatorIn, []string{"pixel"}, "`attribute.device_name` in ?"},
-		{"device_manufacturer", OperatorIn, []string{"TestCo"}, "`attribute.device_manufacturer` in ?"},
-		{"locale", OperatorIn, []string{"en-US"}, "`attribute.device_locale` in ?"},
-		{"network_type", OperatorIn, []string{"wifi"}, "`attribute.network_type` in ?"},
-		{"network_generation", OperatorIn, []string{"4g"}, "`attribute.network_generation` in ?"},
-		{"network_provider", OperatorIn, []string{"carrier"}, "`attribute.network_provider` in ?"},
-		{"country", OperatorNotIn, []string{"US"}, "`inet.country_code` not in ?"},
+		{"version_name", dynamicquery.OperatorIn, []string{"1.2.0"}, "`attribute.app_version` in ?"},
+		{"version_code", dynamicquery.OperatorNotIn, []string{"120"}, "`attribute.app_build` not in ?"},
+		{"patch_version", dynamicquery.OperatorContains, []string{"patch"}, "`attribute.patch_version` ilike ?"},
+		{"patch_id", dynamicquery.OperatorIn, []string{patch.String()}, "`attribute.patch_id` in ?"},
+		{"patch_id", dynamicquery.OperatorIsSet, nil, "`attribute.patch_id` <> ?"},
+		{"patch_id", dynamicquery.OperatorIsNotSet, nil, "`attribute.patch_id` = ?"},
+		{"user_id", dynamicquery.OperatorIn, []string{"alice"}, "`attribute.user_id` in ?"},
+		{"os_name", dynamicquery.OperatorIn, []string{"android"}, "`attribute.os_name` in ?"},
+		{"os_version", dynamicquery.OperatorStartsWith, []string{"14"}, "`attribute.os_version` ilike ?"},
+		{"device_name", dynamicquery.OperatorIn, []string{"pixel"}, "`attribute.device_name` in ?"},
+		{"device_manufacturer", dynamicquery.OperatorIn, []string{"TestCo"}, "`attribute.device_manufacturer` in ?"},
+		{"locale", dynamicquery.OperatorIn, []string{"en-US"}, "`attribute.device_locale` in ?"},
+		{"network_type", dynamicquery.OperatorIn, []string{"wifi"}, "`attribute.network_type` in ?"},
+		{"network_generation", dynamicquery.OperatorIn, []string{"4g"}, "`attribute.network_generation` in ?"},
+		{"network_provider", dynamicquery.OperatorIn, []string{"carrier"}, "`attribute.network_provider` in ?"},
+		{"country", dynamicquery.OperatorNotIn, []string{"US"}, "`inet.country_code` not in ?"},
 	}
 
 	for _, test := range tests {
 		t.Run(test.keyName+" "+string(test.operator), func(t *testing.T) {
-			values := make([]Value, len(test.values))
+			values := make([]dynamicquery.Value, len(test.values))
 			for i, text := range test.values {
-				values[i] = Value{Text: text}
+				values[i] = dynamicquery.Value{Text: text}
 			}
-			stmt, err := bindColumn(ErrorsEntity.Columns, Condition{
+			stmt, err := ErrorsEntity.Columns.Bind(dynamicquery.Condition{
 				KeyName:  test.keyName,
 				Operator: test.operator,
 				Values:   values,
@@ -1233,10 +1236,10 @@ func TestErrorsBindKeysToEventColumns(t *testing.T) {
 	}
 
 	t.Run("a patch id that is not a uuid", func(t *testing.T) {
-		if _, err := bindColumn(ErrorsEntity.Columns, Condition{
+		if _, err := ErrorsEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "patch_id",
-			Operator: OperatorIn,
-			Values:   []Value{{Text: "not-a-uuid"}},
+			Operator: dynamicquery.OperatorIn,
+			Values:   []dynamicquery.Value{{Text: "not-a-uuid"}},
 		}); err == nil {
 			t.Fatal("want a patch id that is not a uuid refused")
 		}
@@ -1259,7 +1262,7 @@ func TestAlertsEntityCannotBeFiltered(t *testing.T) {
 	}
 
 	err := flt.Validate()
-	var invalid *ValidationError
+	var invalid *dynamicquery.ValidationError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("want a filter on the alerts entity refused, got %v", err)
 	}
@@ -1267,11 +1270,11 @@ func TestAlertsEntityCannotBeFiltered(t *testing.T) {
 		t.Errorf("want the unknown key named, got %v", invalid.Issues)
 	}
 
-	if _, err := bindColumn(AlertsEntity.Columns, Condition{
+	if _, err := AlertsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "version_name",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "1.2.0"}},
-	}); !errors.Is(err, ErrKeyNotSupported) {
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "1.2.0"}},
+	}); !errors.Is(err, dynamicquery.ErrKeyNotSupported) {
 		t.Errorf("want ErrKeyNotSupported, got %v", err)
 	}
 }
@@ -1293,10 +1296,10 @@ func TestFindByName(t *testing.T) {
 }
 
 func TestDeviceTotalMemoryBindsRanges(t *testing.T) {
-	stmt, err := bindColumn(SessionsEntity.Columns, Condition{
+	stmt, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "device_total_memory",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "17-32gb"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "17-32gb"}},
 	})
 	if err != nil {
 		t.Fatalf("bind device memory: %v", err)
@@ -1310,10 +1313,10 @@ func TestDeviceTotalMemoryBindsRanges(t *testing.T) {
 }
 
 func TestDeviceTotalMemoryUnderFourGBExcludesMissingValues(t *testing.T) {
-	stmt, err := bindColumn(SessionsEntity.Columns, Condition{
+	stmt, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "device_total_memory",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "0-4gb"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "0-4gb"}},
 	})
 	if err != nil {
 		t.Fatalf("bind device memory: %v", err)
@@ -1327,10 +1330,10 @@ func TestDeviceTotalMemoryUnderFourGBExcludesMissingValues(t *testing.T) {
 }
 
 func TestDeviceTotalMemoryUnknownMatchesMissingValues(t *testing.T) {
-	stmt, err := bindColumn(SessionsEntity.Columns, Condition{
+	stmt, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "device_total_memory",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "unknown"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "unknown"}},
 	})
 	if err != nil {
 		t.Fatalf("bind device memory: %v", err)
@@ -1344,7 +1347,11 @@ func TestDeviceTotalMemoryUnknownMatchesMissingValues(t *testing.T) {
 }
 
 func TestDeviceTotalMemoryValuesUseReadableNames(t *testing.T) {
-	values := narrowEnumValues(deviceTotalMemory, ValueRequest{}).Values
+	valueList, err := DevicesEntity.SuggestValues(context.Background(), nil, nil, uuid.New(), uuid.New(), deviceTotalMemory.Field, dynamicquery.ValueRequest{})
+	if err != nil {
+		t.Fatalf("suggest values: %v", err)
+	}
+	values := valueList.Values
 	if len(values) != len(deviceTotalMemory.EnumValues) {
 		t.Fatalf("want all memory values, got %d", len(values))
 	}

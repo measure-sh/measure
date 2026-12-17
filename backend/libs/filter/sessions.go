@@ -5,14 +5,17 @@ import (
 	"strings"
 
 	"backend/libs/devicememory"
+	"backend/libs/dynamicquery"
 )
 
 var SessionsEntity = Entity{
-	Name:            "sessions",
-	Keys:            sessionsKeys,
-	Columns:         sessionsTableColumns,
-	ValueSources:    []valueSource{sessionsAppFiltersValues, sessionsTableValues},
-	CustomKeySource: &sessionCustomKeySource,
+	Source: dynamicquery.Source{
+		Columns:         sessionsTableColumns,
+		ValueSources:    []dynamicquery.ValueSource{sessionsAppFiltersValues, sessionsTableValues},
+		CustomKeySource: &sessionCustomKeySource,
+	},
+	Name: "sessions",
+	Keys: sessionsKeys,
 }
 
 var sessionsKeys = []Key{
@@ -41,29 +44,29 @@ var sessionsKeys = []Key{
 	country,
 }
 
-var sessionsAppFiltersValues = valueSource{
-	table:       "app_filters",
-	columns:     appFiltersColumns,
-	recencyExpr: "max(end_of_month)",
+var sessionsAppFiltersValues = dynamicquery.ValueSource{
+	Table:       "app_filters",
+	Columns:     appFiltersColumns,
+	RecencyExpr: "max(end_of_month)",
 }
 
 // app_filters does not keep these, so they are read from the session's own arrays.
-var sessionsTableValues = valueSource{
-	table: "sessions",
-	columns: &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-		userID.Name:             sessionsTableColumns.byKey[userID.Name],
-		sessionCustomEvent.Name: sessionsTableColumns.byKey[sessionCustomEvent.Name],
-		sessionScreen.Name:      sessionsTableColumns.byKey[sessionScreen.Name],
+var sessionsTableValues = dynamicquery.ValueSource{
+	Table: "sessions",
+	Columns: &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+		userID.Name:             sessionsTableColumns.ByKey[userID.Name],
+		sessionCustomEvent.Name: sessionsTableColumns.ByKey[sessionCustomEvent.Name],
+		sessionScreen.Name:      sessionsTableColumns.ByKey[sessionScreen.Name],
 	}},
-	recencyExpr: "max(first_event_timestamp)",
-	timeColumn:  "first_event_timestamp",
+	RecencyExpr: "max(first_event_timestamp)",
+	TimeColumn:  "first_event_timestamp",
 }
 
 // Every attribute written in the session counts, whichever event or bug report
 // carried it.
-var sessionCustomKeySource = customKeySource{
-	table:    "user_def_attrs",
-	idColumn: "session_id",
+var sessionCustomKeySource = dynamicquery.CustomKeySource{
+	Table:    "user_def_attrs",
+	IDColumn: "session_id",
 }
 
 var (
@@ -75,7 +78,7 @@ var (
 // column reads differently in a WHERE over raw rows and in a HAVING after
 // grouping by session. wrap picks the form, so every key's expression is
 // written once for both.
-func sessionsColumnsWith(wrap func(aggregate, column string) string) *Columns {
+func sessionsColumnsWith(wrap func(aggregate, column string) string) *dynamicquery.Columns {
 	eventTypeCount := func(eventType string) string {
 		return wrap("sumMap", "event_type_counts") + "['" + eventType + "']"
 	}
@@ -98,12 +101,12 @@ func sessionsColumnsWith(wrap func(aggregate, column string) string) *Columns {
 		},
 	)
 
-	return &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-		versionName.Name:  {expr: "tupleElement(app_version, 1)"},
-		versionCode.Name:  {expr: "tupleElement(app_version, 2)"},
-		patchVersion.Name: {expr: wrap("max", "patch_version")},
-		patchID.Name:      {expr: wrap("max", "patch_id"), kind: columnUUID},
-		sessionEvents.Name: {kind: columnPredicates, predicates: map[string]string{
+	return &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+		versionName.Name:  {Expr: "tupleElement(app_version, 1)"},
+		versionCode.Name:  {Expr: "tupleElement(app_version, 2)"},
+		patchVersion.Name: {Expr: wrap("max", "patch_version")},
+		patchID.Name:      {Expr: wrap("max", "patch_id"), Kind: dynamicquery.ColumnUUID},
+		sessionEvents.Name: {Kind: dynamicquery.ColumnPredicates, Predicates: map[string]string{
 			"fatal_error":        wrap("sum", "fatal_exception_count") + " >= 1",
 			"unhandled_error":    wrap("sum", "unhandled_exception_count") + " >= 1",
 			"handled_error":      wrap("sum", "handled_exception_count") + " >= 1",
@@ -113,38 +116,38 @@ func sessionsColumnsWith(wrap func(aggregate, column string) string) *Columns {
 			"bug_report":         wrap("sum", "bug_report_count") + " >= 1",
 			"user_interaction":   anyCountPresent(gestureEventCounts),
 		}},
-		sessionForegroundBackground.Name: {kind: columnPredicates, predicates: map[string]string{
+		sessionForegroundBackground.Name: {Kind: dynamicquery.ColumnPredicates, Predicates: map[string]string{
 			"foreground": anyCountPresent(foregroundEventCounts),
 			"background": wrap("sum", "background_count") + " >= 1",
 		}},
-		deviceTotalMemory.Name:  {kind: columnPredicates, predicates: devicememory.Predicates(wrap("max", "device_total_memory"))},
-		sessionCustomEvent.Name: {expr: uniqueArray("unique_custom_type_names"), kind: columnTextArray},
-		sessionLog.Name:         {expr: uniqueArray("unique_logs"), kind: columnTextArray},
-		sessionErrorText.Name: {expr: arrayConcat(
+		deviceTotalMemory.Name:  {Kind: dynamicquery.ColumnPredicates, Predicates: devicememory.Predicates(wrap("max", "device_total_memory"))},
+		sessionCustomEvent.Name: {Expr: uniqueArray("unique_custom_type_names"), Kind: dynamicquery.ColumnTextArray},
+		sessionLog.Name:         {Expr: uniqueArray("unique_logs"), Kind: dynamicquery.ColumnTextArray},
+		sessionErrorText.Name: {Expr: arrayConcat(
 			flattenExceptionText(uniqueArray("unique_fatal_exceptions")),
 			flattenExceptionText(uniqueArray("unique_unhandled_exceptions")),
 			flattenExceptionText(uniqueArray("unique_handled_exceptions")),
 			flattenExceptionText(uniqueArray("unique_anrs")),
 			errorCodeText(uniqueArray("unique_errors")),
-		), kind: columnTextArray},
-		sessionScreen.Name: {expr: arrayConcat(
+		), Kind: dynamicquery.ColumnTextArray},
+		sessionScreen.Name: {Expr: arrayConcat(
 			uniqueArray("unique_screen_view_names"),
 			uniqueArray("unique_view_classnames"),
 			uniqueArray("unique_subview_classnames"),
 			uniqueArray("unique_view_controller_classnames"),
-		), kind: columnTextArray},
-		sessionID.Name:          {expr: "session_id"},
-		userID.Name:             {expr: uniqueArray("user_ids"), kind: columnTextArray},
-		osName.Name:             {expr: "tupleElement(os_version, 1)"},
-		osVersion.Name:          {expr: "tupleElement(os_version, 2)"},
-		deviceName.Name:         {expr: "device_name"},
-		deviceModel.Name:        {expr: "device_model"},
-		deviceManufacturer.Name: {expr: "device_manufacturer"},
-		locale.Name:             {expr: uniqueArray("device_locales"), kind: columnTextArray},
-		networkType.Name:        {expr: uniqueArray("network_types"), kind: columnTextArray},
-		networkGeneration.Name:  {expr: uniqueArray("network_generations"), kind: columnTextArray},
-		networkProvider.Name:    {expr: uniqueArray("network_providers"), kind: columnTextArray},
-		country.Name:            {expr: uniqueArray("country_codes"), kind: columnTextArray},
+		), Kind: dynamicquery.ColumnTextArray},
+		sessionID.Name:          {Expr: "session_id"},
+		userID.Name:             {Expr: uniqueArray("user_ids"), Kind: dynamicquery.ColumnTextArray},
+		osName.Name:             {Expr: "tupleElement(os_version, 1)"},
+		osVersion.Name:          {Expr: "tupleElement(os_version, 2)"},
+		deviceName.Name:         {Expr: "device_name"},
+		deviceModel.Name:        {Expr: "device_model"},
+		deviceManufacturer.Name: {Expr: "device_manufacturer"},
+		locale.Name:             {Expr: uniqueArray("device_locales"), Kind: dynamicquery.ColumnTextArray},
+		networkType.Name:        {Expr: uniqueArray("network_types"), Kind: dynamicquery.ColumnTextArray},
+		networkGeneration.Name:  {Expr: uniqueArray("network_generations"), Kind: dynamicquery.ColumnTextArray},
+		networkProvider.Name:    {Expr: uniqueArray("network_providers"), Kind: dynamicquery.ColumnTextArray},
+		country.Name:            {Expr: uniqueArray("country_codes"), Kind: dynamicquery.ColumnTextArray},
 	}}
 }
 

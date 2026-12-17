@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/testinfra"
@@ -108,7 +109,7 @@ func TestGetProfilesWithFilter(t *testing.T) {
 
 	t.Run("filters by profile trigger", func(t *testing.T) {
 		flt := f.profileFilter(from, to)
-		exprTree := leaf("profile_trigger", filter.OperatorIn, "anr")
+		exprTree := leaf("profile_trigger", dynamicquery.OperatorIn, "anr")
 		flt.ExprTree = &exprTree
 		got := profileTriggers(t, f, flt)
 		if !slices.Equal(got, []string{"anr"}) {

@@ -1,7 +1,7 @@
-// Package filter parses, validates and binds filter expressions: trees of
-// conditions joined by and/or groups, addressed by stable key names. What a
-// key means on a table comes from the entity that offers it.
-package filter
+// Package dynamicquery validates and binds filter trees made up of conditions and
+// and/or groups, using stable field names. Callers provide the fields and
+// their meanings on a table.
+package dynamicquery
 
 import (
 	"fmt"

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -67,9 +68,9 @@ func TestProfileValues(t *testing.T) {
 
 	byName := IndexKeysByName(ProfilesEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) []string {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) []string {
 		t.Helper()
-		valueList, err := ProfilesEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := ProfilesEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -81,19 +82,19 @@ func TestProfileValues(t *testing.T) {
 	}
 
 	t.Run("profile triggers come from the profile events, most recent first", func(t *testing.T) {
-		if got := list(t, "profile_trigger", ValueRequest{}); !slices.Equal(got, []string{"anr", "app_fully_drawn"}) {
+		if got := list(t, "profile_trigger", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{"anr", "app_fully_drawn"}) {
 			t.Errorf("want [anr app_fully_drawn], got %v", got)
 		}
 	})
 
 	t.Run("typing narrows the profile triggers", func(t *testing.T) {
-		if got := list(t, "profile_trigger", ValueRequest{Search: "drawn"}); !slices.Equal(got, []string{"app_fully_drawn"}) {
+		if got := list(t, "profile_trigger", dynamicquery.ValueRequest{Search: "drawn"}); !slices.Equal(got, []string{"app_fully_drawn"}) {
 			t.Errorf("want [app_fully_drawn], got %v", got)
 		}
 	})
 
 	t.Run("version names come from the rollup", func(t *testing.T) {
-		got := list(t, "version_name", ValueRequest{})
+		got := list(t, "version_name", dynamicquery.ValueRequest{})
 		slices.Sort(got)
 		if !slices.Equal(got, []string{"1.0.0", "1.1.0", "1.2.0"}) {
 			t.Errorf("want the app's three versions, got %v", got)
@@ -101,13 +102,13 @@ func TestProfileValues(t *testing.T) {
 	})
 
 	t.Run("user ids come from the profile events, most recent first", func(t *testing.T) {
-		if got := list(t, "user_id", ValueRequest{}); !slices.Equal(got, []string{"zoe", "ana"}) {
+		if got := list(t, "user_id", dynamicquery.ValueRequest{}); !slices.Equal(got, []string{"zoe", "ana"}) {
 			t.Errorf("want [zoe ana], got %v", got)
 		}
 	})
 
 	t.Run("another app's profiles stay out", func(t *testing.T) {
-		if got := list(t, "profile_trigger", ValueRequest{}); slices.Contains(got, "other_trigger") {
+		if got := list(t, "profile_trigger", dynamicquery.ValueRequest{}); slices.Contains(got, "other_trigger") {
 			t.Errorf("want the other app's trigger left out, got %v", got)
 		}
 	})

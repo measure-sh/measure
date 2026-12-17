@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
@@ -74,16 +75,16 @@ func TestBuildsValues(t *testing.T) {
 
 	byName := IndexKeysByName(BuildsEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) ([]Value, bool) {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) ([]dynamicquery.Value, bool) {
 		t.Helper()
-		valueList, err := BuildsEntity.SuggestKeyValues(ctx, pgPool, nil, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := BuildsEntity.SuggestValues(ctx, pgPool, nil, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
 		return valueList.Values, valueList.Truncated
 	}
 
-	texts := func(values []Value) []string {
+	texts := func(values []dynamicquery.Value) []string {
 		out := make([]string, len(values))
 		for i, value := range values {
 			out[i] = value.Text
@@ -92,7 +93,7 @@ func TestBuildsValues(t *testing.T) {
 	}
 
 	t.Run("versions come back newest upload first", func(t *testing.T) {
-		values, truncated := list(t, "version_name", ValueRequest{})
+		values, truncated := list(t, "version_name", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want the whole list for five rows")
 		}
@@ -103,7 +104,7 @@ func TestBuildsValues(t *testing.T) {
 	})
 
 	t.Run("a patch upload contributes no version", func(t *testing.T) {
-		values, _ := list(t, "version_code", ValueRequest{})
+		values, _ := list(t, "version_code", dynamicquery.ValueRequest{})
 		for _, value := range texts(values) {
 			if value == "" {
 				t.Error("want empty version columns left out of the list")
@@ -112,14 +113,14 @@ func TestBuildsValues(t *testing.T) {
 	})
 
 	t.Run("another app's builds stay out", func(t *testing.T) {
-		values, _ := list(t, "version_name", ValueRequest{})
+		values, _ := list(t, "version_name", dynamicquery.ValueRequest{})
 		for _, value := range texts(values) {
 			if value == "9.9.9" {
 				t.Error("want another app's version out of this app's list")
 			}
 		}
 
-		otherApp, err := BuildsEntity.SuggestKeyValues(ctx, pgPool, nil, teamID, otherAppID, byName["version_name"], ValueRequest{})
+		otherApp, err := BuildsEntity.SuggestValues(ctx, pgPool, nil, teamID, otherAppID, byName["version_name"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -129,28 +130,28 @@ func TestBuildsValues(t *testing.T) {
 	})
 
 	t.Run("typing narrows the list", func(t *testing.T) {
-		values, _ := list(t, "version_name", ValueRequest{Search: "1.2"})
+		values, _ := list(t, "version_name", dynamicquery.ValueRequest{Search: "1.2"})
 		if got := texts(values); len(got) != 1 || got[0] != "1.2.0" {
 			t.Errorf("want only 1.2.0, got %v", got)
 		}
 	})
 
 	t.Run("a search matching nothing", func(t *testing.T) {
-		values, _ := list(t, "version_name", ValueRequest{Search: "7.0"})
+		values, _ := list(t, "version_name", dynamicquery.ValueRequest{Search: "7.0"})
 		if len(values) != 0 {
 			t.Errorf("want no values, got %v", texts(values))
 		}
 	})
 
 	t.Run("a wildcard is searched for rather than obeyed", func(t *testing.T) {
-		values, _ := list(t, "version_name", ValueRequest{Search: "%"})
+		values, _ := list(t, "version_name", dynamicquery.ValueRequest{Search: "%"})
 		if len(values) != 0 {
 			t.Errorf("want a literal percent sign to match nothing, got %v", texts(values))
 		}
 	})
 
 	t.Run("a limit reports that more matched", func(t *testing.T) {
-		values, truncated := list(t, "version_name", ValueRequest{Limit: 1})
+		values, truncated := list(t, "version_name", dynamicquery.ValueRequest{Limit: 1})
 		if len(values) != 1 {
 			t.Errorf("want one value, got %v", texts(values))
 		}
@@ -160,7 +161,7 @@ func TestBuildsValues(t *testing.T) {
 	})
 
 	t.Run("patch ids leave out regular builds", func(t *testing.T) {
-		values, _ := list(t, "patch_id", ValueRequest{})
+		values, _ := list(t, "patch_id", dynamicquery.ValueRequest{})
 
 		got := texts(values)
 		if len(got) != 2 {
@@ -177,14 +178,14 @@ func TestBuildsValues(t *testing.T) {
 	})
 
 	t.Run("patch versions leave out the patch that named none", func(t *testing.T) {
-		values, _ := list(t, "patch_version", ValueRequest{})
+		values, _ := list(t, "patch_version", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 1 || got[0] != "1.2.0-patch.3" {
 			t.Errorf("want only the named patch version, got %v", got)
 		}
 	})
 
 	t.Run("mapping types are the platform's fixed set", func(t *testing.T) {
-		values, truncated := list(t, "mapping_type", ValueRequest{})
+		values, truncated := list(t, "mapping_type", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want a fixed list reported whole")
 		}
@@ -192,14 +193,14 @@ func TestBuildsValues(t *testing.T) {
 			t.Errorf("want the four mapping types, got %v", got)
 		}
 
-		narrowed, _ := list(t, "mapping_type", ValueRequest{Search: "gu"})
+		narrowed, _ := list(t, "mapping_type", dynamicquery.ValueRequest{Search: "gu"})
 		if got := texts(narrowed); len(got) != 1 || got[0] != "proguard" {
 			t.Errorf("want proguard, got %v", got)
 		}
 	})
 
 	t.Run("an app with no builds has no values", func(t *testing.T) {
-		emptyApp, err := BuildsEntity.SuggestKeyValues(ctx, pgPool, nil, teamID, uuid.New(), byName["version_name"], ValueRequest{})
+		emptyApp, err := BuildsEntity.SuggestValues(ctx, pgPool, nil, teamID, uuid.New(), byName["version_name"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -296,16 +297,16 @@ func TestSpansValues(t *testing.T) {
 
 	byName := IndexKeysByName(SpansEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) ([]Value, bool) {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) ([]dynamicquery.Value, bool) {
 		t.Helper()
-		valueList, err := SpansEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := SpansEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
 		return valueList.Values, valueList.Truncated
 	}
 
-	texts := func(values []Value) []string {
+	texts := func(values []dynamicquery.Value) []string {
 		out := make([]string, len(values))
 		for i, value := range values {
 			out[i] = value.Text
@@ -316,7 +317,7 @@ func TestSpansValues(t *testing.T) {
 	t.Run("device names order by month seen, then by name", func(t *testing.T) {
 		// Both devices appear in the same month, so the alphabetical
 		// tiebreak orders them.
-		values, truncated := list(t, "device_name", ValueRequest{})
+		values, truncated := list(t, "device_name", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want the whole list for two device names")
 		}
@@ -327,14 +328,14 @@ func TestSpansValues(t *testing.T) {
 	})
 
 	t.Run("device models leave out spans without a model", func(t *testing.T) {
-		values, _ := list(t, "device_model", ValueRequest{})
+		values, _ := list(t, "device_model", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 1 || got[0] != "Pixel 4a" {
 			t.Errorf("want [Pixel 4a], got %v", got)
 		}
 	})
 
 	t.Run("os names are read from the version tuple", func(t *testing.T) {
-		values, _ := list(t, "os_name", ValueRequest{})
+		values, _ := list(t, "os_name", dynamicquery.ValueRequest{})
 		got := texts(values)
 		if len(got) != 2 {
 			t.Errorf("want [Android iOS] in some order, got %v", got)
@@ -342,21 +343,21 @@ func TestSpansValues(t *testing.T) {
 	})
 
 	t.Run("a span without an attribute contributes no value", func(t *testing.T) {
-		values, _ := list(t, "country", ValueRequest{})
+		values, _ := list(t, "country", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 1 || got[0] != "US" {
 			t.Errorf("want only US, got %v", got)
 		}
 	})
 
 	t.Run("another app's spans stay out", func(t *testing.T) {
-		values, _ := list(t, "device_name", ValueRequest{})
+		values, _ := list(t, "device_name", dynamicquery.ValueRequest{})
 		for _, value := range texts(values) {
 			if value == "galaxy s24" {
 				t.Error("want another app's device out of this app's list")
 			}
 		}
 
-		otherApp, err := SpansEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, otherAppID, byName["device_name"], ValueRequest{})
+		otherApp, err := SpansEntity.SuggestValues(ctx, pgPool, chConn, teamID, otherAppID, byName["device_name"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -366,21 +367,21 @@ func TestSpansValues(t *testing.T) {
 	})
 
 	t.Run("typing narrows the list without regard to case", func(t *testing.T) {
-		values, _ := list(t, "device_name", ValueRequest{Search: "PIX"})
+		values, _ := list(t, "device_name", dynamicquery.ValueRequest{Search: "PIX"})
 		if got := texts(values); len(got) != 1 || got[0] != "pixel 4a" {
 			t.Errorf("want only pixel 4a, got %v", got)
 		}
 	})
 
 	t.Run("a percent sign is matched as literal text", func(t *testing.T) {
-		values, _ := list(t, "device_name", ValueRequest{Search: "%"})
+		values, _ := list(t, "device_name", dynamicquery.ValueRequest{Search: "%"})
 		if len(values) != 0 {
 			t.Errorf("want a literal percent sign to match nothing, got %v", texts(values))
 		}
 	})
 
 	t.Run("a limit reports that more matched", func(t *testing.T) {
-		values, truncated := list(t, "device_name", ValueRequest{Limit: 1})
+		values, truncated := list(t, "device_name", dynamicquery.ValueRequest{Limit: 1})
 		if len(values) != 1 {
 			t.Errorf("want one value, got %v", texts(values))
 		}
@@ -390,7 +391,7 @@ func TestSpansValues(t *testing.T) {
 	})
 
 	t.Run("span statuses are the fixed set", func(t *testing.T) {
-		values, truncated := list(t, "span_status", ValueRequest{})
+		values, truncated := list(t, "span_status", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want a fixed list reported whole")
 		}
@@ -398,14 +399,14 @@ func TestSpansValues(t *testing.T) {
 			t.Errorf("want [unset ok error], got %v", got)
 		}
 
-		narrowed, _ := list(t, "span_status", ValueRequest{Search: "err"})
+		narrowed, _ := list(t, "span_status", dynamicquery.ValueRequest{Search: "err"})
 		if got := texts(narrowed); len(got) != 1 || got[0] != "error" {
 			t.Errorf("want error, got %v", got)
 		}
 	})
 
 	t.Run("patch ids leave out spans without a patch", func(t *testing.T) {
-		values, _ := list(t, "patch_id", ValueRequest{})
+		values, _ := list(t, "patch_id", dynamicquery.ValueRequest{})
 
 		got := texts(values)
 		if len(got) != 2 {
@@ -426,14 +427,14 @@ func TestSpansValues(t *testing.T) {
 	})
 
 	t.Run("patch versions leave out the patch that named none", func(t *testing.T) {
-		values, _ := list(t, "patch_version", ValueRequest{})
+		values, _ := list(t, "patch_version", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 1 || got[0] != "1.2.0-patch.3" {
 			t.Errorf("want only the named patch version, got %v", got)
 		}
 	})
 
 	t.Run("an app with no spans has no values", func(t *testing.T) {
-		emptyApp, err := SpansEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, uuid.New(), byName["device_name"], ValueRequest{})
+		emptyApp, err := SpansEntity.SuggestValues(ctx, pgPool, chConn, teamID, uuid.New(), byName["device_name"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -461,7 +462,7 @@ func TestDeviceModelValues(t *testing.T) {
 	}
 
 	for _, entity := range []Entity{DevicesEntity, ErrorsEntity, MemoryEntity, ProfilesEntity, JourneysEntity, FunnelsEntity, SessionsEntity, NetworkEntity} {
-		valueList, err := entity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, IndexKeysByName(entity.Keys)["device_model"], ValueRequest{})
+		valueList, err := entity.SuggestValues(ctx, pgPool, chConn, teamID, appID, IndexKeysByName(entity.Keys)["device_model"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("%s: fetch values: %v", entity.Name, err)
 		}

@@ -1,11 +1,15 @@
 package filter
 
+import "backend/libs/dynamicquery"
+
 var BugReportsEntity = Entity{
-	Name:            "bug_reports",
-	Keys:            bugReportsKeys,
-	Columns:         bugReportsTableColumns,
-	ValueSources:    []valueSource{bugReportFixedKeyValues},
-	CustomKeySource: &bugReportCustomKeySource,
+	Source: dynamicquery.Source{
+		Columns:         bugReportsTableColumns,
+		ValueSources:    []dynamicquery.ValueSource{bugReportFixedKeyValues},
+		CustomKeySource: &bugReportCustomKeySource,
+	},
+	Name: "bug_reports",
+	Keys: bugReportsKeys,
 }
 
 var bugReportsKeys = []Key{
@@ -34,38 +38,38 @@ var bugReportStatusCodes = map[string]int{
 	"closed": 1,
 }
 
-var bugReportsTableColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	versionName.Name:          {expr: "tupleElement(app_version, 1)"},
-	versionCode.Name:          {expr: "tupleElement(app_version, 2)"},
-	patchVersion.Name:         {expr: "patch_version"},
-	patchID.Name:              {expr: "patch_id", kind: columnUUID},
-	bugReportStatus.Name:      {expr: "status", kind: columnEnumCodes, codes: bugReportStatusCodes},
-	userID.Name:               {expr: "user_id"},
-	bugReportDescription.Name: {expr: "description"},
-	sessionID.Name:            {expr: "session_id"},
-	osName.Name:               {expr: "tupleElement(os_version, 1)"},
-	osVersion.Name:            {expr: "tupleElement(os_version, 2)"},
-	deviceName.Name:           {expr: "device_name"},
-	deviceModel.Name:          {expr: "device_model"},
-	deviceManufacturer.Name:   {expr: "device_manufacturer"},
-	locale.Name:               {expr: "device_locale"},
-	networkType.Name:          {expr: "network_type"},
-	networkGeneration.Name:    {expr: "network_generation"},
-	networkProvider.Name:      {expr: "network_provider"},
-	country.Name:              {expr: "country_code"},
+var bugReportsTableColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	versionName.Name:          {Expr: "tupleElement(app_version, 1)"},
+	versionCode.Name:          {Expr: "tupleElement(app_version, 2)"},
+	patchVersion.Name:         {Expr: "patch_version"},
+	patchID.Name:              {Expr: "patch_id", Kind: dynamicquery.ColumnUUID},
+	bugReportStatus.Name:      {Expr: "status", Kind: dynamicquery.ColumnEnumCodes, Codes: bugReportStatusCodes},
+	userID.Name:               {Expr: "user_id"},
+	bugReportDescription.Name: {Expr: "description"},
+	sessionID.Name:            {Expr: "session_id"},
+	osName.Name:               {Expr: "tupleElement(os_version, 1)"},
+	osVersion.Name:            {Expr: "tupleElement(os_version, 2)"},
+	deviceName.Name:           {Expr: "device_name"},
+	deviceModel.Name:          {Expr: "device_model"},
+	deviceManufacturer.Name:   {Expr: "device_manufacturer"},
+	locale.Name:               {Expr: "device_locale"},
+	networkType.Name:          {Expr: "network_type"},
+	networkGeneration.Name:    {Expr: "network_generation"},
+	networkProvider.Name:      {Expr: "network_provider"},
+	country.Name:              {Expr: "country_code"},
 }}
 
-var bugReportFixedKeyValues = valueSource{
-	table:       "bug_reports",
-	columns:     bugReportsTableColumns,
-	recencyExpr: "max(timestamp)",
-	timeColumn:  "timestamp",
+var bugReportFixedKeyValues = dynamicquery.ValueSource{
+	Table:       "bug_reports",
+	Columns:     bugReportsTableColumns,
+	RecencyExpr: "max(timestamp)",
+	TimeColumn:  "timestamp",
 }
 
 // The custom keys are the user-defined attributes set on the session a
 // report was filed in.
-var bugReportCustomKeySource = customKeySource{
-	table:      "user_def_attrs",
-	idColumn:   "event_id",
-	extraScope: "bug_report = true",
+var bugReportCustomKeySource = dynamicquery.CustomKeySource{
+	Table:      "user_def_attrs",
+	IDColumn:   "event_id",
+	ExtraScope: "bug_report = true",
 }

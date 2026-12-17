@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/testinfra"
 
@@ -749,12 +750,12 @@ func TestGetBuildsWithFilterTimeRange(t *testing.T) {
 	}
 }
 
-func leaf(keyName string, operator filter.Operator, texts ...string) filter.ExprTree {
-	values := make([]filter.Value, len(texts))
+func leaf(keyName string, operator dynamicquery.Operator, texts ...string) dynamicquery.ExprTree {
+	values := make([]dynamicquery.Value, len(texts))
 	for i, text := range texts {
-		values[i] = filter.Value{Text: text}
+		values[i] = dynamicquery.Value{Text: text}
 	}
-	return filter.ExprTree{Condition: &filter.Condition{KeyName: keyName, Operator: operator, Values: values}}
+	return dynamicquery.ExprTree{Condition: &dynamicquery.Condition{KeyName: keyName, Operator: operator, Values: values}}
 }
 
 func TestGetBuildsWithFilterExpression(t *testing.T) {
@@ -788,7 +789,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 		return out
 	}
 
-	run := func(t *testing.T, exprTree *filter.ExprTree) []Build {
+	run := func(t *testing.T, exprTree *dynamicquery.ExprTree) []Build {
 		t.Helper()
 		flt := &filter.Filter{AppID: appID, Limit: 10, ExprTree: exprTree, Entity: filter.BuildsEntity}
 		builds, _, _, err := GetBuildsWithFilter(ctx, deps.PgPool, flt)
@@ -799,7 +800,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	}
 
 	t.Run("one condition narrows to one version", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorIn, "2.0.0")
+		exprTree := leaf("version_name", dynamicquery.OperatorIn, "2.0.0")
 
 		builds := run(t, &exprTree)
 		if got := names(builds); len(got) != 1 || got[0] != "2.0.0" {
@@ -811,7 +812,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("several values match any of them", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorIn, "1.0.0", "2.0.0")
+		exprTree := leaf("version_name", dynamicquery.OperatorIn, "1.0.0", "2.0.0")
 
 		if got := names(run(t, &exprTree)); len(got) != 2 {
 			t.Errorf("want both versions, got %v", got)
@@ -822,9 +823,9 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 		// A version build and an OTA patch have nothing in common: one has
 		// version columns and no patch, the other the reverse. Only an OR
 		// can ask for both.
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "1.0.0"),
-			leaf("patch_id", filter.OperatorIsSet),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "1.0.0"),
+			leaf("patch_id", dynamicquery.OperatorIsSet),
 		}}
 
 		got := names(run(t, &exprTree))
@@ -844,9 +845,9 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 		seedApp(ctx, t, otherAppID, teamID, 90)
 		seedBuildMappingRow(ctx, t, uuid.New(), otherAppID, "9.9.9", "999", "proguard", noPatch, "", base)
 
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "1.0.0"),
-			leaf("version_name", filter.OperatorIn, "9.9.9"),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "1.0.0"),
+			leaf("version_name", dynamicquery.OperatorIn, "9.9.9"),
 		}}
 
 		for _, name := range names(run(t, &exprTree)) {
@@ -857,9 +858,9 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("an and narrows within one build", func(t *testing.T) {
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("version_name", filter.OperatorIn, "2.0.0"),
-			leaf("mapping_type", filter.OperatorIn, "dsym"),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("version_name", dynamicquery.OperatorIn, "2.0.0"),
+			leaf("mapping_type", dynamicquery.OperatorIn, "dsym"),
 		}}
 
 		builds := run(t, &exprTree)
@@ -874,11 +875,11 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	t.Run("a nested group keeps its own meaning", func(t *testing.T) {
 		// mapping_type is proguard AND (version 1.0.0 OR a patch): the
 		// patch's only file is a jsbundle, so the group excludes it.
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("mapping_type", filter.OperatorIn, "proguard"),
-			{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-				leaf("version_name", filter.OperatorIn, "1.0.0"),
-				leaf("patch_id", filter.OperatorIsSet),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("mapping_type", dynamicquery.OperatorIn, "proguard"),
+			{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+				leaf("version_name", dynamicquery.OperatorIn, "1.0.0"),
+				leaf("patch_id", dynamicquery.OperatorIsSet),
 			}},
 		}}
 
@@ -888,7 +889,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("not in excludes", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorNotIn, "2.0.0")
+		exprTree := leaf("version_name", dynamicquery.OperatorNotIn, "2.0.0")
 
 		got := names(run(t, &exprTree))
 		for _, name := range got {
@@ -899,7 +900,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("a patch id names one patch exactly", func(t *testing.T) {
-		exprTree := leaf("patch_id", filter.OperatorIn, patchOne.String())
+		exprTree := leaf("patch_id", dynamicquery.OperatorIn, patchOne.String())
 
 		if got := names(run(t, &exprTree)); len(got) != 1 || got[0] != patchOne.String() {
 			t.Errorf("want only the patch, got %v", got)
@@ -907,7 +908,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("is not set finds regular builds", func(t *testing.T) {
-		exprTree := leaf("patch_id", filter.OperatorIsNotSet)
+		exprTree := leaf("patch_id", dynamicquery.OperatorIsNotSet)
 
 		got := names(run(t, &exprTree))
 		if len(got) != 2 {
@@ -921,7 +922,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("contains matches part of a version", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorContains, "2.0")
+		exprTree := leaf("version_name", dynamicquery.OperatorContains, "2.0")
 
 		if got := names(run(t, &exprTree)); len(got) != 1 || got[0] != "2.0.0" {
 			t.Errorf("want only 2.0.0, got %v", got)
@@ -929,7 +930,7 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("a wildcard is searched for rather than obeyed", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorContains, "%")
+		exprTree := leaf("version_name", dynamicquery.OperatorContains, "%")
 
 		if got := names(run(t, &exprTree)); len(got) != 0 {
 			t.Errorf("want a literal percent sign to match nothing, got %v", got)
@@ -937,11 +938,11 @@ func TestGetBuildsWithFilterExpression(t *testing.T) {
 	})
 
 	t.Run("a key this query cannot answer", func(t *testing.T) {
-		exprTree := leaf("device_cohort", filter.OperatorIn, "beta")
+		exprTree := leaf("device_cohort", dynamicquery.OperatorIn, "beta")
 		flt := &filter.Filter{AppID: appID, Limit: 10, ExprTree: &exprTree, Entity: filter.BuildsEntity}
 
 		_, _, _, err := GetBuildsWithFilter(ctx, deps.PgPool, flt)
-		if !errors.Is(err, filter.ErrKeyNotSupported) {
+		if !errors.Is(err, dynamicquery.ErrKeyNotSupported) {
 			t.Errorf("want ErrKeyNotSupported, got %v", err)
 		}
 	})

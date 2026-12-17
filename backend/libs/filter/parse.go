@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"backend/libs/dynamicquery"
 )
 
 // A filter is written as text. This file reads that text into a tree, and
@@ -42,12 +44,12 @@ func (e *ParseError) Error() string {
 // ParseFilterExpr checks that the text is well formed and nothing else;
 // whether the keys and operators exist, and whether the values suit them, is
 // validation's job.
-func ParseFilterExpr(text string) (*ExprTree, error) {
-	if len(text) > MaxFilterBytes {
+func ParseFilterExpr(text string) (*dynamicquery.ExprTree, error) {
+	if len(text) > dynamicquery.MaxFilterBytes {
 		// The whole filter is too long, so no one character in it is the
 		// problem and the position stays at the start.
 		return nil, &ParseError{
-			Message: fmt.Sprintf("Filter is longer than %d bytes", MaxFilterBytes),
+			Message: fmt.Sprintf("Filter is longer than %d bytes", dynamicquery.MaxFilterBytes),
 		}
 	}
 
@@ -77,13 +79,13 @@ type parser struct {
 	at    int
 }
 
-func (p *parser) parseOr() (*ExprTree, error) {
+func (p *parser) parseOr() (*dynamicquery.ExprTree, error) {
 	first, err := p.parseAnd()
 	if err != nil {
 		return nil, err
 	}
 
-	children := []ExprTree{*first}
+	children := []dynamicquery.ExprTree{*first}
 	for p.takeWord("OR") {
 		next, err := p.parseAnd()
 		if err != nil {
@@ -95,16 +97,16 @@ func (p *parser) parseOr() (*ExprTree, error) {
 	if len(children) == 1 {
 		return first, nil
 	}
-	return &ExprTree{LogicalOperator: LogicalOr, Children: children}, nil
+	return &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: children}, nil
 }
 
-func (p *parser) parseAnd() (*ExprTree, error) {
+func (p *parser) parseAnd() (*dynamicquery.ExprTree, error) {
 	first, err := p.parseOperand()
 	if err != nil {
 		return nil, err
 	}
 
-	children := []ExprTree{*first}
+	children := []dynamicquery.ExprTree{*first}
 	for p.takeWord("AND") {
 		next, err := p.parseOperand()
 		if err != nil {
@@ -116,10 +118,10 @@ func (p *parser) parseAnd() (*ExprTree, error) {
 	if len(children) == 1 {
 		return first, nil
 	}
-	return &ExprTree{LogicalOperator: LogicalAnd, Children: children}, nil
+	return &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: children}, nil
 }
 
-func (p *parser) parseOperand() (*ExprTree, error) {
+func (p *parser) parseOperand() (*dynamicquery.ExprTree, error) {
 	p.skipSpace()
 	if p.done() {
 		return nil, p.errorf("Filter ends where a condition was expected")
@@ -139,7 +141,7 @@ func (p *parser) parseOperand() (*ExprTree, error) {
 		// Parenthesize groups even when they contain one condition so the client's grouping
 		// survives serialization.
 		if !inner.IsGroup() {
-			return &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{*inner}}, nil
+			return &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{*inner}}, nil
 		}
 		return inner, nil
 	}
@@ -147,7 +149,7 @@ func (p *parser) parseOperand() (*ExprTree, error) {
 	return p.parseCondition()
 }
 
-func (p *parser) parseCondition() (*ExprTree, error) {
+func (p *parser) parseCondition() (*dynamicquery.ExprTree, error) {
 	p.skipSpace()
 	position := p.at
 
@@ -166,7 +168,7 @@ func (p *parser) parseCondition() (*ExprTree, error) {
 		return nil, err
 	}
 
-	condition := &Condition{KeyName: key, Operator: Operator(name), TextPosition: position}
+	condition := &dynamicquery.Condition{KeyName: key, Operator: dynamicquery.Operator(name), TextPosition: position}
 
 	if !p.done() && p.peek() == ':' {
 		p.at++
@@ -179,22 +181,22 @@ func (p *parser) parseCondition() (*ExprTree, error) {
 
 	condition.TextEnd = p.at
 
-	return &ExprTree{Condition: condition}, nil
+	return &dynamicquery.ExprTree{Condition: condition}, nil
 }
 
 // A lone value must follow its operator with no space, because allowing a
 // space would let "a:in: AND b:in:2" read AND as the missing value.
-func (p *parser) parseValues() ([]Value, error) {
+func (p *parser) parseValues() ([]dynamicquery.Value, error) {
 	if p.done() || p.peek() != '[' {
 		value, err := p.parseValue()
 		if err != nil {
 			return nil, err
 		}
-		return []Value{value}, nil
+		return []dynamicquery.Value{value}, nil
 	}
 
 	p.at++
-	values := []Value{}
+	values := []dynamicquery.Value{}
 	for {
 		p.skipSpace()
 		value, err := p.parseValue()
@@ -219,9 +221,9 @@ func (p *parser) parseValues() ([]Value, error) {
 	}
 }
 
-func (p *parser) parseValue() (Value, error) {
+func (p *parser) parseValue() (dynamicquery.Value, error) {
 	if p.done() {
-		return Value{}, p.errorf("Expected a value")
+		return dynamicquery.Value{}, p.errorf("Expected a value")
 	}
 
 	if p.peek() == '"' {
@@ -233,13 +235,13 @@ func (p *parser) parseValue() (Value, error) {
 		p.at++
 	}
 	if p.at == start {
-		return Value{}, p.errorf("Expected a value")
+		return dynamicquery.Value{}, p.errorf("Expected a value")
 	}
 
-	return Value{Text: string(p.runes[start:p.at])}, nil
+	return dynamicquery.Value{Text: string(p.runes[start:p.at])}, nil
 }
 
-func (p *parser) parseQuoted() (Value, error) {
+func (p *parser) parseQuoted() (dynamicquery.Value, error) {
 	opened := p.at
 	p.at++
 
@@ -255,14 +257,14 @@ func (p *parser) parseQuoted() (Value, error) {
 			p.at++
 		case '"':
 			p.at++
-			return Value{Text: text.String()}, nil
+			return dynamicquery.Value{Text: text.String()}, nil
 		default:
 			text.WriteRune(c)
 			p.at++
 		}
 	}
 
-	return Value{}, &ParseError{Message: "Quoted value is not closed", Position: opened}
+	return dynamicquery.Value{}, &ParseError{Message: "Quoted value is not closed", Position: opened}
 }
 
 func (p *parser) parseWord(what string) (string, error) {
@@ -329,7 +331,7 @@ func isDelimiter(c rune) bool {
 
 // FormatFilterExpr writes a tree so that parsing the result preserves its
 // structure, including explicit groups.
-func FormatFilterExpr(exprTree *ExprTree) string {
+func FormatFilterExpr(exprTree *dynamicquery.ExprTree) string {
 	if exprTree == nil {
 		return ""
 	}
@@ -351,7 +353,7 @@ func FormatFilterExpr(exprTree *ExprTree) string {
 	return strings.Join(parts, " "+strings.ToUpper(exprTree.LogicalOperator.String())+" ")
 }
 
-func formatCondition(condition Condition) string {
+func formatCondition(condition dynamicquery.Condition) string {
 	written := condition.KeyName + ":" + string(condition.Operator)
 	if len(condition.Values) == 0 {
 		return written

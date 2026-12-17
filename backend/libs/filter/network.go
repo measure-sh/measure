@@ -1,10 +1,14 @@
 package filter
 
+import "backend/libs/dynamicquery"
+
 var NetworkEntity = Entity{
-	Name:         "network",
-	Keys:         networkKeys,
-	Columns:      httpEventsColumns,
-	ValueSources: []valueSource{networkFixedKeyValues},
+	Source: dynamicquery.Source{
+		Columns:      httpEventsColumns,
+		ValueSources: []dynamicquery.ValueSource{networkFixedKeyValues},
+	},
+	Name: "network",
+	Keys: networkKeys,
 }
 
 var networkKeys = []Key{
@@ -25,65 +29,65 @@ var networkKeys = []Key{
 	country,
 }
 
-var httpEventsColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	versionName.Name:        {expr: "tupleElement(`attribute.app_version`, 1)"},
-	versionCode.Name:        {expr: "tupleElement(`attribute.app_version`, 2)"},
-	patchVersion.Name:       {expr: "`attribute.patch_version`"},
-	patchID.Name:            {expr: "`attribute.patch_id`", kind: columnUUID},
-	httpMethod.Name:         {expr: "lower(method)"},
-	osName.Name:             {expr: "tupleElement(`attribute.os_version`, 1)"},
-	osVersion.Name:          {expr: "tupleElement(`attribute.os_version`, 2)"},
-	deviceName.Name:         {expr: "`attribute.device_name`"},
-	deviceModel.Name:        {expr: "`attribute.device_model`"},
-	deviceManufacturer.Name: {expr: "`attribute.device_manufacturer`"},
-	locale.Name:             {expr: "`attribute.device_locale`"},
-	networkType.Name:        {expr: "`attribute.network_type`"},
-	networkGeneration.Name:  {expr: "`attribute.network_generation`"},
-	networkProvider.Name:    {expr: "`attribute.network_provider`"},
-	country.Name:            {expr: "`inet.country_code`"},
+var httpEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	versionName.Name:        {Expr: "tupleElement(`attribute.app_version`, 1)"},
+	versionCode.Name:        {Expr: "tupleElement(`attribute.app_version`, 2)"},
+	patchVersion.Name:       {Expr: "`attribute.patch_version`"},
+	patchID.Name:            {Expr: "`attribute.patch_id`", Kind: dynamicquery.ColumnUUID},
+	httpMethod.Name:         {Expr: "lower(method)"},
+	osName.Name:             {Expr: "tupleElement(`attribute.os_version`, 1)"},
+	osVersion.Name:          {Expr: "tupleElement(`attribute.os_version`, 2)"},
+	deviceName.Name:         {Expr: "`attribute.device_name`"},
+	deviceModel.Name:        {Expr: "`attribute.device_model`"},
+	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
+	locale.Name:             {Expr: "`attribute.device_locale`"},
+	networkType.Name:        {Expr: "`attribute.network_type`"},
+	networkGeneration.Name:  {Expr: "`attribute.network_generation`"},
+	networkProvider.Name:    {Expr: "`attribute.network_provider`"},
+	country.Name:            {Expr: "`inet.country_code`"},
 }}
 
-var appFiltersColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	versionName.Name:        {expr: "tupleElement(app_version, 1)"},
-	versionCode.Name:        {expr: "tupleElement(app_version, 2)"},
-	patchVersion.Name:       {expr: "patch_version"},
-	patchID.Name:            {expr: "patch_id", kind: columnUUID},
-	osName.Name:             {expr: "tupleElement(os_version, 1)"},
-	osVersion.Name:          {expr: "tupleElement(os_version, 2)"},
-	deviceName.Name:         {expr: "device_name"},
-	deviceModel.Name:        {expr: "device_model"},
-	deviceManufacturer.Name: {expr: "device_manufacturer"},
-	locale.Name:             {expr: "device_locale"},
-	networkType.Name:        {expr: "network_type"},
-	networkGeneration.Name:  {expr: "network_generation"},
-	networkProvider.Name:    {expr: "network_provider"},
-	country.Name:            {expr: "country_code"},
+var appFiltersColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	versionName.Name:        {Expr: "tupleElement(app_version, 1)"},
+	versionCode.Name:        {Expr: "tupleElement(app_version, 2)"},
+	patchVersion.Name:       {Expr: "patch_version"},
+	patchID.Name:            {Expr: "patch_id", Kind: dynamicquery.ColumnUUID},
+	osName.Name:             {Expr: "tupleElement(os_version, 1)"},
+	osVersion.Name:          {Expr: "tupleElement(os_version, 2)"},
+	deviceName.Name:         {Expr: "device_name"},
+	deviceModel.Name:        {Expr: "device_model"},
+	deviceManufacturer.Name: {Expr: "device_manufacturer"},
+	locale.Name:             {Expr: "device_locale"},
+	networkType.Name:        {Expr: "network_type"},
+	networkGeneration.Name:  {Expr: "network_generation"},
+	networkProvider.Name:    {Expr: "network_provider"},
+	country.Name:            {Expr: "country_code"},
 }}
 
 // app_filters keeps one row per attribute combination per month, so values
 // seen in the same month order alphabetically.
-var networkFixedKeyValues = valueSource{
-	table:       "app_filters",
-	columns:     appFiltersColumns,
-	recencyExpr: "max(end_of_month)",
+var networkFixedKeyValues = dynamicquery.ValueSource{
+	Table:       "app_filters",
+	Columns:     appFiltersColumns,
+	RecencyExpr: "max(end_of_month)",
 }
 
 // NetworkMetricsColumns rebinds the network keys onto the http_metrics
 // rollup, where a bucket matches when any request in it did.
-var NetworkMetricsColumns = &Columns{dialect: dialectClickHouse, byKey: map[string]column{
-	versionName.Name:        {expr: "arrayMap(version -> tupleElement(version, 1), app_versions)", kind: columnTextArray},
-	versionCode.Name:        {expr: "arrayMap(version -> tupleElement(version, 2), app_versions)", kind: columnTextArray},
-	patchVersion.Name:       {expr: "patch_versions", kind: columnTextArray},
-	patchID.Name:            {expr: "patch_ids", kind: columnUUIDArray},
-	httpMethod.Name:         {expr: "arrayMap(method -> lower(method), methods)", kind: columnTextArray},
-	osName.Name:             {expr: "arrayMap(version -> tupleElement(version, 1), os_versions)", kind: columnTextArray},
-	osVersion.Name:          {expr: "arrayMap(version -> tupleElement(version, 2), os_versions)", kind: columnTextArray},
-	deviceName.Name:         {expr: "device_names", kind: columnTextArray},
-	deviceModel.Name:        {expr: "device_models", kind: columnTextArray},
-	deviceManufacturer.Name: {expr: "device_manufacturers", kind: columnTextArray},
-	locale.Name:             {expr: "device_locales", kind: columnTextArray},
-	networkType.Name:        {expr: "network_types", kind: columnTextArray},
-	networkGeneration.Name:  {expr: "network_generations", kind: columnTextArray},
-	networkProvider.Name:    {expr: "network_providers", kind: columnTextArray},
-	country.Name:            {expr: "`inet.country_code`", kind: columnTextArray},
+var NetworkMetricsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
+	versionName.Name:        {Expr: "arrayMap(version -> tupleElement(version, 1), app_versions)", Kind: dynamicquery.ColumnTextArray},
+	versionCode.Name:        {Expr: "arrayMap(version -> tupleElement(version, 2), app_versions)", Kind: dynamicquery.ColumnTextArray},
+	patchVersion.Name:       {Expr: "patch_versions", Kind: dynamicquery.ColumnTextArray},
+	patchID.Name:            {Expr: "patch_ids", Kind: dynamicquery.ColumnUUIDArray},
+	httpMethod.Name:         {Expr: "arrayMap(method -> lower(method), methods)", Kind: dynamicquery.ColumnTextArray},
+	osName.Name:             {Expr: "arrayMap(version -> tupleElement(version, 1), os_versions)", Kind: dynamicquery.ColumnTextArray},
+	osVersion.Name:          {Expr: "arrayMap(version -> tupleElement(version, 2), os_versions)", Kind: dynamicquery.ColumnTextArray},
+	deviceName.Name:         {Expr: "device_names", Kind: dynamicquery.ColumnTextArray},
+	deviceModel.Name:        {Expr: "device_models", Kind: dynamicquery.ColumnTextArray},
+	deviceManufacturer.Name: {Expr: "device_manufacturers", Kind: dynamicquery.ColumnTextArray},
+	locale.Name:             {Expr: "device_locales", Kind: dynamicquery.ColumnTextArray},
+	networkType.Name:        {Expr: "network_types", Kind: dynamicquery.ColumnTextArray},
+	networkGeneration.Name:  {Expr: "network_generations", Kind: dynamicquery.ColumnTextArray},
+	networkProvider.Name:    {Expr: "network_providers", Kind: dynamicquery.ColumnTextArray},
+	country.Name:            {Expr: "`inet.country_code`", Kind: dynamicquery.ColumnTextArray},
 }}

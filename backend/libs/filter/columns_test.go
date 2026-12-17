@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"backend/libs/dynamicquery"
+
 	"github.com/google/uuid"
 	"github.com/leporo/sqlf"
 )
@@ -13,34 +15,34 @@ func TestColumnBindingSQL(t *testing.T) {
 		name     string
 		entity   Entity
 		keyName  string
-		operator Operator
+		operator dynamicquery.Operator
 		text     string
 		wantSQL  string
 		wantArg  any
 	}{
 		{
 			name:   "spans contains reads the attribute-prefixed column",
-			entity: SpansEntity, keyName: "device_name", operator: OperatorContains, text: "pix",
+			entity: SpansEntity, keyName: "device_name", operator: dynamicquery.OperatorContains, text: "pix",
 			wantSQL: "attribute.device_name ilike ?", wantArg: "%pix%",
 		},
 		{
 			name:   "bug report not_contains negates the match",
-			entity: BugReportsEntity, keyName: "bug_report_description", operator: OperatorNotContains, text: "crash",
+			entity: BugReportsEntity, keyName: "bug_report_description", operator: dynamicquery.OperatorNotContains, text: "crash",
 			wantSQL: "description not ilike ?", wantArg: "%crash%",
 		},
 		{
 			name:   "bug report ends_with anchors the end",
-			entity: BugReportsEntity, keyName: "bug_report_description", operator: OperatorEndsWith, text: "crash",
+			entity: BugReportsEntity, keyName: "bug_report_description", operator: dynamicquery.OperatorEndsWith, text: "crash",
 			wantSQL: "description ilike ?", wantArg: "%crash",
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			stmt, err := bindColumn(test.entity.Columns, Condition{
+			stmt, err := test.entity.Columns.Bind(dynamicquery.Condition{
 				KeyName:  test.keyName,
 				Operator: test.operator,
-				Values:   []Value{{Text: test.text}},
+				Values:   []dynamicquery.Value{{Text: test.text}},
 			})
 			if err != nil {
 				t.Fatalf("bind %s %s: %v", test.keyName, test.operator, err)
@@ -58,10 +60,10 @@ func TestColumnBindingSQL(t *testing.T) {
 }
 
 func TestColumnBindingUsesPostgresListSyntaxOnAPostgresColumns(t *testing.T) {
-	in, err := bindColumn(buildsColumns, Condition{
+	in, err := buildsColumns.Bind(dynamicquery.Condition{
 		KeyName:  "version_name",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "1.2.0"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "1.2.0"}},
 	})
 	if err != nil {
 		t.Fatalf("bind version_name in: %v", err)
@@ -71,10 +73,10 @@ func TestColumnBindingUsesPostgresListSyntaxOnAPostgresColumns(t *testing.T) {
 		t.Errorf("want Postgres's list syntax, got %q", got)
 	}
 
-	notIn, err := bindColumn(buildsColumns, Condition{
+	notIn, err := buildsColumns.Bind(dynamicquery.Condition{
 		KeyName:  "version_name",
-		Operator: OperatorNotIn,
-		Values:   []Value{{Text: "1.2.0"}},
+		Operator: dynamicquery.OperatorNotIn,
+		Values:   []dynamicquery.Value{{Text: "1.2.0"}},
 	})
 	if err != nil {
 		t.Fatalf("bind version_name not_in: %v", err)
@@ -89,10 +91,10 @@ func TestUUIDKeyBinding(t *testing.T) {
 	t.Run("in binds the parsed uuids", func(t *testing.T) {
 		one := uuid.New()
 		two := uuid.New()
-		stmt, err := bindColumn(SpansEntity.Columns, Condition{
+		stmt, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "patch_id",
-			Operator: OperatorIn,
-			Values:   []Value{{Text: one.String()}, {Text: two.String()}},
+			Operator: dynamicquery.OperatorIn,
+			Values:   []dynamicquery.Value{{Text: one.String()}, {Text: two.String()}},
 		})
 		if err != nil {
 			t.Fatalf("bind patch_id in: %v", err)
@@ -113,10 +115,10 @@ func TestUUIDKeyBinding(t *testing.T) {
 
 	t.Run("not_in negates the comparison", func(t *testing.T) {
 		id := uuid.New()
-		stmt, err := bindColumn(SpansEntity.Columns, Condition{
+		stmt, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "patch_id",
-			Operator: OperatorNotIn,
-			Values:   []Value{{Text: id.String()}},
+			Operator: dynamicquery.OperatorNotIn,
+			Values:   []dynamicquery.Value{{Text: id.String()}},
 		})
 		if err != nil {
 			t.Fatalf("bind patch_id not_in: %v", err)
@@ -129,7 +131,7 @@ func TestUUIDKeyBinding(t *testing.T) {
 	})
 
 	t.Run("is_set and is_not_set bind the nil uuid", func(t *testing.T) {
-		isSet, err := bindColumn(SpansEntity.Columns, Condition{KeyName: "patch_id", Operator: OperatorIsSet})
+		isSet, err := SpansEntity.Columns.Bind(dynamicquery.Condition{KeyName: "patch_id", Operator: dynamicquery.OperatorIsSet})
 		if err != nil {
 			t.Fatalf("bind patch_id is_set: %v", err)
 		}
@@ -141,7 +143,7 @@ func TestUUIDKeyBinding(t *testing.T) {
 			t.Errorf("want the nil uuid bound, got %v", args)
 		}
 
-		isNotSet, err := bindColumn(SpansEntity.Columns, Condition{KeyName: "patch_id", Operator: OperatorIsNotSet})
+		isNotSet, err := SpansEntity.Columns.Bind(dynamicquery.Condition{KeyName: "patch_id", Operator: dynamicquery.OperatorIsNotSet})
 		if err != nil {
 			t.Fatalf("bind patch_id is_not_set: %v", err)
 		}
@@ -155,10 +157,10 @@ func TestUUIDKeyBinding(t *testing.T) {
 	})
 
 	t.Run("a value that is not a uuid is refused", func(t *testing.T) {
-		if _, err := bindColumn(SpansEntity.Columns, Condition{
+		if _, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 			KeyName:  "patch_id",
-			Operator: OperatorIn,
-			Values:   []Value{{Text: "not-a-uuid"}},
+			Operator: dynamicquery.OperatorIn,
+			Values:   []dynamicquery.Value{{Text: "not-a-uuid"}},
 		}); err == nil {
 			t.Error("want a value that does not parse as a uuid refused")
 		}
@@ -168,10 +170,10 @@ func TestUUIDKeyBinding(t *testing.T) {
 func TestUUIDColumnBindingComparesAsTextOnAPostgresColumns(t *testing.T) {
 	id := uuid.New()
 
-	in, err := bindColumn(buildsColumns, Condition{
+	in, err := buildsColumns.Bind(dynamicquery.Condition{
 		KeyName:  "patch_id",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: id.String()}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: id.String()}},
 	})
 	if err != nil {
 		t.Fatalf("bind patch_id in: %v", err)
@@ -184,10 +186,10 @@ func TestUUIDColumnBindingComparesAsTextOnAPostgresColumns(t *testing.T) {
 		t.Errorf("want the uuid bound as text, got %v", in.Args()[0])
 	}
 
-	notIn, err := bindColumn(buildsColumns, Condition{
+	notIn, err := buildsColumns.Bind(dynamicquery.Condition{
 		KeyName:  "patch_id",
-		Operator: OperatorNotIn,
-		Values:   []Value{{Text: id.String()}},
+		Operator: dynamicquery.OperatorNotIn,
+		Values:   []dynamicquery.Value{{Text: id.String()}},
 	})
 	if err != nil {
 		t.Fatalf("bind patch_id not_in: %v", err)
@@ -197,7 +199,7 @@ func TestUUIDColumnBindingComparesAsTextOnAPostgresColumns(t *testing.T) {
 		t.Errorf("want the column compared as text, got %q", got)
 	}
 
-	isSet, err := bindColumn(buildsColumns, Condition{KeyName: "patch_id", Operator: OperatorIsSet})
+	isSet, err := buildsColumns.Bind(dynamicquery.Condition{KeyName: "patch_id", Operator: dynamicquery.OperatorIsSet})
 	if err != nil {
 		t.Fatalf("bind patch_id is_set: %v", err)
 	}
@@ -209,7 +211,7 @@ func TestUUIDColumnBindingComparesAsTextOnAPostgresColumns(t *testing.T) {
 		t.Errorf("want the nil uuid bound as text, got %v", args)
 	}
 
-	isNotSet, err := bindColumn(buildsColumns, Condition{KeyName: "patch_id", Operator: OperatorIsNotSet})
+	isNotSet, err := buildsColumns.Bind(dynamicquery.Condition{KeyName: "patch_id", Operator: dynamicquery.OperatorIsNotSet})
 	if err != nil {
 		t.Fatalf("bind patch_id is_not_set: %v", err)
 	}
@@ -226,46 +228,46 @@ func TestArrayColumnBindingSQL(t *testing.T) {
 	tests := []struct {
 		name     string
 		keyName  string
-		operator Operator
+		operator dynamicquery.Operator
 		texts    []string
 		wantSQL  string
 		wantArgs []any
 	}{
 		{
 			name: "in keeps a bucket holding any of the values", keyName: "network_type",
-			operator: OperatorIn, texts: []string{"wifi", "cellular"},
+			operator: dynamicquery.OperatorIn, texts: []string{"wifi", "cellular"},
 			wantSQL: "hasAny(network_types, ?)", wantArgs: []any{[]string{"wifi", "cellular"}},
 		},
 		{
 			name: "not_in drops a bucket holding any of the values", keyName: "network_type",
-			operator: OperatorNotIn, texts: []string{"wifi"},
+			operator: dynamicquery.OperatorNotIn, texts: []string{"wifi"},
 			wantSQL: "not hasAny(network_types, ?)", wantArgs: []any{[]string{"wifi"}},
 		},
 		{
 			name: "contains matches any value in the bucket", keyName: "device_name",
-			operator: OperatorContains, texts: []string{"pix"},
+			operator: dynamicquery.OperatorContains, texts: []string{"pix"},
 			wantSQL: "arrayExists(value -> value ilike ?, device_names)", wantArgs: []any{"%pix%"},
 		},
 		{
 			name: "starts_with anchors the start", keyName: "device_name",
-			operator: OperatorStartsWith, texts: []string{"pix"},
+			operator: dynamicquery.OperatorStartsWith, texts: []string{"pix"},
 			wantSQL: "arrayExists(value -> value ilike ?, device_names)", wantArgs: []any{"pix%"},
 		},
 		{
 			name: "a wildcard in the typed text is escaped", keyName: "device_name",
-			operator: OperatorContains, texts: []string{"50%"},
+			operator: dynamicquery.OperatorContains, texts: []string{"50%"},
 			wantSQL: "arrayExists(value -> value ilike ?, device_names)", wantArgs: []any{`%50\%%`},
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			values := make([]Value, len(test.texts))
+			values := make([]dynamicquery.Value, len(test.texts))
 			for i, text := range test.texts {
-				values[i] = Value{Text: text}
+				values[i] = dynamicquery.Value{Text: text}
 			}
 
-			stmt, err := bindColumn(NetworkMetricsColumns, Condition{
+			stmt, err := NetworkMetricsColumns.Bind(dynamicquery.Condition{
 				KeyName:  test.keyName,
 				Operator: test.operator,
 				Values:   values,
@@ -298,14 +300,16 @@ func TestArrayColumnBindingSQL(t *testing.T) {
 }
 
 func TestUUIDArrayKeyBinding(t *testing.T) {
-	bind := func(condition Condition) (*sqlf.Stmt, error) { return bindColumn(NetworkMetricsColumns, condition) }
+	bind := func(condition dynamicquery.Condition) (*sqlf.Stmt, error) {
+		return NetworkMetricsColumns.Bind(condition)
+	}
 
 	t.Run("in binds the parsed uuids", func(t *testing.T) {
 		one := uuid.New()
-		stmt, err := bind(Condition{
+		stmt, err := bind(dynamicquery.Condition{
 			KeyName:  "patch_id",
-			Operator: OperatorIn,
-			Values:   []Value{{Text: one.String()}},
+			Operator: dynamicquery.OperatorIn,
+			Values:   []dynamicquery.Value{{Text: one.String()}},
 		})
 		if err != nil {
 			t.Fatalf("bind patch_id in: %v", err)
@@ -321,7 +325,7 @@ func TestUUIDArrayKeyBinding(t *testing.T) {
 	})
 
 	t.Run("is_set and is_not_set compare against the nil uuid", func(t *testing.T) {
-		isSet, err := bind(Condition{KeyName: "patch_id", Operator: OperatorIsSet})
+		isSet, err := bind(dynamicquery.Condition{KeyName: "patch_id", Operator: dynamicquery.OperatorIsSet})
 		if err != nil {
 			t.Fatalf("bind patch_id is_set: %v", err)
 		}
@@ -333,7 +337,7 @@ func TestUUIDArrayKeyBinding(t *testing.T) {
 			t.Errorf("want the nil uuid bound, got %v", args)
 		}
 
-		isNotSet, err := bind(Condition{KeyName: "patch_id", Operator: OperatorIsNotSet})
+		isNotSet, err := bind(dynamicquery.Condition{KeyName: "patch_id", Operator: dynamicquery.OperatorIsNotSet})
 		if err != nil {
 			t.Fatalf("bind patch_id is_not_set: %v", err)
 		}
@@ -347,10 +351,10 @@ func TestUUIDArrayKeyBinding(t *testing.T) {
 	})
 
 	t.Run("a value that is not a uuid is refused", func(t *testing.T) {
-		if _, err := bind(Condition{
+		if _, err := bind(dynamicquery.Condition{
 			KeyName:  "patch_id",
-			Operator: OperatorIn,
-			Values:   []Value{{Text: "not-a-uuid"}},
+			Operator: dynamicquery.OperatorIn,
+			Values:   []dynamicquery.Value{{Text: "not-a-uuid"}},
 		}); err == nil {
 			t.Error("want a value that does not parse as a uuid refused")
 		}
@@ -358,10 +362,10 @@ func TestUUIDArrayKeyBinding(t *testing.T) {
 }
 
 func TestBindColumnRefusesAKeyNotInTheMap(t *testing.T) {
-	_, err := bindColumn(SpansEntity.Columns, Condition{
+	_, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
 		KeyName:  "not_a_key",
-		Operator: OperatorIn,
-		Values:   []Value{{Text: "x"}},
+		Operator: dynamicquery.OperatorIn,
+		Values:   []dynamicquery.Value{{Text: "x"}},
 	})
 	if err == nil {
 		t.Fatal("want a key not in the columns map refused")

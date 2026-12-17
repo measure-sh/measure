@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -74,16 +75,16 @@ func TestBugReportsValues(t *testing.T) {
 
 	byName := IndexKeysByName(BugReportsEntity.Keys)
 
-	list := func(t *testing.T, keyName string, valueRequest ValueRequest) ([]Value, bool) {
+	list := func(t *testing.T, keyName string, valueRequest dynamicquery.ValueRequest) ([]dynamicquery.Value, bool) {
 		t.Helper()
-		valueList, err := BugReportsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName[keyName], valueRequest)
+		valueList, err := BugReportsEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName[keyName].Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
 		return valueList.Values, valueList.Truncated
 	}
 
-	texts := func(values []Value) []string {
+	texts := func(values []dynamicquery.Value) []string {
 		out := make([]string, len(values))
 		for i, value := range values {
 			out[i] = value.Text
@@ -92,7 +93,7 @@ func TestBugReportsValues(t *testing.T) {
 	}
 
 	t.Run("device names come back most recently seen first", func(t *testing.T) {
-		values, truncated := list(t, "device_name", ValueRequest{})
+		values, truncated := list(t, "device_name", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want the whole list for three device names")
 		}
@@ -103,7 +104,7 @@ func TestBugReportsValues(t *testing.T) {
 	})
 
 	t.Run("device models are read from the reports, most recently seen first", func(t *testing.T) {
-		values, _ := list(t, "device_model", ValueRequest{})
+		values, _ := list(t, "device_model", dynamicquery.ValueRequest{})
 		got := texts(values)
 		if len(got) != 3 || got[0] != "Pixel 6" || got[1] != "iPhone 15 Pro" || got[2] != "Pixel 4a" {
 			t.Errorf("want [Pixel 6, iPhone 15 Pro, Pixel 4a], got %v", got)
@@ -111,7 +112,7 @@ func TestBugReportsValues(t *testing.T) {
 	})
 
 	t.Run("user ids are suggested", func(t *testing.T) {
-		values, _ := list(t, "user_id", ValueRequest{})
+		values, _ := list(t, "user_id", dynamicquery.ValueRequest{})
 		got := texts(values)
 		if len(got) != 3 || got[0] != "u1" || got[1] != "bob" || got[2] != "alice" {
 			t.Errorf("want [u1 bob alice], got %v", got)
@@ -119,21 +120,21 @@ func TestBugReportsValues(t *testing.T) {
 	})
 
 	t.Run("os names are read from the version tuple", func(t *testing.T) {
-		values, _ := list(t, "os_name", ValueRequest{})
+		values, _ := list(t, "os_name", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 2 {
 			t.Errorf("want [Android iOS] in some order, got %v", got)
 		}
 	})
 
 	t.Run("another app's reports stay out", func(t *testing.T) {
-		values, _ := list(t, "device_name", ValueRequest{})
+		values, _ := list(t, "device_name", dynamicquery.ValueRequest{})
 		for _, value := range texts(values) {
 			if value == "galaxy s24" {
 				t.Error("want another app's device out of this app's list")
 			}
 		}
 
-		otherApp, err := BugReportsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, otherAppID, byName["device_name"], ValueRequest{})
+		otherApp, err := BugReportsEntity.SuggestValues(ctx, pgPool, chConn, teamID, otherAppID, byName["device_name"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -143,21 +144,21 @@ func TestBugReportsValues(t *testing.T) {
 	})
 
 	t.Run("typing narrows the list without regard to case", func(t *testing.T) {
-		values, _ := list(t, "device_name", ValueRequest{Search: "PHONE"})
+		values, _ := list(t, "device_name", dynamicquery.ValueRequest{Search: "PHONE"})
 		if got := texts(values); len(got) != 1 || got[0] != "iPhone 15" {
 			t.Errorf("want only iPhone 15, got %v", got)
 		}
 	})
 
 	t.Run("a percent sign is matched as literal text", func(t *testing.T) {
-		values, _ := list(t, "device_name", ValueRequest{Search: "%"})
+		values, _ := list(t, "device_name", dynamicquery.ValueRequest{Search: "%"})
 		if len(values) != 0 {
 			t.Errorf("want a literal percent sign to match nothing, got %v", texts(values))
 		}
 	})
 
 	t.Run("a limit reports that more matched", func(t *testing.T) {
-		values, truncated := list(t, "device_name", ValueRequest{Limit: 1})
+		values, truncated := list(t, "device_name", dynamicquery.ValueRequest{Limit: 1})
 		if len(values) != 1 {
 			t.Errorf("want one value, got %v", texts(values))
 		}
@@ -167,7 +168,7 @@ func TestBugReportsValues(t *testing.T) {
 	})
 
 	t.Run("patch ids leave out reports without a patch", func(t *testing.T) {
-		values, _ := list(t, "patch_id", ValueRequest{})
+		values, _ := list(t, "patch_id", dynamicquery.ValueRequest{})
 
 		got := texts(values)
 		// Recency here is each value's newest report timestamp, so the later
@@ -183,14 +184,14 @@ func TestBugReportsValues(t *testing.T) {
 	})
 
 	t.Run("patch versions leave out the patch that named none", func(t *testing.T) {
-		values, _ := list(t, "patch_version", ValueRequest{})
+		values, _ := list(t, "patch_version", dynamicquery.ValueRequest{})
 		if got := texts(values); len(got) != 1 || got[0] != "1.2.0-patch.3" {
 			t.Errorf("want only the named patch version, got %v", got)
 		}
 	})
 
 	t.Run("statuses are the fixed set", func(t *testing.T) {
-		values, truncated := list(t, "bug_report_status", ValueRequest{})
+		values, truncated := list(t, "bug_report_status", dynamicquery.ValueRequest{})
 		if truncated {
 			t.Error("want a fixed list reported whole")
 		}
@@ -198,26 +199,26 @@ func TestBugReportsValues(t *testing.T) {
 			t.Errorf("want [open closed], got %v", got)
 		}
 
-		narrowed, _ := list(t, "bug_report_status", ValueRequest{Search: "clo"})
+		narrowed, _ := list(t, "bug_report_status", dynamicquery.ValueRequest{Search: "clo"})
 		if got := texts(narrowed); len(got) != 1 || got[0] != "closed" {
 			t.Errorf("want closed, got %v", got)
 		}
 	})
 
 	t.Run("the description takes typed-in values only", func(t *testing.T) {
-		if _, err := BugReportsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName["bug_report_description"], ValueRequest{}); err == nil {
+		if _, err := BugReportsEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName["bug_report_description"].Field, dynamicquery.ValueRequest{}); err == nil {
 			t.Error("want the description's value list refused")
 		}
 	})
 
 	t.Run("the session id takes typed-in values only", func(t *testing.T) {
-		if _, err := BugReportsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, byName["session_id"], ValueRequest{}); err == nil {
+		if _, err := BugReportsEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, byName["session_id"].Field, dynamicquery.ValueRequest{}); err == nil {
 			t.Error("want the session id's value list refused")
 		}
 	})
 
 	t.Run("an app with no reports has no values", func(t *testing.T) {
-		emptyApp, err := BugReportsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, uuid.New(), byName["device_name"], ValueRequest{})
+		emptyApp, err := BugReportsEntity.SuggestValues(ctx, pgPool, chConn, teamID, uuid.New(), byName["device_name"].Field, dynamicquery.ValueRequest{})
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -255,7 +256,7 @@ func TestFetchBugReportCustomKeys(t *testing.T) {
 	teamID, appID := seedBugReportUDAttrs(ctx, t)
 
 	t.Run("only bug report keys come back ordered by name", func(t *testing.T) {
-		keys, truncated, err := BugReportsEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "", CustomKeyLimit)
+		keys, truncated, err := BugReportsEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "", dynamicquery.CustomKeyLimit)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
@@ -264,31 +265,31 @@ func TestFetchBugReportCustomKeys(t *testing.T) {
 		}
 
 		want := []string{"custom.plan", "custom.retries"}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
 			t.Fatalf("want %v, got %v", want, got)
 		}
 	})
 
 	t.Run("a listing past the limit reports truncation", func(t *testing.T) {
-		keys, truncated, err := BugReportsEntity.CustomKeySource.fetchKeys(ctx, chConn, teamID, appID, "", 1)
+		keys, truncated, err := BugReportsEntity.CustomKeySource.FetchFields(ctx, chConn, teamID, appID, "", 1)
 		if err != nil {
 			t.Fatalf("fetch custom keys: %v", err)
 		}
 		if !truncated {
 			t.Error("want the listing marked truncated")
 		}
-		if got := customKeyNames(keys); len(got) != 1 || got[0] != "custom.plan" {
+		if got := fieldNames(keys); len(got) != 1 || got[0] != "custom.plan" {
 			t.Errorf("want the first key by name, got %v", got)
 		}
 	})
 
 	t.Run("only the requested names come back", func(t *testing.T) {
-		keys, err := BugReportsEntity.CustomKeySource.fetchKeysByName(ctx, chConn, teamID, appID, []string{"plan", "cart_size", "nope"})
+		keys, err := BugReportsEntity.CustomKeySource.FetchFieldsByName(ctx, chConn, teamID, appID, []string{"plan", "cart_size", "nope"})
 		if err != nil {
 			t.Fatalf("fetch custom keys by name: %v", err)
 		}
-		got := customKeyNames(keys)
+		got := fieldNames(keys)
 		if len(got) != 1 || got[0] != "custom.plan" {
 			t.Errorf("want [custom.plan], a non-bug-report key left out, got %v", got)
 		}
@@ -299,11 +300,11 @@ func TestCustomBugReportKeyValues(t *testing.T) {
 	ctx := context.Background()
 	teamID, appID := seedBugReportUDAttrs(ctx, t)
 
-	plan := CustomKey("plan", ValueTypeString)
+	plan := CustomKey("plan", dynamicquery.ValueTypeString)
 
-	list := func(t *testing.T, valueRequest ValueRequest) []string {
+	list := func(t *testing.T, valueRequest dynamicquery.ValueRequest) []string {
 		t.Helper()
-		valueList, err := BugReportsEntity.SuggestKeyValues(ctx, pgPool, chConn, teamID, appID, plan, valueRequest)
+		valueList, err := BugReportsEntity.SuggestValues(ctx, pgPool, chConn, teamID, appID, plan.Field, valueRequest)
 		if err != nil {
 			t.Fatalf("fetch values: %v", err)
 		}
@@ -315,14 +316,14 @@ func TestCustomBugReportKeyValues(t *testing.T) {
 	}
 
 	t.Run("values come back most recently written first", func(t *testing.T) {
-		got := list(t, ValueRequest{})
+		got := list(t, dynamicquery.ValueRequest{})
 		if len(got) != 2 || got[0] != "pro" || got[1] != "free" {
 			t.Errorf("want [pro free], got %v", got)
 		}
 	})
 
 	t.Run("a non-bug-report row's value stays out", func(t *testing.T) {
-		got := list(t, ValueRequest{})
+		got := list(t, dynamicquery.ValueRequest{})
 		for _, text := range got {
 			if text == "enterprise" {
 				t.Error("want the session attribute's value out of the bug report list")
@@ -331,7 +332,7 @@ func TestCustomBugReportKeyValues(t *testing.T) {
 	})
 
 	t.Run("search narrows the list", func(t *testing.T) {
-		got := list(t, ValueRequest{Search: "fr"})
+		got := list(t, dynamicquery.ValueRequest{Search: "fr"})
 		if len(got) != 1 || got[0] != "free" {
 			t.Errorf("want [free], got %v", got)
 		}

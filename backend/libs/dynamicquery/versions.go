@@ -1,13 +1,15 @@
-package filter
+package dynamicquery
 
 import (
 	"sort"
 	"strings"
 )
 
+// The fields whose values are versions, so suggestions list the latest
+// release first.
 func isVersionKey(keyName string) bool {
 	switch keyName {
-	case versionName.Name, versionCode.Name, patchVersion.Name:
+	case "version_name", "version_code", "patch_version":
 		return true
 	default:
 		return false

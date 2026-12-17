@@ -7,20 +7,23 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
+
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/google/uuid"
+	"github.com/leporo/sqlf"
 )
 
 func TestCustomKeyMapping(t *testing.T) {
 	tests := []struct {
-		valueType      ValueType
-		suggestionMode ValueSuggestionMode
+		valueType      dynamicquery.ValueType
+		suggestionMode dynamicquery.ValueSuggestionMode
 		enumValues     []string
 	}{
-		{ValueTypeString, ValueSuggestionModeSample, nil},
-		{ValueTypeInt64, ValueSuggestionModeNone, nil},
-		{ValueTypeFloat64, ValueSuggestionModeNone, nil},
-		{ValueTypeBool, ValueSuggestionModeFullList, []string{"true", "false"}},
+		{dynamicquery.ValueTypeString, dynamicquery.ValueSuggestionModeSample, nil},
+		{dynamicquery.ValueTypeInt64, dynamicquery.ValueSuggestionModeNone, nil},
+		{dynamicquery.ValueTypeFloat64, dynamicquery.ValueSuggestionModeNone, nil},
+		{dynamicquery.ValueTypeBool, dynamicquery.ValueSuggestionModeFullList, []string{"true", "false"}},
 	}
 
 	for _, test := range tests {
@@ -42,17 +45,17 @@ func TestCustomKeyMapping(t *testing.T) {
 			if key.ValueType != test.valueType {
 				t.Errorf("want value type %q, got %q", test.valueType, key.ValueType)
 			}
-			for _, operator := range AllowedOperatorsFor(test.valueType) {
+			for _, operator := range dynamicquery.AllowedOperatorsFor(test.valueType) {
 				if !slices.Contains(key.Operators, operator) {
 					t.Errorf("want the full operator set of %q, missing %q", test.valueType, operator)
 				}
 			}
-			for _, operator := range []Operator{OperatorIsSet, OperatorIsNotSet} {
+			for _, operator := range []dynamicquery.Operator{dynamicquery.OperatorIsSet, dynamicquery.OperatorIsNotSet} {
 				if !slices.Contains(key.Operators, operator) {
 					t.Errorf("want the presence operator %q on every custom key", operator)
 				}
 			}
-			seen := map[Operator]int{}
+			seen := map[dynamicquery.Operator]int{}
 			for _, operator := range key.Operators {
 				seen[operator]++
 			}
@@ -75,50 +78,6 @@ func TestCustomKeyGroupIsInTheOrderTheFilterBarShows(t *testing.T) {
 	if !slices.Contains(keyGroupOrder, KeyGroupCustom) {
 		t.Error("want the Custom group in keyGroupOrder")
 	}
-}
-
-func TestCollectCustomKeyNames(t *testing.T) {
-	t.Run("an empty tree mentions nothing", func(t *testing.T) {
-		if got := collectCustomKeyNames(nil); len(got) != 0 {
-			t.Errorf("want no names, got %v", got)
-		}
-	})
-
-	t.Run("keys without the prefix stay out", func(t *testing.T) {
-		got := collectCustomKeyNames(leafExprTree("version_name", OperatorIn, "1.2.0"))
-		if len(got) != 0 {
-			t.Errorf("want no names, got %v", got)
-		}
-	})
-
-	t.Run("one condition yields its name unprefixed", func(t *testing.T) {
-		got := collectCustomKeyNames(leafExprTree("custom.plan", OperatorIn, "pro"))
-		if !slices.Equal(got, []string{"plan"}) {
-			t.Errorf("want [plan], got %v", got)
-		}
-	})
-
-	t.Run("nested groups yield every name once", func(t *testing.T) {
-		exprTree := &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			*leafExprTree("version_name", OperatorIn, "1.2.0"),
-			{LogicalOperator: LogicalOr, Children: []ExprTree{
-				*leafExprTree("custom.is_premium", OperatorEq, "true"),
-				*leafExprTree("custom.plan", OperatorNotIn, "free"),
-			}},
-		}}
-
-		got := collectCustomKeyNames(exprTree)
-		if !slices.Equal(got, []string{"plan", "is_premium"}) {
-			t.Errorf("want [plan is_premium] in first-mention order, got %v", got)
-		}
-	})
-
-	t.Run("the prefix alone names nothing", func(t *testing.T) {
-		if got := collectCustomKeyNames(leafExprTree("custom.", OperatorIsSet)); len(got) != 0 {
-			t.Errorf("want no names, got %v", got)
-		}
-	})
 }
 
 // customKeyRowsStub feeds readCustomKeys the (name, stored type) rows a key
@@ -164,9 +123,9 @@ func TestResolveCustomKeysBindsEveryMentionedKey(t *testing.T) {
 		AppID:  uuid.New(),
 		TeamID: uuid.New(),
 		Entity: SpansEntity,
-		ExprTree: &ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			*leafExprTree("custom.retries", OperatorGt, "9"),
+		ExprTree: &dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			*leafExprTree("custom.plan", dynamicquery.OperatorIn, "pro"),
+			*leafExprTree("custom.retries", dynamicquery.OperatorGt, "9"),
 		}},
 	}
 
@@ -198,14 +157,14 @@ func TestResolveCustomKeysBindsEveryMentionedKey(t *testing.T) {
 }
 
 func TestResolveCustomKeysWithoutCustomKeysResolvesNothing(t *testing.T) {
-	exprTree := leafExprTree("custom.plan", OperatorIn, "pro")
+	exprTree := leafExprTree("custom.plan", dynamicquery.OperatorIn, "pro")
 	flt := &Filter{AppID: uuid.New(), TeamID: uuid.New(), Entity: BuildsEntity, ExprTree: exprTree}
 
 	// A nil connection proves nothing is read: a query would panic on it.
 	if err := flt.ResolveCustomKeys(context.Background(), nil); err != nil {
 		t.Fatalf("ResolveCustomKeys: %v", err)
 	}
-	if _, err := bindColumn(flt.Entity.Columns, Condition{KeyName: "custom.plan", Operator: OperatorIn, Values: []Value{{Text: "pro"}}}); err == nil {
+	if _, err := flt.Entity.Columns.Bind(dynamicquery.Condition{KeyName: "custom.plan", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: "pro"}}}); err == nil {
 		t.Error("want the entity's binding unchanged, still refusing the custom key")
 	}
 }
@@ -222,16 +181,21 @@ func TestFindKeyWithoutCustomKeysReportsACustomKeyNotFound(t *testing.T) {
 	}
 }
 
-func customCondition(keyName string, operator Operator, texts ...string) Condition {
-	values := make([]Value, len(texts))
-	for i, text := range texts {
-		values[i] = Value{Text: text}
-	}
-	return Condition{KeyName: keyName, Operator: operator, Values: values}
+func leafExprTree(keyName string, operator dynamicquery.Operator, texts ...string) *dynamicquery.ExprTree {
+	condition := customCondition(keyName, operator, texts...)
+	return &dynamicquery.ExprTree{Condition: &condition}
 }
 
-func testCustomKeyScope() customKeyScope {
-	return customKeyScope{
+func customCondition(keyName string, operator dynamicquery.Operator, texts ...string) dynamicquery.Condition {
+	values := make([]dynamicquery.Value, len(texts))
+	for i, text := range texts {
+		values[i] = dynamicquery.Value{Text: text}
+	}
+	return dynamicquery.Condition{KeyName: keyName, Operator: operator, Values: values}
+}
+
+func testCustomKeyScope() dynamicquery.CustomKeyScope {
+	return dynamicquery.CustomKeyScope{
 		TeamID: uuid.New(),
 		AppID:  uuid.New(),
 		From:   time.Now().UTC().Add(-time.Hour),
@@ -239,18 +203,18 @@ func testCustomKeyScope() customKeyScope {
 	}
 }
 
-func bindCustomKeys(entity Entity, scope customKeyScope, keys []Key) customGroupBinder {
-	return (&customBinder{source: *entity.CustomKeySource, scope: scope, keysByName: IndexKeysByName(keys)}).bind
+func bindCustomKeys(entity Entity, scope dynamicquery.CustomKeyScope, keys []Key) func(dynamicquery.LogicalOperator, []dynamicquery.Condition) (*sqlf.Stmt, error) {
+	return (&dynamicquery.CustomBinder{Source: *entity.CustomKeySource, Scope: scope, FieldsByName: keyFields(keys)}).Bind
 }
 
 // bindCustomGroup writes the SQL for one batch of custom-key conditions,
 // failing the test on a binding error.
-func bindCustomGroup(t *testing.T, keys []Key, operator LogicalOperator, conditions []Condition) (string, []any) {
+func bindCustomGroup(t *testing.T, keys []Key, operator dynamicquery.LogicalOperator, conditions []dynamicquery.Condition) (string, []any) {
 	t.Helper()
 	return bindCustomGroupInScope(t, testCustomKeyScope(), keys, operator, conditions)
 }
 
-func bindCustomGroupInScope(t *testing.T, scope customKeyScope, keys []Key, operator LogicalOperator, conditions []Condition) (string, []any) {
+func bindCustomGroupInScope(t *testing.T, scope dynamicquery.CustomKeyScope, keys []Key, operator dynamicquery.LogicalOperator, conditions []dynamicquery.Condition) (string, []any) {
 	t.Helper()
 
 	binding := bindCustomKeys(SpansEntity, scope, keys)
@@ -267,11 +231,11 @@ func bindCustomGroupInScope(t *testing.T, scope customKeyScope, keys []Key, oper
 
 // bindCustom writes the SQL for one condition on a custom key of the given
 // value type, failing the test on a binding error.
-func bindCustom(t *testing.T, valueType ValueType, operator Operator, texts ...string) (string, []any) {
+func bindCustom(t *testing.T, valueType dynamicquery.ValueType, operator dynamicquery.Operator, texts ...string) (string, []any) {
 	t.Helper()
 
 	key := CustomKey("plan", valueType)
-	return bindCustomGroup(t, []Key{key}, LogicalAnd, []Condition{customCondition(key.Name, operator, texts...)})
+	return bindCustomGroup(t, []Key{key}, dynamicquery.LogicalAnd, []dynamicquery.Condition{customCondition(key.Name, operator, texts...)})
 }
 
 const customSubqueryScope = "select span_id from span_user_def_attrs where team_id = toUUID(?) and app_id = toUUID(?) and timestamp >= ? and timestamp <= ? and key = ? and type = ?"
@@ -283,74 +247,74 @@ const customGroupedScope = "select span_id from span_user_def_attrs where team_i
 func TestBindSpanCustomKeyWritesAMembershipSubquery(t *testing.T) {
 	tests := []struct {
 		name      string
-		valueType ValueType
-		operator  Operator
+		valueType dynamicquery.ValueType
+		operator  dynamicquery.Operator
 		texts     []string
 		want      string
 		wantArgs  int
 	}{
 		{
-			name: "string in", valueType: ValueTypeString, operator: OperatorIn, texts: []string{"pro", "free"},
+			name: "string in", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorIn, texts: []string{"pro", "free"},
 			want:     "span_id in (" + customSubqueryScope + " and value in ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "string not_in negates the membership", valueType: ValueTypeString, operator: OperatorNotIn, texts: []string{"pro"},
+			name: "string not_in negates the membership", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorNotIn, texts: []string{"pro"},
 			want:     "span_id not in (" + customSubqueryScope + " and value in ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "string contains", valueType: ValueTypeString, operator: OperatorContains, texts: []string{"pro"},
+			name: "string contains", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorContains, texts: []string{"pro"},
 			want:     "span_id in (" + customSubqueryScope + " and value ilike ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "string not_contains negates the membership", valueType: ValueTypeString, operator: OperatorNotContains, texts: []string{"pro"},
+			name: "string not_contains negates the membership", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorNotContains, texts: []string{"pro"},
 			want:     "span_id not in (" + customSubqueryScope + " and value ilike ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "string starts_with", valueType: ValueTypeString, operator: OperatorStartsWith, texts: []string{"pro"},
+			name: "string starts_with", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorStartsWith, texts: []string{"pro"},
 			want:     "span_id in (" + customSubqueryScope + " and value ilike ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "string ends_with", valueType: ValueTypeString, operator: OperatorEndsWith, texts: []string{"pro"},
+			name: "string ends_with", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorEndsWith, texts: []string{"pro"},
 			want:     "span_id in (" + customSubqueryScope + " and value ilike ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "string is_set", valueType: ValueTypeString, operator: OperatorIsSet,
+			name: "string is_set", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorIsSet,
 			want:     "span_id in (" + customPresenceScope + ")",
 			wantArgs: 5,
 		},
 		{
-			name: "string is_not_set", valueType: ValueTypeString, operator: OperatorIsNotSet,
+			name: "string is_not_set", valueType: dynamicquery.ValueTypeString, operator: dynamicquery.OperatorIsNotSet,
 			want:     "span_id not in (" + customPresenceScope + ")",
 			wantArgs: 5,
 		},
 		{
-			name: "int64 gt casts the value", valueType: ValueTypeInt64, operator: OperatorGt, texts: []string{"9"},
+			name: "int64 gt casts the value", valueType: dynamicquery.ValueTypeInt64, operator: dynamicquery.OperatorGt, texts: []string{"9"},
 			want:     "span_id in (" + customSubqueryScope + " and toInt64OrNull(value) > ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "int64 neq negates the membership", valueType: ValueTypeInt64, operator: OperatorNeq, texts: []string{"9"},
+			name: "int64 neq negates the membership", valueType: dynamicquery.ValueTypeInt64, operator: dynamicquery.OperatorNeq, texts: []string{"9"},
 			want:     "span_id not in (" + customSubqueryScope + " and toInt64OrNull(value) = ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "int64 is_not_set", valueType: ValueTypeInt64, operator: OperatorIsNotSet,
+			name: "int64 is_not_set", valueType: dynamicquery.ValueTypeInt64, operator: dynamicquery.OperatorIsNotSet,
 			want:     "span_id not in (" + customPresenceScope + ")",
 			wantArgs: 5,
 		},
 		{
-			name: "float64 lte casts the value", valueType: ValueTypeFloat64, operator: OperatorLte, texts: []string{"1.5"},
+			name: "float64 lte casts the value", valueType: dynamicquery.ValueTypeFloat64, operator: dynamicquery.OperatorLte, texts: []string{"1.5"},
 			want:     "span_id in (" + customSubqueryScope + " and toFloat64OrNull(value) <= ?)",
 			wantArgs: 7,
 		},
 		{
-			name: "bool eq", valueType: ValueTypeBool, operator: OperatorEq, texts: []string{"true"},
+			name: "bool eq", valueType: dynamicquery.ValueTypeBool, operator: dynamicquery.OperatorEq, texts: []string{"true"},
 			want:     "span_id in (" + customSubqueryScope + " and value = ?)",
 			wantArgs: 7,
 		},
@@ -370,7 +334,7 @@ func TestBindSpanCustomKeyWritesAMembershipSubquery(t *testing.T) {
 }
 
 func TestBindSpanCustomKeyBindsTheRawNameAndStoredType(t *testing.T) {
-	_, args := bindCustom(t, ValueTypeInt64, OperatorGt, "9")
+	_, args := bindCustom(t, dynamicquery.ValueTypeInt64, dynamicquery.OperatorGt, "9")
 
 	if got := args[4]; got != "plan" {
 		t.Errorf("want the attribute name bound without its prefix, got %v", got)
@@ -384,24 +348,24 @@ func TestBindSpanCustomKeyBindsTheRawNameAndStoredType(t *testing.T) {
 }
 
 func TestBindSpanCustomKeyNormalizesABoolValue(t *testing.T) {
-	_, args := bindCustom(t, ValueTypeBool, OperatorEq, "1")
+	_, args := bindCustom(t, dynamicquery.ValueTypeBool, dynamicquery.OperatorEq, "1")
 	if got := args[6]; got != "true" {
 		t.Errorf("want the stored spelling bound, got %v", got)
 	}
 }
 
 func TestBindSpanCustomKeyEscapesLikeWildcards(t *testing.T) {
-	_, args := bindCustom(t, ValueTypeString, OperatorContains, "100%_a")
+	_, args := bindCustom(t, dynamicquery.ValueTypeString, dynamicquery.OperatorContains, "100%_a")
 	if got := args[6]; got != `%100\%\_a%` {
 		t.Errorf("want the wildcards turned off, got %v", got)
 	}
 }
 
 func TestBindSpanCustomKeyRefusesAnOperatorTheTypeDoesNotOffer(t *testing.T) {
-	key := CustomKey("retries", ValueTypeInt64)
+	key := CustomKey("retries", dynamicquery.ValueTypeInt64)
 	binding := bindCustomKeys(SpansEntity, testCustomKeyScope(), []Key{key})
 
-	_, err := binding(LogicalAnd, []Condition{customCondition(key.Name, OperatorContains, "9")})
+	_, err := binding(dynamicquery.LogicalAnd, []dynamicquery.Condition{customCondition(key.Name, dynamicquery.OperatorContains, "9")})
 	if err == nil {
 		t.Fatal("want a text operator on a number key refused")
 	}
@@ -412,103 +376,103 @@ func TestBindSpanCustomKeyRefusesAnOperatorTheTypeDoesNotOffer(t *testing.T) {
 
 func TestBindCustomGroupCollapsesSiblingsIntoOneScan(t *testing.T) {
 	keys := []Key{
-		CustomKey("plan", ValueTypeString),
-		CustomKey("retries", ValueTypeInt64),
-		CustomKey("coupon", ValueTypeString),
+		CustomKey("plan", dynamicquery.ValueTypeString),
+		CustomKey("retries", dynamicquery.ValueTypeInt64),
+		CustomKey("coupon", dynamicquery.ValueTypeString),
 	}
 
 	tests := []struct {
 		name       string
-		operator   LogicalOperator
-		conditions []Condition
+		operator   dynamicquery.LogicalOperator
+		conditions []dynamicquery.Condition
 		want       string
 		wantArgs   int
 	}{
 		{
 			name:     "and of two positives",
-			operator: LogicalAnd,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorIn, "pro"),
-				customCondition("custom.retries", OperatorGt, "9"),
+			operator: dynamicquery.LogicalAnd,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+				customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 			},
 			want:     "span_id in (" + customGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 and countIf(key = ? and type = ? and toInt64OrNull(value) > ?) > 0)",
 			wantArgs: 11,
 		},
 		{
 			name:     "and of a positive and a negative",
-			operator: LogicalAnd,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorIn, "pro"),
-				customCondition("custom.coupon", OperatorNotIn, "WELCOME"),
+			operator: dynamicquery.LogicalAnd,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+				customCondition("custom.coupon", dynamicquery.OperatorNotIn, "WELCOME"),
 			},
 			want:     "span_id in (" + customGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 and countIf(key = ? and type = ? and value in ?) = 0)",
 			wantArgs: 11,
 		},
 		{
 			name:     "and of a positive and is_not_set drops the type from the presence term",
-			operator: LogicalAnd,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorIn, "pro"),
-				customCondition("custom.coupon", OperatorIsNotSet),
+			operator: dynamicquery.LogicalAnd,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+				customCondition("custom.coupon", dynamicquery.OperatorIsNotSet),
 			},
 			want:     "span_id in (" + customGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 and countIf(key = ?) = 0)",
 			wantArgs: 9,
 		},
 		{
 			name:     "and of negatives only excludes the ids with an offending row",
-			operator: LogicalAnd,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorNotIn, "pro"),
-				customCondition("custom.coupon", OperatorIsNotSet),
+			operator: dynamicquery.LogicalAnd,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorNotIn, "pro"),
+				customCondition("custom.coupon", dynamicquery.OperatorIsNotSet),
 			},
 			want:     "span_id not in (" + customGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 or countIf(key = ?) > 0)",
 			wantArgs: 9,
 		},
 		{
 			name:     "or of two positives",
-			operator: LogicalOr,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorIn, "pro"),
-				customCondition("custom.retries", OperatorGt, "9"),
+			operator: dynamicquery.LogicalOr,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+				customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 			},
 			want:     "span_id in (" + customGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 or countIf(key = ? and type = ? and toInt64OrNull(value) > ?) > 0)",
 			wantArgs: 11,
 		},
 		{
 			name:     "or with a negative keeps the negative's own subquery",
-			operator: LogicalOr,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorIn, "pro"),
-				customCondition("custom.coupon", OperatorIsNotSet),
+			operator: dynamicquery.LogicalOr,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+				customCondition("custom.coupon", dynamicquery.OperatorIsNotSet),
 			},
 			want:     "span_id in (" + customSubqueryScope + " and value in ?) or span_id not in (" + customPresenceScope + ")",
 			wantArgs: 12,
 		},
 		{
 			name:     "or of two positives and a negative joins the shared scan to the negative's subquery",
-			operator: LogicalOr,
-			conditions: []Condition{
-				customCondition("custom.plan", OperatorIn, "pro"),
-				customCondition("custom.retries", OperatorGt, "9"),
-				customCondition("custom.coupon", OperatorIsNotSet),
+			operator: dynamicquery.LogicalOr,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+				customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
+				customCondition("custom.coupon", dynamicquery.OperatorIsNotSet),
 			},
 			want:     "span_id in (" + customGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 or countIf(key = ? and type = ? and toInt64OrNull(value) > ?) > 0) or span_id not in (" + customPresenceScope + ")",
 			wantArgs: 16,
 		},
 		{
 			name:     "the same key twice makes two independent terms",
-			operator: LogicalAnd,
-			conditions: []Condition{
-				customCondition("custom.retries", OperatorGt, "5"),
-				customCondition("custom.retries", OperatorLt, "10"),
+			operator: dynamicquery.LogicalAnd,
+			conditions: []dynamicquery.Condition{
+				customCondition("custom.retries", dynamicquery.OperatorGt, "5"),
+				customCondition("custom.retries", dynamicquery.OperatorLt, "10"),
 			},
 			want:     "span_id in (" + customGroupedScope + "countIf(key = ? and type = ? and toInt64OrNull(value) > ?) > 0 and countIf(key = ? and type = ? and toInt64OrNull(value) < ?) > 0)",
 			wantArgs: 11,
 		},
 		{
 			name:       "a lone condition compares its rows directly",
-			operator:   LogicalAnd,
-			conditions: []Condition{customCondition("custom.plan", OperatorIn, "pro")},
+			operator:   dynamicquery.LogicalAnd,
+			conditions: []dynamicquery.Condition{customCondition("custom.plan", dynamicquery.OperatorIn, "pro")},
 			want:       "span_id in (" + customSubqueryScope + " and value in ?)",
 			wantArgs:   7,
 		},
@@ -528,10 +492,10 @@ func TestBindCustomGroupCollapsesSiblingsIntoOneScan(t *testing.T) {
 }
 
 func TestBindCustomGroupBindsScopeThenKeysThenTerms(t *testing.T) {
-	keys := []Key{CustomKey("plan", ValueTypeString), CustomKey("retries", ValueTypeInt64)}
-	_, args := bindCustomGroup(t, keys, LogicalAnd, []Condition{
-		customCondition("custom.plan", OperatorIn, "pro"),
-		customCondition("custom.retries", OperatorGt, "9"),
+	keys := []Key{CustomKey("plan", dynamicquery.ValueTypeString), CustomKey("retries", dynamicquery.ValueTypeInt64)}
+	_, args := bindCustomGroup(t, keys, dynamicquery.LogicalAnd, []dynamicquery.Condition{
+		customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+		customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 	})
 
 	rawNames, ok := args[4].([]string)
@@ -550,10 +514,10 @@ func TestBindCustomGroupBindsScopeThenKeysThenTerms(t *testing.T) {
 }
 
 func TestBindCustomGroupDedupesTheKeyList(t *testing.T) {
-	keys := []Key{CustomKey("retries", ValueTypeInt64)}
-	_, args := bindCustomGroup(t, keys, LogicalAnd, []Condition{
-		customCondition("custom.retries", OperatorGt, "5"),
-		customCondition("custom.retries", OperatorLt, "10"),
+	keys := []Key{CustomKey("retries", dynamicquery.ValueTypeInt64)}
+	_, args := bindCustomGroup(t, keys, dynamicquery.LogicalAnd, []dynamicquery.Condition{
+		customCondition("custom.retries", dynamicquery.OperatorGt, "5"),
+		customCondition("custom.retries", dynamicquery.OperatorLt, "10"),
 	})
 
 	rawNames, ok := args[4].([]string)
@@ -572,12 +536,12 @@ const bugReportCustomGroupedScope = "select event_id from user_def_attrs where t
 // event kinds.
 func TestBindBugReportCustomKeyScopesToBugReportRows(t *testing.T) {
 	keys := []Key{
-		CustomKey("plan", ValueTypeString),
-		CustomKey("retries", ValueTypeInt64),
+		CustomKey("plan", dynamicquery.ValueTypeString),
+		CustomKey("retries", dynamicquery.ValueTypeInt64),
 	}
 	binding := bindCustomKeys(BugReportsEntity, testCustomKeyScope(), keys)
 
-	bind := func(t *testing.T, operator LogicalOperator, conditions []Condition) string {
+	bind := func(t *testing.T, operator dynamicquery.LogicalOperator, conditions []dynamicquery.Condition) string {
 		t.Helper()
 		stmt, err := binding(operator, conditions)
 		if err != nil {
@@ -588,7 +552,7 @@ func TestBindBugReportCustomKeyScopesToBugReportRows(t *testing.T) {
 	}
 
 	t.Run("a lone condition", func(t *testing.T) {
-		got := bind(t, LogicalAnd, []Condition{customCondition("custom.plan", OperatorIn, "pro")})
+		got := bind(t, dynamicquery.LogicalAnd, []dynamicquery.Condition{customCondition("custom.plan", dynamicquery.OperatorIn, "pro")})
 		want := "event_id in (" + bugReportCustomSubqueryScope + " and value in ?)"
 		if got != want {
 			t.Errorf("\n got %s\nwant %s", got, want)
@@ -596,9 +560,9 @@ func TestBindBugReportCustomKeyScopesToBugReportRows(t *testing.T) {
 	})
 
 	t.Run("a grouped scan", func(t *testing.T) {
-		got := bind(t, LogicalAnd, []Condition{
-			customCondition("custom.plan", OperatorIn, "pro"),
-			customCondition("custom.retries", OperatorGt, "9"),
+		got := bind(t, dynamicquery.LogicalAnd, []dynamicquery.Condition{
+			customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+			customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 		})
 		want := "event_id in (" + bugReportCustomGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 and countIf(key = ? and type = ? and toInt64OrNull(value) > ?) > 0)"
 		if got != want {
@@ -613,12 +577,12 @@ const errorsCustomGroupedScope = "select event_id from user_def_attrs where team
 
 func TestBindErrorsCustomKeyMatchesTheEventIDColumn(t *testing.T) {
 	keys := []Key{
-		CustomKey("plan", ValueTypeString),
-		CustomKey("retries", ValueTypeInt64),
+		CustomKey("plan", dynamicquery.ValueTypeString),
+		CustomKey("retries", dynamicquery.ValueTypeInt64),
 	}
 	binding := bindCustomKeys(ErrorsEntity, testCustomKeyScope(), keys)
 
-	bind := func(t *testing.T, operator LogicalOperator, conditions []Condition) string {
+	bind := func(t *testing.T, operator dynamicquery.LogicalOperator, conditions []dynamicquery.Condition) string {
 		t.Helper()
 		stmt, err := binding(operator, conditions)
 		if err != nil {
@@ -629,7 +593,7 @@ func TestBindErrorsCustomKeyMatchesTheEventIDColumn(t *testing.T) {
 	}
 
 	t.Run("a lone condition", func(t *testing.T) {
-		got := bind(t, LogicalAnd, []Condition{customCondition("custom.plan", OperatorIn, "pro")})
+		got := bind(t, dynamicquery.LogicalAnd, []dynamicquery.Condition{customCondition("custom.plan", dynamicquery.OperatorIn, "pro")})
 		want := "id in (" + errorsCustomSubqueryScope + " and value in ?)"
 		if got != want {
 			t.Errorf("\n got %s\nwant %s", got, want)
@@ -637,9 +601,9 @@ func TestBindErrorsCustomKeyMatchesTheEventIDColumn(t *testing.T) {
 	})
 
 	t.Run("a grouped scan", func(t *testing.T) {
-		got := bind(t, LogicalAnd, []Condition{
-			customCondition("custom.plan", OperatorIn, "pro"),
-			customCondition("custom.retries", OperatorGt, "9"),
+		got := bind(t, dynamicquery.LogicalAnd, []dynamicquery.Condition{
+			customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+			customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 		})
 		want := "id in (" + errorsCustomGroupedScope + "countIf(key = ? and type = ? and value in ?) > 0 and countIf(key = ? and type = ? and toInt64OrNull(value) > ?) > 0)"
 		if got != want {
@@ -648,7 +612,7 @@ func TestBindErrorsCustomKeyMatchesTheEventIDColumn(t *testing.T) {
 	})
 
 	t.Run("a negation excludes the ids it matches", func(t *testing.T) {
-		got := bind(t, LogicalAnd, []Condition{customCondition("custom.plan", OperatorNotIn, "pro")})
+		got := bind(t, dynamicquery.LogicalAnd, []dynamicquery.Condition{customCondition("custom.plan", dynamicquery.OperatorNotIn, "pro")})
 		want := "id not in (" + errorsCustomSubqueryScope + " and value in ?)"
 		if got != want {
 			t.Errorf("\n got %s\nwant %s", got, want)
@@ -665,54 +629,54 @@ func TestCollectRootVersionConditions(t *testing.T) {
 	}
 
 	t.Run("a root leaf's in-list", func(t *testing.T) {
-		names, codes := collectRootVersionConditions(leafExprTree("version_name", OperatorIn, "v1", "v2"))
+		names, codes := collectRootVersionConditions(leafExprTree("version_name", dynamicquery.OperatorIn, "v1", "v2"))
 		assertLists(t, "names", names, [][]string{{"v1", "v2"}})
 		assertLists(t, "codes", codes, nil)
 	})
 
 	t.Run("direct children of a root and-group", func(t *testing.T) {
-		names, codes := collectRootVersionConditions(&ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("version_name", OperatorIn, "v1"),
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			*leafExprTree("version_code", OperatorIn, "7"),
+		names, codes := collectRootVersionConditions(&dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			*leafExprTree("version_name", dynamicquery.OperatorIn, "v1"),
+			*leafExprTree("custom.plan", dynamicquery.OperatorIn, "pro"),
+			*leafExprTree("version_code", dynamicquery.OperatorIn, "7"),
 		}})
 		assertLists(t, "names", names, [][]string{{"v1"}})
 		assertLists(t, "codes", codes, [][]string{{"7"}})
 	})
 
 	t.Run("each condition keeps its own list", func(t *testing.T) {
-		names, _ := collectRootVersionConditions(&ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("version_name", OperatorIn, "v1"),
-			*leafExprTree("version_name", OperatorIn, "v2", "v3"),
+		names, _ := collectRootVersionConditions(&dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			*leafExprTree("version_name", dynamicquery.OperatorIn, "v1"),
+			*leafExprTree("version_name", dynamicquery.OperatorIn, "v2", "v3"),
 		}})
 		assertLists(t, "names", names, [][]string{{"v1"}, {"v2", "v3"}})
 	})
 
 	t.Run("an or root bounds nothing", func(t *testing.T) {
-		names, codes := collectRootVersionConditions(&ExprTree{LogicalOperator: LogicalOr, Children: []ExprTree{
-			*leafExprTree("version_name", OperatorIn, "v1"),
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
+		names, codes := collectRootVersionConditions(&dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			*leafExprTree("version_name", dynamicquery.OperatorIn, "v1"),
+			*leafExprTree("custom.plan", dynamicquery.OperatorIn, "pro"),
 		}})
 		assertLists(t, "names", names, nil)
 		assertLists(t, "codes", codes, nil)
 	})
 
 	t.Run("not_in bounds nothing", func(t *testing.T) {
-		names, _ := collectRootVersionConditions(leafExprTree("version_name", OperatorNotIn, "v1"))
+		names, _ := collectRootVersionConditions(leafExprTree("version_name", dynamicquery.OperatorNotIn, "v1"))
 		assertLists(t, "names", names, nil)
 	})
 
 	t.Run("contains bounds nothing", func(t *testing.T) {
-		names, _ := collectRootVersionConditions(leafExprTree("version_name", OperatorContains, "v"))
+		names, _ := collectRootVersionConditions(leafExprTree("version_name", dynamicquery.OperatorContains, "v"))
 		assertLists(t, "names", names, nil)
 	})
 
 	t.Run("a nested group's condition is not collected", func(t *testing.T) {
-		names, _ := collectRootVersionConditions(&ExprTree{LogicalOperator: LogicalAnd, Children: []ExprTree{
-			*leafExprTree("custom.plan", OperatorIn, "pro"),
-			{LogicalOperator: LogicalOr, Children: []ExprTree{
-				*leafExprTree("version_name", OperatorIn, "v1"),
-				*leafExprTree("custom.retries", OperatorGt, "9"),
+		names, _ := collectRootVersionConditions(&dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			*leafExprTree("custom.plan", dynamicquery.OperatorIn, "pro"),
+			{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+				*leafExprTree("version_name", dynamicquery.OperatorIn, "v1"),
+				*leafExprTree("custom.retries", dynamicquery.OperatorGt, "9"),
 			}},
 		}})
 		assertLists(t, "names", names, nil)
@@ -726,10 +690,10 @@ func TestCollectRootVersionConditions(t *testing.T) {
 }
 
 func TestBindCustomGroupAppendsRootVersionConditionsToTheScan(t *testing.T) {
-	keys := []Key{CustomKey("plan", ValueTypeString), CustomKey("retries", ValueTypeInt64)}
-	twoConditions := []Condition{
-		customCondition("custom.plan", OperatorIn, "pro"),
-		customCondition("custom.retries", OperatorGt, "9"),
+	keys := []Key{CustomKey("plan", dynamicquery.ValueTypeString), CustomKey("retries", dynamicquery.ValueTypeInt64)}
+	twoConditions := []dynamicquery.Condition{
+		customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+		customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 	}
 
 	const scan = "select span_id from span_user_def_attrs where team_id = toUUID(?) and app_id = toUUID(?) and timestamp >= ? and timestamp <= ?"
@@ -739,7 +703,7 @@ func TestBindCustomGroupAppendsRootVersionConditionsToTheScan(t *testing.T) {
 		name         string
 		versionNames [][]string
 		versionCodes [][]string
-		conditions   []Condition
+		conditions   []dynamicquery.Condition
 		want         string
 		wantArgs     int
 	}{
@@ -753,7 +717,7 @@ func TestBindCustomGroupAppendsRootVersionConditionsToTheScan(t *testing.T) {
 		{
 			name:         "version names narrow a lone condition's scan",
 			versionNames: [][]string{{"v1"}},
-			conditions:   []Condition{customCondition("custom.plan", OperatorIn, "pro")},
+			conditions:   []dynamicquery.Condition{customCondition("custom.plan", dynamicquery.OperatorIn, "pro")},
 			want:         "span_id in (" + scan + " and tupleElement(app_version, 1) in ? and key = ? and type = ? and value in ?)",
 			wantArgs:     8,
 		},
@@ -787,7 +751,7 @@ func TestBindCustomGroupAppendsRootVersionConditionsToTheScan(t *testing.T) {
 			scope.VersionNames = test.versionNames
 			scope.VersionCodes = test.versionCodes
 
-			got, args := bindCustomGroupInScope(t, scope, keys, LogicalAnd, test.conditions)
+			got, args := bindCustomGroupInScope(t, scope, keys, dynamicquery.LogicalAnd, test.conditions)
 			if got != test.want {
 				t.Errorf("\n got %s\nwant %s", got, test.want)
 			}
@@ -802,11 +766,11 @@ func TestBindCustomGroupBindsVersionArgsAfterTheTimeRange(t *testing.T) {
 	scope := testCustomKeyScope()
 	scope.VersionNames = [][]string{{"v1"}}
 	scope.VersionCodes = [][]string{{"7"}}
-	keys := []Key{CustomKey("plan", ValueTypeString), CustomKey("retries", ValueTypeInt64)}
+	keys := []Key{CustomKey("plan", dynamicquery.ValueTypeString), CustomKey("retries", dynamicquery.ValueTypeInt64)}
 
-	_, args := bindCustomGroupInScope(t, scope, keys, LogicalAnd, []Condition{
-		customCondition("custom.plan", OperatorIn, "pro"),
-		customCondition("custom.retries", OperatorGt, "9"),
+	_, args := bindCustomGroupInScope(t, scope, keys, dynamicquery.LogicalAnd, []dynamicquery.Condition{
+		customCondition("custom.plan", dynamicquery.OperatorIn, "pro"),
+		customCondition("custom.retries", dynamicquery.OperatorGt, "9"),
 	})
 
 	if names, ok := args[4].([]string); !ok || !slices.Equal(names, []string{"v1"}) {

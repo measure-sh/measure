@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"testing"
@@ -100,5 +100,27 @@ func TestIsGroup(t *testing.T) {
 	leaf := &ExprTree{Condition: &Condition{KeyName: "a", Operator: OperatorIsSet}}
 	if leaf.IsGroup() {
 		t.Error("want a leaf")
+	}
+}
+
+func TestConditionValueErrorsTellTheUserWhatToWrite(t *testing.T) {
+	tests := []struct {
+		name string
+		read func() error
+		want string
+	}{
+		{"number", func() error { _, err := leafExprTree("duration", OperatorGt, "x").Condition.FloatValue(); return err }, `Key "duration" takes a number, got "x"`},
+		{"time", func() error {
+			_, err := leafExprTree("uploaded_at", OperatorBefore, "2026-08-08").Condition.TimeValue()
+			return err
+		}, `Key "uploaded_at" takes a time written as 2006-01-02T15:04:05Z07:00, got "2026-08-08"`},
+		{"bool", func() error { _, err := leafExprTree("is_debug", OperatorEq, "yes").Condition.BoolValue(); return err }, `Key "is_debug" takes true or false, got "yes"`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.read(); err == nil || err.Error() != test.want {
+				t.Errorf("want %q, got %v", test.want, err)
+			}
+		})
 	}
 }

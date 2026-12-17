@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
+
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/google/uuid"
 )
@@ -55,148 +57,148 @@ func TestSuggestionSQL(t *testing.T) {
 			name: "spans fixed key values read the span_filters rollup by month",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(SpansEntity.Keys)
-				_, _ = SpansEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["device_name"], ValueRequest{Search: "Ph%one_x"})
+				_, _ = SpansEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["device_name"].Field, dynamicquery.ValueRequest{Search: "Ph%one_x"})
 			},
 			wantSQL: "SELECT device_name as suggested_value, max(end_of_month) as recency" +
 				" FROM span_filters" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND device_name <> '' AND device_name ilike ?" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, `%Ph\%one\_x%`, DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, `%Ph\%one\_x%`, dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "spans patch id values read the column as text and leave out the nil uuid",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(SpansEntity.Keys)
-				_, _ = SpansEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["patch_id"], ValueRequest{})
+				_, _ = SpansEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["patch_id"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT toString(patch_id) as suggested_value, max(end_of_month) as recency" +
 				" FROM span_filters" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND toString(patch_id) <> ?" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, uuid.Nil.String(), DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, uuid.Nil.String(), dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "bug report fixed key values read the bug_reports table by timestamp",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(BugReportsEntity.Keys)
-				_, _ = BugReportsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["device_name"], ValueRequest{})
+				_, _ = BugReportsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["device_name"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT device_name as suggested_value, max(timestamp) as recency" +
 				" FROM bug_reports" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND timestamp >= ? AND device_name <> ''" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, windowStart{}, DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, windowStart{}, dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "bug report patch id values read the column as text and leave out the nil uuid",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(BugReportsEntity.Keys)
-				_, _ = BugReportsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["patch_id"], ValueRequest{})
+				_, _ = BugReportsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["patch_id"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT toString(patch_id) as suggested_value, max(timestamp) as recency" +
 				" FROM bug_reports" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND timestamp >= ? AND toString(patch_id) <> ?" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, windowStart{}, uuid.Nil.String(), DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, windowStart{}, uuid.Nil.String(), dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "journey fixed key values read the app_filters rollup by month",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(JourneysEntity.Keys)
-				_, _ = JourneysEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["version_name"], ValueRequest{Search: "1.2"})
+				_, _ = JourneysEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["version_name"].Field, dynamicquery.ValueRequest{Search: "1.2"})
 			},
 			wantSQL: "SELECT tupleElement(app_version, 1) as suggested_value, max(end_of_month) as recency" +
 				" FROM app_filters" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND tupleElement(app_version, 1) <> '' AND tupleElement(app_version, 1) ilike ?" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, "%1.2%", DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, "%1.2%", dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "journey version code values read the second tuple element",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(JourneysEntity.Keys)
-				_, _ = JourneysEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["version_code"], ValueRequest{})
+				_, _ = JourneysEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["version_code"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT tupleElement(app_version, 2) as suggested_value, max(end_of_month) as recency" +
 				" FROM app_filters" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND tupleElement(app_version, 2) <> ''" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "session fixed key values read the app_filters rollup by month",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(SessionsEntity.Keys)
-				_, _ = SessionsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["device_name"], ValueRequest{})
+				_, _ = SessionsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["device_name"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT device_name as suggested_value, max(end_of_month) as recency" +
 				" FROM app_filters" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND device_name <> ''" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "session user id values read the sessions table, one row per id",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(SessionsEntity.Keys)
-				_, _ = SessionsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["user_id"], ValueRequest{Search: "ana"})
+				_, _ = SessionsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["user_id"].Field, dynamicquery.ValueRequest{Search: "ana"})
 			},
 			wantSQL: "SELECT array_value as suggested_value, max(first_event_timestamp) as recency" +
 				" FROM sessions ARRAY JOIN user_ids AS array_value" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND first_event_timestamp >= ? AND array_value <> '' AND array_value ilike ?" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, windowStart{}, "%ana%", DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, windowStart{}, "%ana%", dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "error user id values read the error events only",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(ErrorsEntity.Keys)
-				_, _ = ErrorsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["user_id"], ValueRequest{})
+				_, _ = ErrorsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["user_id"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT `attribute.user_id` as suggested_value, max(timestamp) as recency" +
 				" FROM events" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND timestamp >= ? AND type in ('exception', 'anr', 'app_hang') AND `attribute.user_id` <> ''" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, windowStart{}, DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, windowStart{}, dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "error fixed key values read the app_filters rollup by month",
 			run: func(recorder *sqlRecorder) {
 				byName := IndexKeysByName(ErrorsEntity.Keys)
-				_, _ = ErrorsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, byName["device_name"], ValueRequest{})
+				_, _ = ErrorsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, byName["device_name"].Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT device_name as suggested_value, max(end_of_month) as recency" +
 				" FROM app_filters" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND device_name <> ''" +
 				" GROUP BY suggested_value ORDER BY recency desc, suggested_value LIMIT ?",
-			wantArgs: []any{teamID, appID, DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "error custom key values leave out the bug report rows",
 			run: func(recorder *sqlRecorder) {
-				_, _ = ErrorsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, CustomKey("plan", ValueTypeString), ValueRequest{})
+				_, _ = ErrorsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, CustomKey("plan", dynamicquery.ValueTypeString).Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT value, max(timestamp) as recency" +
 				" FROM user_def_attrs" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND timestamp >= ? AND bug_report = false AND key = ? AND type = ? AND value <> ''" +
 				" GROUP BY value ORDER BY recency desc, value LIMIT ?",
-			wantArgs: []any{teamID, appID, windowStart{}, "plan", "string", DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, windowStart{}, "plan", "string", dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "span custom key values read span_user_def_attrs by key and type",
 			run: func(recorder *sqlRecorder) {
-				_, _ = SpansEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, CustomKey("plan", ValueTypeString), ValueRequest{})
+				_, _ = SpansEntity.SuggestValues(ctx, nil, recorder, teamID, appID, CustomKey("plan", dynamicquery.ValueTypeString).Field, dynamicquery.ValueRequest{})
 			},
 			wantSQL: "SELECT value, max(timestamp) as recency" +
 				" FROM span_user_def_attrs" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND timestamp >= ? AND key = ? AND type = ? AND value <> ''" +
 				" GROUP BY value ORDER BY recency desc, value LIMIT ?",
-			wantArgs: []any{teamID, appID, windowStart{}, "plan", "string", DefaultValueLimit + 1},
+			wantArgs: []any{teamID, appID, windowStart{}, "plan", "string", dynamicquery.DefaultValueLimit + 1},
 		},
 		{
 			name: "bug report custom key values keep to the rows flagged bug_report",
 			run: func(recorder *sqlRecorder) {
-				_, _ = BugReportsEntity.SuggestKeyValues(ctx, nil, recorder, teamID, appID, CustomKey("plan", ValueTypeString), ValueRequest{Search: "fr", Limit: 3})
+				_, _ = BugReportsEntity.SuggestValues(ctx, nil, recorder, teamID, appID, CustomKey("plan", dynamicquery.ValueTypeString).Field, dynamicquery.ValueRequest{Search: "fr", Limit: 3})
 			},
 			wantSQL: "SELECT value, max(timestamp) as recency" +
 				" FROM user_def_attrs" +
@@ -207,40 +209,40 @@ func TestSuggestionSQL(t *testing.T) {
 		{
 			name: "the span custom key listing skips the skip indexes",
 			run: func(recorder *sqlRecorder) {
-				_, _, _ = SpansEntity.CustomKeySource.fetchKeys(ctx, recorder, teamID, appID, "", CustomKeyLimit)
+				_, _, _ = SpansEntity.CustomKeySource.FetchFields(ctx, recorder, teamID, appID, "", dynamicquery.CustomKeyLimit)
 			},
 			wantSQL: "SELECT key, argMax(type, timestamp) as type" +
 				" FROM span_user_def_attrs" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?)" +
 				" GROUP BY key ORDER BY key LIMIT ? settings use_skip_indexes = 0",
-			wantArgs: []any{teamID, appID, CustomKeyLimit + 1},
+			wantArgs: []any{teamID, appID, dynamicquery.CustomKeyLimit + 1},
 		},
 		{
 			name: "custom key search filters attribute names before applying the limit",
 			run: func(recorder *sqlRecorder) {
-				_, _, _ = SpansEntity.CustomKeySource.fetchKeys(ctx, recorder, teamID, appID, "pl", CustomKeyLimit)
+				_, _, _ = SpansEntity.CustomKeySource.FetchFields(ctx, recorder, teamID, appID, "pl", dynamicquery.CustomKeyLimit)
 			},
 			wantSQL: "SELECT key, argMax(type, timestamp) as type" +
 				" FROM span_user_def_attrs" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND key ilike ?" +
 				" GROUP BY key ORDER BY key LIMIT ? settings use_skip_indexes = 0",
-			wantArgs: []any{teamID, appID, "%pl%", CustomKeyLimit + 1},
+			wantArgs: []any{teamID, appID, "%pl%", dynamicquery.CustomKeyLimit + 1},
 		},
 		{
 			name: "the bug report custom key listing keeps to the rows flagged bug_report",
 			run: func(recorder *sqlRecorder) {
-				_, _, _ = BugReportsEntity.CustomKeySource.fetchKeys(ctx, recorder, teamID, appID, "", CustomKeyLimit)
+				_, _, _ = BugReportsEntity.CustomKeySource.FetchFields(ctx, recorder, teamID, appID, "", dynamicquery.CustomKeyLimit)
 			},
 			wantSQL: "SELECT key, argMax(type, timestamp) as type" +
 				" FROM user_def_attrs" +
 				" WHERE team_id = toUUID(?) AND app_id = toUUID(?) AND bug_report = true" +
 				" GROUP BY key ORDER BY key LIMIT ? settings use_skip_indexes = 0",
-			wantArgs: []any{teamID, appID, CustomKeyLimit + 1},
+			wantArgs: []any{teamID, appID, dynamicquery.CustomKeyLimit + 1},
 		},
 		{
 			name: "span custom keys resolve by name without a limit or settings",
 			run: func(recorder *sqlRecorder) {
-				_, _ = SpansEntity.CustomKeySource.fetchKeysByName(ctx, recorder, teamID, appID, []string{"plan", "retries"})
+				_, _ = SpansEntity.CustomKeySource.FetchFieldsByName(ctx, recorder, teamID, appID, []string{"plan", "retries"})
 			},
 			wantSQL: "SELECT key, argMax(type, timestamp) as type" +
 				" FROM span_user_def_attrs" +
@@ -251,7 +253,7 @@ func TestSuggestionSQL(t *testing.T) {
 		{
 			name: "bug report custom keys resolve by name behind the bug_report flag",
 			run: func(recorder *sqlRecorder) {
-				_, _ = BugReportsEntity.CustomKeySource.fetchKeysByName(ctx, recorder, teamID, appID, []string{"plan"})
+				_, _ = BugReportsEntity.CustomKeySource.FetchFieldsByName(ctx, recorder, teamID, appID, []string{"plan"})
 			},
 			wantSQL: "SELECT key, argMax(type, timestamp) as type" +
 				" FROM user_def_attrs" +

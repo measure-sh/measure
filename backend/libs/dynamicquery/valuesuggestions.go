@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"context"
@@ -15,24 +15,24 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
-// valueSource says where an entity's fixed keys read their value
+// ValueSource says where a subject's fixed fields read their value
 // suggestions from.
-type valueSource struct {
-	table   string
-	columns *Columns
+type ValueSource struct {
+	Table   string
+	Columns *Columns
 
 	// The aggregate that dates a value, for most-recently-seen-first order.
-	recencyExpr string
+	RecencyExpr string
 
 	// The row timestamp a raw table is windowed on. A rollup small enough to
 	// read whole leaves it empty.
-	timeColumn string
+	TimeColumn string
 
-	// extraScope is an extra boolean SQL clause for tables holding more than
-	// the entity's rows. The events table holds every event type of event, so the
-	// errors entity reads user ids from it with type in ('exception', 'anr').
-	// Empty when every row belongs to the entity.
-	extraScope string
+	// ExtraScope is an extra boolean SQL clause for tables holding more than
+	// the subject's rows. The events table holds every type of event, so the
+	// errors filter reads user ids from it with type in ('exception', 'anr').
+	// Empty when every row belongs to the subject.
+	ExtraScope string
 }
 
 // A suggestion is only a shortcut for typing a value, so a raw table is read
@@ -46,9 +46,9 @@ func suggestionWindowStart() time.Time {
 	return time.Now().Add(-30 * 24 * time.Hour).Truncate(time.Hour)
 }
 
-// SuggestKeyValues lists what one key can be set to, narrowed by what has
+// SuggestValues lists what one field can be set to, narrowed by what has
 // been typed.
-func (e Entity) SuggestKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool driver.Conn, teamID, appID uuid.UUID, key Key, valueRequest ValueRequest) (ValueList, error) {
+func (s Source) SuggestValues(ctx context.Context, pgPool *pgxpool.Pool, chPool driver.Conn, teamID, appID uuid.UUID, key Field, valueRequest ValueRequest) (ValueList, error) {
 	if len(key.EnumValues) > 0 {
 		return narrowEnumValues(key, valueRequest), nil
 	}
@@ -57,22 +57,22 @@ func (e Entity) SuggestKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPo
 		return ValueList{}, fmt.Errorf("Key %q takes typed-in values only", key.Name)
 	}
 
-	if e.CustomKeySource != nil && strings.HasPrefix(key.Name, CustomKeyPrefix) {
-		return e.CustomKeySource.suggestValues(ctx, chPool, teamID, appID, key, valueRequest)
+	if s.CustomKeySource != nil && strings.HasPrefix(key.Name, CustomKeyPrefix) {
+		return s.CustomKeySource.SuggestValues(ctx, chPool, teamID, appID, key, valueRequest)
 	}
 
-	return suggestFixedKeyValues(ctx, pgPool, chPool, teamID, appID, e.ValueSources, key, valueRequest)
+	return suggestFixedKeyValues(ctx, pgPool, chPool, teamID, appID, s.ValueSources, key, valueRequest)
 }
 
-// An entity has several sources when a rollup answers most of its keys and
+// A subject has several sources when a rollup answers most of its fields and
 // a few exist only on its own table; the first source that has the key
 // answers it.
-func suggestFixedKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool driver.Conn, teamID, appID uuid.UUID, sources []valueSource, key Key, valueRequest ValueRequest) (valueList ValueList, err error) {
-	var source valueSource
-	var col column
+func suggestFixedKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool driver.Conn, teamID, appID uuid.UUID, sources []ValueSource, key Field, valueRequest ValueRequest) (valueList ValueList, err error) {
+	var source ValueSource
+	var col Column
 	var ok bool
 	for _, candidate := range sources {
-		if col, ok = candidate.columns.byKey[key.Name]; ok {
+		if col, ok = candidate.Columns.ByKey[key.Name]; ok {
 			source = candidate
 			break
 		}
@@ -83,7 +83,7 @@ func suggestFixedKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool dri
 
 	limit := valueRequest.effectiveLimit()
 
-	ctx, span := startReadSpan(ctx, "filter.values", source.table, teamID, appID,
+	ctx, span := startReadSpan(ctx, "filter.values", source.Table, teamID, appID,
 		attribute.String("filter.key", key.Name),
 		attribute.Int("filter.limit", limit),
 		attribute.Bool("filter.search", valueRequest.Search != ""))
@@ -96,10 +96,10 @@ func suggestFixedKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool dri
 	// Each element of an array column is suggested on its own. The elements
 	// are expanded with ARRAY JOIN because ClickHouse refuses to cache a
 	// query that calls arrayJoin.
-	from := source.table
-	valueExpr := col.expr
-	if col.kind == columnTextArray || col.kind == columnUUIDArray {
-		from += " ARRAY JOIN " + col.expr + " AS array_value"
+	from := source.Table
+	valueExpr := col.Expr
+	if col.Kind == ColumnTextArray || col.Kind == ColumnUUIDArray {
+		from += " ARRAY JOIN " + col.Expr + " AS array_value"
 		valueExpr = "array_value"
 	}
 
@@ -108,33 +108,33 @@ func suggestFixedKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool dri
 	// search and the returned values are strings.
 	unsetTest := valueExpr + " <> ''"
 	var unsetArgs []any
-	if col.kind == columnUUID || col.kind == columnUUIDArray {
-		valueExpr = fmt.Sprintf(uuidAsText[source.columns.dialect], valueExpr)
+	if col.Kind == ColumnUUID || col.Kind == ColumnUUIDArray {
+		valueExpr = fmt.Sprintf(uuidAsText[source.Columns.Dialect], valueExpr)
 		unsetTest = valueExpr + " <> ?"
 		unsetArgs = []any{uuid.Nil.String()}
 	}
 
 	var stmt *sqlf.Stmt
-	switch source.columns.dialect {
-	case dialectClickHouse:
+	switch source.Columns.Dialect {
+	case DialectClickHouse:
 		ctx = chquery.WithTeamScope(ctx, teamID)
 		stmt = sqlf.From(from).
 			Where("team_id = toUUID(?)", teamID).
 			Where("app_id = toUUID(?)", appID)
-	case dialectPostgres:
+	case DialectPostgres:
 		stmt = sqlf.PostgreSQL.From(from).
 			Where("app_id = ?", appID)
 	}
 	stmt.
 		Select(valueExpr + " as suggested_value").
-		Select(source.recencyExpr + " as recency")
+		Select(source.RecencyExpr + " as recency")
 
-	if source.timeColumn != "" {
-		stmt.Where(source.timeColumn+" >= ?", suggestionWindowStart())
+	if source.TimeColumn != "" {
+		stmt.Where(source.TimeColumn+" >= ?", suggestionWindowStart())
 	}
 
-	if source.extraScope != "" {
-		stmt.Where(source.extraScope)
+	if source.ExtraScope != "" {
+		stmt.Where(source.ExtraScope)
 	}
 
 	// Ties are ordered alphabetically.
@@ -151,15 +151,15 @@ func suggestFixedKeyValues(ctx context.Context, pgPool *pgxpool.Pool, chPool dri
 	}
 
 	var rows suggestedValueRows
-	switch source.columns.dialect {
-	case dialectClickHouse:
+	switch source.Columns.Dialect {
+	case DialectClickHouse:
 		chRows, err := chPool.Query(ctx, stmt.String(), stmt.Args()...)
 		if err != nil {
 			return ValueList{}, fmt.Errorf("Failed to read the values of key %q: %w", key.Name, err)
 		}
 		defer chRows.Close()
 		rows = chRows
-	case dialectPostgres:
+	case DialectPostgres:
 		pgRows, err := pgPool.Query(ctx, stmt.String(), stmt.Args()...)
 		if err != nil {
 			return ValueList{}, fmt.Errorf("Failed to read the values of key %q: %w", key.Name, err)
@@ -181,7 +181,7 @@ type suggestedValueRows interface {
 
 // The statement asked for one row past the limit, so an extra row means
 // the list is truncated without counting the rest.
-func readSuggestedValues(rows suggestedValueRows, key Key, limit int) (ValueList, error) {
+func readSuggestedValues(rows suggestedValueRows, key Field, limit int) (ValueList, error) {
 	values := []Value{}
 	for rows.Next() {
 		var text string

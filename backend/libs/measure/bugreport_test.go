@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/testinfra"
 
@@ -85,7 +86,7 @@ func newBugReportFixture(t *testing.T) (bugReportFixture, time.Time) {
 	return f, base
 }
 
-func (f bugReportFixture) newFilter(from, to time.Time, exprTree *filter.ExprTree) *filter.Filter {
+func (f bugReportFixture) newFilter(from, to time.Time, exprTree *dynamicquery.ExprTree) *filter.Filter {
 	flt := f.spanFixture.newFilter(from, to, exprTree)
 	flt.Entity = filter.BugReportsEntity
 	return flt
@@ -116,19 +117,19 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("status filter translates names to codes", func(t *testing.T) {
-		exprTree := leaf("bug_report_status", filter.OperatorIn, "open")
+		exprTree := leaf("bug_report_status", dynamicquery.OperatorIn, "open")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want the open report [v1], got %v", got)
 		}
 
-		exprTree = leaf("bug_report_status", filter.OperatorIn, "closed")
+		exprTree = leaf("bug_report_status", dynamicquery.OperatorIn, "closed")
 		got = bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want the closed report [v2], got %v", got)
 		}
 
-		exprTree = leaf("bug_report_status", filter.OperatorIn, "open", "closed")
+		exprTree = leaf("bug_report_status", dynamicquery.OperatorIn, "open", "closed")
 		got = bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 2 {
 			t.Fatalf("want both reports, got %v", got)
@@ -136,7 +137,7 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("version filter", func(t *testing.T) {
-		exprTree := leaf("version_name", filter.OperatorIn, "v1")
+		exprTree := leaf("version_name", dynamicquery.OperatorIn, "v1")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
@@ -144,7 +145,7 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("os name filter reads the version tuple", func(t *testing.T) {
-		exprTree := leaf("os_name", filter.OperatorIn, "iOS")
+		exprTree := leaf("os_name", dynamicquery.OperatorIn, "iOS")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -152,7 +153,7 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("device model filter", func(t *testing.T) {
-		exprTree := leaf("device_model", filter.OperatorIn, "iPhone 15 Pro")
+		exprTree := leaf("device_model", dynamicquery.OperatorIn, "iPhone 15 Pro")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -160,13 +161,13 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("description substring match", func(t *testing.T) {
-		exprTree := leaf("bug_report_description", filter.OperatorContains, "freezes")
+		exprTree := leaf("bug_report_description", dynamicquery.OperatorContains, "freezes")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
 		}
 
-		exprTree = leaf("bug_report_description", filter.OperatorNotContains, "freezes")
+		exprTree = leaf("bug_report_description", dynamicquery.OperatorNotContains, "freezes")
 		got = bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
@@ -174,7 +175,7 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("user id filter", func(t *testing.T) {
-		exprTree := leaf("user_id", filter.OperatorIn, "alice")
+		exprTree := leaf("user_id", dynamicquery.OperatorIn, "alice")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
@@ -182,13 +183,13 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("session id filter binds the uuid column", func(t *testing.T) {
-		exprTree := leaf("session_id", filter.OperatorIn, f.openSessionID.String())
+		exprTree := leaf("session_id", dynamicquery.OperatorIn, f.openSessionID.String())
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
 		}
 
-		exprTree = leaf("session_id", filter.OperatorNotIn, f.openSessionID.String())
+		exprTree = leaf("session_id", dynamicquery.OperatorNotIn, f.openSessionID.String())
 		got = bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -196,9 +197,9 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("or group matches either side", func(t *testing.T) {
-		exprTree := filter.ExprTree{LogicalOperator: filter.LogicalOr, Children: []filter.ExprTree{
-			leaf("user_id", filter.OperatorIn, "alice"),
-			leaf("bug_report_status", filter.OperatorIn, "closed"),
+		exprTree := dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalOr, Children: []dynamicquery.ExprTree{
+			leaf("user_id", dynamicquery.OperatorIn, "alice"),
+			leaf("bug_report_status", dynamicquery.OperatorIn, "closed"),
 		}}
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 2 {
@@ -207,7 +208,7 @@ func TestGetBugReportsWithFilter(t *testing.T) {
 	})
 
 	t.Run("a filter matching nothing", func(t *testing.T) {
-		exprTree := leaf("network_type", filter.OperatorIn, "vpn")
+		exprTree := leaf("network_type", dynamicquery.OperatorIn, "vpn")
 		got := bugReportVersions(t, f.newFilter(from, to, &exprTree), f)
 		if len(got) != 0 {
 			t.Fatalf("want no reports, got %v", got)
@@ -254,7 +255,7 @@ func TestGetBugReportInstancesPlotWithFilter(t *testing.T) {
 	f, base := newBugReportFixture(t)
 	from, to := base.Add(-time.Hour), base.Add(time.Hour)
 
-	plot := func(t *testing.T, exprTree *filter.ExprTree, plotTimeGroup string) map[string]bool {
+	plot := func(t *testing.T, exprTree *dynamicquery.ExprTree, plotTimeGroup string) map[string]bool {
 		t.Helper()
 		flt := f.newFilter(from, to, exprTree)
 		flt.PlotTimeGroup = plotTimeGroup
@@ -269,7 +270,7 @@ func TestGetBugReportInstancesPlotWithFilter(t *testing.T) {
 	})
 
 	t.Run("status filter translates names to codes", func(t *testing.T) {
-		exprTree := leaf("bug_report_status", filter.OperatorIn, "open")
+		exprTree := leaf("bug_report_status", dynamicquery.OperatorIn, "open")
 		got := plot(t, &exprTree, filter.PlotTimeGroupDays)
 		if len(got) != 1 || !got["v1 (1)"] {
 			t.Fatalf("want only v1 (1), got %v", got)
@@ -324,7 +325,7 @@ func TestGetBugReportsWithCustomKeys(t *testing.T) {
 		Key: "plan", Value: "pro", AppVersion: "v2", AppBuild: "2", Timestamp: base.Add(10 * time.Minute),
 	})
 
-	listVersions := func(t *testing.T, exprTree filter.ExprTree) []string {
+	listVersions := func(t *testing.T, exprTree dynamicquery.ExprTree) []string {
 		t.Helper()
 		flt := f.newFilter(from, to, &exprTree)
 		resolveCustomKeys(t, flt)
@@ -332,37 +333,37 @@ func TestGetBugReportsWithCustomKeys(t *testing.T) {
 	}
 
 	t.Run("string value narrows to its report", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.plan", filter.OperatorIn, "free"))
+		got := listVersions(t, leaf("custom.plan", dynamicquery.OperatorIn, "free"))
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
 		}
 	})
 
 	t.Run("a non-bug-report attribute row does not leak in", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.plan", filter.OperatorIn, "pro"))
+		got := listVersions(t, leaf("custom.plan", dynamicquery.OperatorIn, "pro"))
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want only the open report [v1], got %v", got)
 		}
 	})
 
 	t.Run("numbers compare as numbers", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.retries", filter.OperatorGt, "5"))
+		got := listVersions(t, leaf("custom.retries", dynamicquery.OperatorGt, "5"))
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
 		}
 	})
 
 	t.Run("is_not_set matches reports without the attribute", func(t *testing.T) {
-		got := listVersions(t, leaf("custom.retries", filter.OperatorIsNotSet))
+		got := listVersions(t, leaf("custom.retries", dynamicquery.OperatorIsNotSet))
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
 		}
 	})
 
 	t.Run("a custom key beside a built-in key", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro", "free"),
-			leaf("bug_report_status", filter.OperatorIn, "closed"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro", "free"),
+			leaf("bug_report_status", dynamicquery.OperatorIn, "closed"),
 		}})
 		if len(got) != 1 || got[0] != "v2" {
 			t.Fatalf("want [v2], got %v", got)
@@ -370,9 +371,9 @@ func TestGetBugReportsWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("two custom conditions under and share one scan", func(t *testing.T) {
-		got := listVersions(t, filter.ExprTree{LogicalOperator: filter.LogicalAnd, Children: []filter.ExprTree{
-			leaf("custom.plan", filter.OperatorIn, "pro"),
-			leaf("custom.retries", filter.OperatorGt, "5"),
+		got := listVersions(t, dynamicquery.ExprTree{LogicalOperator: dynamicquery.LogicalAnd, Children: []dynamicquery.ExprTree{
+			leaf("custom.plan", dynamicquery.OperatorIn, "pro"),
+			leaf("custom.retries", dynamicquery.OperatorGt, "5"),
 		}})
 		if len(got) != 1 || got[0] != "v1" {
 			t.Fatalf("want [v1], got %v", got)
@@ -380,7 +381,7 @@ func TestGetBugReportsWithCustomKeys(t *testing.T) {
 	})
 
 	t.Run("the plot narrows by the same membership", func(t *testing.T) {
-		exprTree := leaf("custom.plan", filter.OperatorIn, "pro")
+		exprTree := leaf("custom.plan", dynamicquery.OperatorIn, "pro")
 		flt := f.newFilter(from, to, &exprTree)
 		flt.PlotTimeGroup = filter.PlotTimeGroupDays
 		resolveCustomKeys(t, flt)

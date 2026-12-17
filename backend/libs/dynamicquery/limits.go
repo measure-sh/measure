@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 // The sizes a filter must stay within. The byte limit keeps the URL the
 // filter travels in short enough to carry, and the parser refuses a longer

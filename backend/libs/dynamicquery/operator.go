@@ -1,4 +1,4 @@
-package filter
+package dynamicquery
 
 import (
 	"fmt"
@@ -29,7 +29,7 @@ const (
 	OperatorLte Operator = "lte"
 
 	// Presence operators take no values. What counts as unset is the
-	// entity's choice: an empty string for one column, the nil UUID for
+	// column's choice: an empty string for one column, the nil UUID for
 	// another.
 	OperatorIsSet    Operator = "is_set"
 	OperatorIsNotSet Operator = "is_not_set"

@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"backend/libs/chquery"
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/libs/logcomment"
 	"backend/libs/measure"
@@ -51,13 +52,13 @@ func authorizeTeam(ctx context.Context, pg *pgxpool.Pool, userID, teamID string,
 
 func respondFilterError(c *gin.Context, err error) {
 	var parseErr *filter.ParseError
-	var invalid *filter.ValidationError
+	var invalid *dynamicquery.ValidationError
 
-	var issues []filter.FilterExprIssue
+	var issues []dynamicquery.FilterExprIssue
 	switch {
 	case errors.As(err, &parseErr):
 		// Reading stopped at a character, not a span.
-		issues = []filter.FilterExprIssue{{Message: parseErr.Message}}
+		issues = []dynamicquery.FilterExprIssue{{Message: parseErr.Message}}
 	case errors.As(err, &invalid):
 		issues = invalid.Issues
 	default:
@@ -338,11 +339,11 @@ func (h Handlers) GetFilterValues(c *gin.Context) {
 	}
 
 	if queryParams.Limit <= 0 {
-		queryParams.Limit = filter.DefaultValueLimit
+		queryParams.Limit = dynamicquery.DefaultValueLimit
 	}
-	if queryParams.Limit > filter.MaxValueLimit {
+	if queryParams.Limit > dynamicquery.MaxValueLimit {
 		c.JSON(http.StatusBadRequest, gin.H{
-			"error": fmt.Sprintf("`limit` cannot be more than %d", filter.MaxValueLimit),
+			"error": fmt.Sprintf("`limit` cannot be more than %d", dynamicquery.MaxValueLimit),
 		})
 		return
 	}
@@ -367,14 +368,14 @@ func (h Handlers) GetFilterValues(c *gin.Context) {
 		return
 	}
 
-	if key.ValueSuggestionMode == filter.ValueSuggestionModeNone {
+	if key.ValueSuggestionMode == dynamicquery.ValueSuggestionModeNone {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": fmt.Sprintf("Key %q is typed in and not picked from a list", key.Name),
 		})
 		return
 	}
 
-	valueList, err := entity.SuggestKeyValues(ctx, h.Deps.PgPool, h.Deps.RchPool, teamID, appID, key, filter.ValueRequest{
+	valueList, err := entity.SuggestValues(ctx, h.Deps.PgPool, h.Deps.RchPool, teamID, appID, key.Field, dynamicquery.ValueRequest{
 		Search: queryParams.Search,
 		Limit:  queryParams.Limit,
 	})

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/dynamicquery"
 	"backend/libs/filter"
 	"backend/testinfra"
 
@@ -82,7 +83,7 @@ func (f journeyFixture) appHang(t *testing.T, installation, session, state strin
 	})
 }
 
-func (f journeyFixture) filter(exprTree *filter.ExprTree) *filter.Filter {
+func (f journeyFixture) filter(exprTree *dynamicquery.ExprTree) *filter.Filter {
 	return f.journeyFilter(f.base.Add(-time.Hour), f.base.Add(time.Hour), exprTree)
 }
 
@@ -217,8 +218,8 @@ func TestGetJourneyFilters(t *testing.T) {
 	})
 
 	t.Run("a fixed key matches each row's own attribute", func(t *testing.T) {
-		exprTree := filter.ExprTree{Condition: &filter.Condition{
-			KeyName: "version_name", Operator: filter.OperatorIn, Values: []filter.Value{{Text: "2.0"}},
+		exprTree := dynamicquery.ExprTree{Condition: &dynamicquery.Condition{
+			KeyName: "version_name", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: "2.0"}},
 		}}
 		journey, err := GetJourney(f.ctx, nil, deps.RchPool, f.filter(&exprTree))
 		if err != nil {
@@ -236,11 +237,11 @@ func TestGetJourneyFilters(t *testing.T) {
 			t.Fatalf("seed event with attributes: %v", err)
 		}
 
-		exprTree := filter.ExprTree{Condition: &filter.Condition{
-			KeyName: "custom.plan", Operator: filter.OperatorIn, Values: []filter.Value{{Text: "pro"}},
+		exprTree := dynamicquery.ExprTree{Condition: &dynamicquery.Condition{
+			KeyName: "custom.plan", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: "pro"}},
 		}}
 		flt := f.filter(&exprTree)
-		flt.Entity.Keys = append(flt.Entity.Keys, filter.CustomKey("plan", filter.ValueTypeString))
+		flt.Entity.Keys = append(flt.Entity.Keys, filter.CustomKey("plan", dynamicquery.ValueTypeString))
 		journey, err := GetJourney(f.ctx, nil, deps.RchPool, flt)
 		if err != nil {
 			t.Fatalf("GetJourney: %v", err)
@@ -272,8 +273,8 @@ func TestGetJourneyFiltersByDeviceModel(t *testing.T) {
 	seedSession("Pixel 8", "Detail", 0)
 	seedSession("SM-S921B", "Cart", 10)
 
-	exprTree := filter.ExprTree{Condition: &filter.Condition{
-		KeyName: "device_model", Operator: filter.OperatorIn, Values: []filter.Value{{Text: "Pixel 8"}},
+	exprTree := dynamicquery.ExprTree{Condition: &dynamicquery.Condition{
+		KeyName: "device_model", Operator: dynamicquery.OperatorIn, Values: []dynamicquery.Value{{Text: "Pixel 8"}},
 	}}
 
 	journey, err := GetJourney(f.ctx, nil, deps.RchPool, f.filter(&exprTree))
