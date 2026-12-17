@@ -17,6 +17,8 @@ import (
 	"backend/libs/autumn"
 	autumntest "backend/libs/autumn/testhelpers"
 	"backend/libs/measure"
+	"backend/libs/posthog"
+	"backend/testinfra"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -854,6 +856,41 @@ func TestInviteMembers(t *testing.T) {
 			t.Errorf("invites = %d, want 0", n)
 		}
 	})
+}
+
+func TestInviteMembersRecordsNonDefaultTeamJoinedForExistingUser(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	ownerID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
+	existingID := uuid.New().String()
+	seedUser(ctx, t, existingID, "existing@test.com")
+	confirmUser(ctx, t, existingID)
+
+	c, w := newInviteContext(ownerID, teamID, `[{"email":"existing@test.com","role":"developer"}]`)
+	h.InviteMembers(c)
+	posthog.Close()
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+	}
+	evt, found := stub.FindEvent("non_default_team_joined")
+	if !found {
+		t.Fatal("non_default_team_joined event not captured")
+	}
+	if evt["distinct_id"] != existingID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], existingID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	set, _ := props["$set"].(map[string]any)
+	if set["non_default_team_joined"] != true {
+		t.Errorf("$set.non_default_team_joined = %v, want true", set["non_default_team_joined"])
+	}
+	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }
 
 // --------------------------------------------------------------------------

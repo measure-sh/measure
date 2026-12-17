@@ -49,6 +49,38 @@ func TestFireTeamCreatedEvent(t *testing.T) {
 	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }
 
+func TestFireNonDefaultTeamJoinedEvent(t *testing.T) {
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID := uuid.New().String()
+	teamID := uuid.New()
+
+	FireNonDefaultTeamJoinedEvent(userID, teamID)
+	posthog.Close()
+
+	evt, found := stub.FindEvent("non_default_team_joined")
+	if !found {
+		t.Fatal("non_default_team_joined event not captured")
+	}
+	if evt["distinct_id"] != userID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	if props["schema_version"] != "v1" {
+		t.Errorf("schema_version = %v, want v1", props["schema_version"])
+	}
+	if props["team_id"] != teamID.String() {
+		t.Errorf("team_id = %v, want %s", props["team_id"], teamID)
+	}
+	set, _ := props["$set"].(map[string]any)
+	if set["non_default_team_joined"] != true {
+		t.Errorf("$set.non_default_team_joined = %v, want true", set["non_default_team_joined"])
+	}
+	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
+}
+
 func TestFirePurchaseEvent(t *testing.T) {
 	teamID := uuid.New()
 	owner := TeamOwner{UserID: uuid.New().String(), Email: "owner@example.com"}

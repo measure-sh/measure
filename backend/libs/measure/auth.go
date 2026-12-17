@@ -30,6 +30,7 @@ func AddNewUserToInvitedTeams(ctx context.Context, pg *pgxpool.Pool, userId stri
 		if err := invitedToTeam.AddMembers(ctx, pg, invitees); err != nil {
 			return err
 		}
+		FireNonDefaultTeamJoinedEvent(userId, invite.InvitedToTeamId)
 		// remove the invite after adding the user
 		if err := invitedToTeam.RemoveInvite(ctx, pg, invite.ID); err != nil {
 			return err
