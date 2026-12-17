@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"backend/libs/posthog"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -79,6 +80,45 @@ func TestRunTurnToolLoop(t *testing.T) {
 	}
 	if !strings.Contains(loaded[2].msg.Content, "3") {
 		t.Errorf("tool result should carry the count, got %q", loaded[2].msg.Content)
+	}
+}
+
+func TestRunTurnRecordsAgentQueryMade(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+	teamID, userID, _ := seedTeamUserApp(ctx, t)
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	c, _ := newTestAgent(t, `{"choices":[{"message":{"role":"assistant","content":"All good."}}],"usage":{"prompt_tokens":20,"completion_tokens":5}}`)
+
+	conv := &conversation{UserID: userID, TeamID: teamID, Surface: "mcp"}
+	if err := c.createConversation(ctx, conv, "how is the app?"); err != nil {
+		t.Fatalf("createConversation: %v", err)
+	}
+	if _, _, err := c.runTurn(ctx, turn{
+		userID: userID, teamID: teamID,
+		conv: conv, question: "how is the app?", entryPoint: "mcp",
+	}); err != nil {
+		t.Fatalf("runTurn: %v", err)
+	}
+	posthog.Close()
+
+	evt, found := stub.FindEvent("agent_query_made")
+	if !found {
+		t.Fatal("agent_query_made event not captured")
+	}
+	if evt["distinct_id"] != userID.String() {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	if props["team_id"] != teamID.String() {
+		t.Errorf("team_id = %v, want %s", props["team_id"], teamID)
+	}
+	if props["success"] != true {
+		t.Errorf("success = %v, want true", props["success"])
 	}
 }
 

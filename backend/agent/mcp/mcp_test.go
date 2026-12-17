@@ -7,6 +7,7 @@ import (
 	"backend/agent/server"
 	"backend/libs/authsession"
 	"backend/libs/measure"
+	"backend/libs/posthog"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -2834,6 +2835,37 @@ func TestMCPLegacyProtocol(t *testing.T) {
 	}
 	if isToolError(parseSSEData(t, w.Body.String())) {
 		t.Errorf("tools/call at 2025-06-18 should succeed: %s", w.Body.String())
+	}
+}
+
+func TestMCPToolCallRecordsMCPQueryMade(t *testing.T) {
+	ctx := context.Background()
+	cleanupAll(ctx, t)
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID := uuid.New()
+	seedUser(ctx, t, userID.String(), "analytics@mcp.test")
+	rawToken := seedMCPSession(ctx, t, userID.String(), "client1", time.Now().Add(time.Hour))
+
+	resp := callMCPTool(t, rawToken, "list_apps", nil)
+	if isToolError(resp) {
+		t.Fatalf("list_apps failed: %v", resp)
+	}
+	posthog.Close()
+
+	evt, found := stub.FindEvent("mcp_query_made")
+	if !found {
+		t.Fatal("mcp_query_made event not captured")
+	}
+	if evt["distinct_id"] != userID.String() {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	if props["tool_name"] != "list_apps" {
+		t.Errorf("tool_name = %v, want list_apps", props["tool_name"])
 	}
 }
 

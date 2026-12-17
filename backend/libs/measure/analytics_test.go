@@ -3,90 +3,50 @@
 package measure
 
 import (
-	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"sync"
+	"context"
 	"testing"
-	"time"
 
 	"backend/libs/autumn"
 	"backend/libs/posthog"
+	"backend/testinfra"
 
 	"github.com/google/uuid"
 )
-
-// posthogCapture collects PostHog events received by the stub across however
-// many batches the SDK chooses to send.
-type posthogCapture struct {
-	mu     sync.Mutex
-	events []map[string]any
-}
-
-func (c *posthogCapture) findEvent(name string) (map[string]any, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	for _, e := range c.events {
-		if e["event"] == name {
-			return e, true
-		}
-	}
-	return nil, false
-}
-
-func (c *posthogCapture) hasEvent(name string) bool {
-	_, ok := c.findEvent(name)
-	return ok
-}
-
-// startPostHogStub stands up a test server that captures PostHog batch
-// requests, points the posthog package at it, and returns the capture plus a
-// cleanup closure. The cleanup calls posthog.Close to force a final flush.
-func startPostHogStub(t *testing.T) (*posthogCapture, func()) {
-	t.Helper()
-	cap := &posthogCapture{}
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body map[string]any
-		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &body)
-		batch, _ := body["batch"].([]any)
-		cap.mu.Lock()
-		for _, m := range batch {
-			if evt, ok := m.(map[string]any); ok {
-				cap.events = append(cap.events, evt)
-			}
-		}
-		cap.mu.Unlock()
-		w.WriteHeader(http.StatusOK)
-	}))
-	posthog.Init("phc_test_key", ts.URL)
-	cleanup := func() {
-		posthog.Close()
-		ts.Close()
-	}
-	return cap, cleanup
-}
-
-// flushPostHog forces the SDK to flush pending events and gives the HTTP
-// stub a moment to receive them. Safe to call before the deferred cleanup
-// runs Close again — Close is idempotent.
-func flushPostHog() {
-	posthog.Close()
-	time.Sleep(200 * time.Millisecond)
-}
 
 func newTestSub(planID string, startedAt int64) autumn.Subscription {
 	return autumn.Subscription{PlanID: planID, StartedAt: startedAt}
 }
 
-// expectGroups asserts that the PostHog event's $groups contains the team.
-func expectGroups(t *testing.T, props map[string]any, teamID uuid.UUID) {
-	t.Helper()
-	groups, _ := props["$groups"].(map[string]any)
-	if groups["team"] != teamID.String() {
-		t.Errorf("$groups.team = %v, want %s", groups["team"], teamID.String())
+func TestFireTeamCreatedEvent(t *testing.T) {
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID := uuid.New().String()
+	teamID := uuid.New()
+	teamName := "Acme"
+
+	FireTeamCreatedEvent(context.Background(), &User{ID: &userID}, &Team{ID: &teamID, Name: &teamName})
+	posthog.Close()
+
+	evt, found := stub.FindEvent("team_created")
+	if !found {
+		t.Fatal("team_created event not captured")
 	}
+	if evt["distinct_id"] != userID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	if props["schema_version"] != "v1" {
+		t.Errorf("schema_version = %v, want v1", props["schema_version"])
+	}
+	if props["team_id"] != teamID.String() {
+		t.Errorf("team_id = %v, want %s", props["team_id"], teamID)
+	}
+	if props["team_name"] != teamName {
+		t.Errorf("team_name = %v, want %s", props["team_name"], teamName)
+	}
+	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }
 
 func TestFirePurchaseEvent(t *testing.T) {
@@ -96,13 +56,14 @@ func TestFirePurchaseEvent(t *testing.T) {
 	const startedAt = int64(1700000000000)
 
 	t.Run("fires for Pro plan with full payload", func(t *testing.T) {
-		cap, cleanup := startPostHogStub(t)
-		defer cleanup()
+		stub := testinfra.StartPostHogStub(t)
+		posthog.Init("phc_test_key", stub.URL)
+		t.Cleanup(posthog.Close)
 
 		firePurchaseEvent(teamID, owner, customerID, newTestSub(AutumnPlanPro, startedAt))
-		flushPostHog()
+		posthog.Close()
 
-		evt, found := cap.findEvent("purchase")
+		evt, found := stub.FindEvent("purchase")
 		if !found {
 			t.Fatal("purchase event not captured")
 		}
@@ -129,29 +90,31 @@ func TestFirePurchaseEvent(t *testing.T) {
 		if props["subscription_id"] != wantSubID {
 			t.Errorf("subscription_id = %v, want %s", props["subscription_id"], wantSubID)
 		}
-		expectGroups(t, props, teamID)
+		testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 	})
 
 	t.Run("skips for Free plan", func(t *testing.T) {
-		cap, cleanup := startPostHogStub(t)
-		defer cleanup()
+		stub := testinfra.StartPostHogStub(t)
+		posthog.Init("phc_test_key", stub.URL)
+		t.Cleanup(posthog.Close)
 
 		firePurchaseEvent(teamID, owner, customerID, newTestSub(AutumnPlanFree, startedAt))
-		flushPostHog()
+		posthog.Close()
 
-		if cap.hasEvent("purchase") {
+		if stub.HasEvent("purchase") {
 			t.Error("purchase event should not fire for Free plan")
 		}
 	})
 
 	t.Run("skips for plan with no price-map entry", func(t *testing.T) {
-		cap, cleanup := startPostHogStub(t)
-		defer cleanup()
+		stub := testinfra.StartPostHogStub(t)
+		posthog.Init("phc_test_key", stub.URL)
+		t.Cleanup(posthog.Close)
 
 		firePurchaseEvent(teamID, owner, customerID, newTestSub("measure_enterprise_custom", startedAt))
-		flushPostHog()
+		posthog.Close()
 
-		if cap.hasEvent("purchase") {
+		if stub.HasEvent("purchase") {
 			t.Error("purchase event should not fire when plan has no price-map entry")
 		}
 	})
@@ -164,13 +127,14 @@ func TestFireSubscriptionUpgradedEvent(t *testing.T) {
 	const startedAt = int64(1700000000000)
 
 	t.Run("fires for Pro plan with full payload", func(t *testing.T) {
-		cap, cleanup := startPostHogStub(t)
-		defer cleanup()
+		stub := testinfra.StartPostHogStub(t)
+		posthog.Init("phc_test_key", stub.URL)
+		t.Cleanup(posthog.Close)
 
 		fireSubscriptionUpgradedEvent(teamID, owner, customerID, newTestSub(AutumnPlanPro, startedAt))
-		flushPostHog()
+		posthog.Close()
 
-		evt, found := cap.findEvent("subscription_upgraded")
+		evt, found := stub.FindEvent("subscription_upgraded")
 		if !found {
 			t.Fatal("subscription_upgraded event not captured")
 		}
@@ -194,17 +158,18 @@ func TestFireSubscriptionUpgradedEvent(t *testing.T) {
 		if props["subscription_id"] != wantSubID {
 			t.Errorf("subscription_id = %v, want %s", props["subscription_id"], wantSubID)
 		}
-		expectGroups(t, props, teamID)
+		testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 	})
 
 	t.Run("skips for Free plan", func(t *testing.T) {
-		cap, cleanup := startPostHogStub(t)
-		defer cleanup()
+		stub := testinfra.StartPostHogStub(t)
+		posthog.Init("phc_test_key", stub.URL)
+		t.Cleanup(posthog.Close)
 
 		fireSubscriptionUpgradedEvent(teamID, owner, customerID, newTestSub(AutumnPlanFree, startedAt))
-		flushPostHog()
+		posthog.Close()
 
-		if cap.hasEvent("subscription_upgraded") {
+		if stub.HasEvent("subscription_upgraded") {
 			t.Error("subscription_upgraded should not fire for Free plan")
 		}
 	})
@@ -216,13 +181,14 @@ func TestFireSubscriptionDowngradedEvent(t *testing.T) {
 	const customerID = "cust-downgrade"
 	const startedAt = int64(1700000000000)
 
-	cap, cleanup := startPostHogStub(t)
-	defer cleanup()
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
 
 	fireSubscriptionDowngradedEvent(teamID, owner, customerID, newTestSub(AutumnPlanFree, startedAt))
-	flushPostHog()
+	posthog.Close()
 
-	evt, found := cap.findEvent("subscription_downgraded")
+	evt, found := stub.FindEvent("subscription_downgraded")
 	if !found {
 		t.Fatal("subscription_downgraded event not captured")
 	}
@@ -240,5 +206,5 @@ func TestFireSubscriptionDowngradedEvent(t *testing.T) {
 	if props["subscription_id"] != wantSubID {
 		t.Errorf("subscription_id = %v, want %s", props["subscription_id"], wantSubID)
 	}
-	expectGroups(t, props, teamID)
+	testinfra.ExpectPostHogTeamGroup(t, props, teamID)
 }

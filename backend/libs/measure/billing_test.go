@@ -14,6 +14,8 @@ import (
 
 	"backend/libs/autumn"
 	autumntest "backend/libs/autumn/testhelpers"
+	"backend/libs/posthog"
+	"backend/testinfra"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -287,6 +289,60 @@ func TestApplyPlanTransition(t *testing.T) {
 			t.Errorf("retention = %d, want 90 (committed)", got)
 		}
 	})
+}
+
+func TestHandleBillingUpdatedRecordsEvents(t *testing.T) {
+	ctx := context.Background()
+
+	cases := []struct {
+		name      string
+		activated string
+		expired   string
+		events    []string
+	}{
+		{"upgrade records purchase and subscription_upgraded", AutumnPlanPro, AutumnPlanFree, []string{"purchase", "subscription_upgraded"}},
+		{"downgrade records subscription_downgraded", AutumnPlanFree, AutumnPlanPro, []string{"subscription_downgraded"}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			defer cleanupAll(ctx, t)
+
+			stub := testinfra.StartPostHogStub(t)
+			posthog.Init("phc_test_key", stub.URL)
+			t.Cleanup(posthog.Close)
+
+			teamID := uuid.New()
+			seedTeam(ctx, t, teamID, testTeamName)
+			custID := uuid.New().String()
+			seedTeamAutumnCustomer(ctx, t, teamID, custID)
+			ownerID := uuid.New().String()
+			seedUser(ctx, t, ownerID, "owner@example.com")
+			seedTeamMembership(ctx, t, teamID, ownerID, "owner")
+
+			HandleBillingUpdated(ctx, deps.PgPool, false, "https://example.com", "noreply@example.com", autumn.BillingUpdatedData{
+				CustomerID: custID,
+				PlanChanges: []autumn.PlanChange{
+					{Action: autumn.ActionActivated, Subscription: autumn.Subscription{PlanID: tc.activated, StartedAt: 1700000000000}},
+					{Action: autumn.ActionExpired, Subscription: autumn.Subscription{PlanID: tc.expired, StartedAt: 1690000000000}},
+				},
+			})
+			posthog.Close()
+
+			for _, name := range tc.events {
+				evt, found := stub.FindEvent(name)
+				if !found {
+					t.Errorf("%s event not captured", name)
+					continue
+				}
+				if evt["distinct_id"] != ownerID {
+					t.Errorf("%s distinct_id = %v, want %s", name, evt["distinct_id"], ownerID)
+				}
+				props, _ := evt["properties"].(map[string]any)
+				testinfra.ExpectPostHogTeamGroup(t, props, teamID)
+			}
+		})
+	}
 }
 
 // --------------------------------------------------------------------------

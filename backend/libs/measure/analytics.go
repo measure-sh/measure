@@ -1,5 +1,13 @@
 package measure
 
+// Each PostHog event has one fire...Event function in the analytics.go file
+// of the package that sends it. If multiple packages send an event, put the
+// function in a shared package they all import, such as this one.
+// Tests that call a fire...Event function directly and check its output go in
+// the analytics_test.go next to it. Tests that run a caller and check that it
+// sends the event go in the _test.go file for the caller's source file. For
+// example, a test for a caller in team.go goes in team_test.go.
+
 import (
 	"context"
 	"errors"
