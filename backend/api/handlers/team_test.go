@@ -475,6 +475,43 @@ func TestCreateTeam(t *testing.T) {
 
 // seedInviteRow inserts an invites row with an explicit updated_at so tests
 // can control invite validity (valid = updated_at within TeamInviteValidity).
+func TestCreateTeamRecordsTeamCreated(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	stub := testinfra.StartPostHogStub(t)
+	posthog.Init("phc_test_key", stub.URL)
+	t.Cleanup(posthog.Close)
+
+	userID := uuid.New().String()
+	seedUser(ctx, t, userID, "creator@test.com")
+
+	c, w := newTestGinContext("POST", "/teams", bytes.NewBufferString(`{"name":"fresh-team"}`))
+	c.Set("userId", userID)
+	h.CreateTeam(c)
+	posthog.Close()
+
+	if w.Code != http.StatusCreated {
+		t.Fatalf("status = %d, want 201, body: %s", w.Code, w.Body.String())
+	}
+	var created measure.Team
+	if err := json.Unmarshal(w.Body.Bytes(), &created); err != nil {
+		t.Fatalf("unmarshal response: %v", err)
+	}
+	evt, found := stub.FindEvent("team_created")
+	if !found {
+		t.Fatal("team_created event not captured")
+	}
+	if evt["distinct_id"] != userID {
+		t.Errorf("distinct_id = %v, want %s", evt["distinct_id"], userID)
+	}
+	props, _ := evt["properties"].(map[string]any)
+	if props["is_default_team"] != false {
+		t.Errorf("is_default_team = %v, want false", props["is_default_team"])
+	}
+	testinfra.ExpectPostHogTeamGroup(t, props, *created.ID)
+}
+
 func seedInviteRow(ctx context.Context, t *testing.T, inviteID, teamID uuid.UUID, byUserID, role, email string, updatedAt time.Time) {
 	t.Helper()
 	_, err := th.PgPool.Exec(ctx,

@@ -90,6 +90,8 @@ func (h Handlers) CreateTeam(c *gin.Context) {
 		return
 	}
 
+	measure.FireTeamCreatedEvent(ctx, u, newTeam, false)
+
 	c.JSON(http.StatusCreated, newTeam)
 }
 
