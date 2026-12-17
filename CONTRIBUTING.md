@@ -225,6 +225,7 @@ go test -tags eval -run 'TestEvalCompaction$' -parallel 8 -timeout 20m -v -count
 | `LLM_AGENT_KEY` | OpenRouter API key. The evals are skipped when it is not set. |
 | `EVAL_MODELS` | Comma-separated OpenRouter model ids to compare. Defaults to `LLM_AGENT_MODEL_MEDIUM` for the answer evals and `LLM_AGENT_MODEL_SMALL` for the compaction evals. Append `@provider`, using a tag from the model's OpenRouter provider list such as `deepinfra/fp8`, to have only that provider serve the model. Without it, OpenRouter picks a provider for each call, and cost and latency vary between runs. |
 | `EVAL_JUDGE_MODEL` | OpenRouter model id the judge runs on, with an optional `@provider` as in `EVAL_MODELS`. Required; the evals fail when it is not set. |
+| `EVAL_JUDGE_REASONING_EFFORT` | Optional reasoning effort for the judge model: `low`, `medium` or `high`. Without it, the model uses its default effort. |
 | `EVAL_TRIALS` | How many times each case runs. Defaults to 1. Use 3 or more when comparing models, since answers vary between runs. |
 | `EVAL_SURFACES` | Answer and funnel evals only. `mcp`, `slack` or both, comma-separated. Defaults to both. MCP runs send the app ids a caller would; Slack runs are thread mentions, where the model picks the apps itself and can draw charts. Cases with follow-up questions run on Slack only. |
 
