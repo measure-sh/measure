@@ -97,8 +97,8 @@ jest.mock("@/app/query/hooks", () => ({
 import type { FilterKey } from "@/app/api/filter_types";
 import KeyPicker, {
   OperatorPicker,
-} from "@/app/components/filter_bar/key_picker";
-import { operatorLabels as filterBarOperatorLabels } from "@/app/components/filter_bar/operators";
+} from "@/app/components/dynamic_query/key_picker";
+import { operatorLabels as filterBarOperatorLabels } from "@/app/components/dynamic_query/operators";
 
 const key = (
   name: string,

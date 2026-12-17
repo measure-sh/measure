@@ -8,7 +8,7 @@ import {
   type ExprToken,
   formatFilterExpr,
   parseFilterExpr,
-} from "@/app/components/filter_bar/parse";
+} from "@/app/components/dynamic_query/parse";
 
 const casesFile = path.join(
   __dirname,

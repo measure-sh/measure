@@ -1,5 +1,5 @@
 import type { FilterKey, FilterOperator } from "@/app/api/filter_types";
-import { formatFilterExpr } from "@/app/components/filter_bar/parse";
+import { formatFilterExpr } from "@/app/components/dynamic_query/parse";
 import { catalog } from "@/app/sandbox/catalog";
 import type { AppBundle, SessionAttribute } from "@/app/sandbox/catalog";
 import { countryOf, CUSTOM_KEY_PREFIX } from "@/app/sandbox/filter";

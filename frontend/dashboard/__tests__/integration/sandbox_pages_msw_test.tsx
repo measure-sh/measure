@@ -198,7 +198,7 @@ import TraceDetails from "@/app/components/trace/details";
 import { queryClient } from "@/app/query/query_client";
 import { handleSandboxRequest } from "@/app/sandbox/handlers";
 import { catalog } from "@/app/sandbox/catalog";
-import { DateRange } from "@/app/components/filter_bar/date_range_select";
+import { DateRange } from "@/app/components/date_range_select";
 import { createFiltersStore } from "@/app/stores/filters_store";
 import { createOnboardingStore } from "@/app/stores/onboarding_store";
 import { QueryClientProvider } from "@tanstack/react-query";

@@ -89,7 +89,7 @@ jest.mock("@/app/query/hooks", () => ({
   ) => mockUseFilterValuesQuery(appId, entity, keyName, search),
 }));
 
-import ValuePicker from "@/app/components/filter_bar/value_picker";
+import ValuePicker from "@/app/components/dynamic_query/value_picker";
 
 function valuesLoaded(
   values: { text: string; label?: string }[],

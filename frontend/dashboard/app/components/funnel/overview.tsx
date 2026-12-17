@@ -13,6 +13,7 @@ import {
   useReorderPinnedFunnelsMutation,
   useSetFunnelPinnedMutation,
 } from "@/app/query/hooks";
+import { appPlatform } from "@/app/utils/analytics/app_platform";
 import { track } from "@/app/utils/analytics/track";
 import {
   ArrowUpDown,
@@ -34,7 +35,7 @@ import {
 import { Button } from "../button";
 import DebounceTextInput from "../debounce_text_input";
 import EmptyState from "../empty_state";
-import { appPlatform, funnelEventProps } from "./analytics";
+import { funnelEventProps } from "./analytics";
 import FunnelEditor from "./editor";
 import InfoTooltip from "../info_tooltip";
 import FunnelPinnedCard, { FunnelPinButton } from "./pinned_card";

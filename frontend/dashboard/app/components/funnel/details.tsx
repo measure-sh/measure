@@ -15,6 +15,7 @@ import {
   useFunnelQuery,
   useFunnelTrendQuery,
 } from "@/app/query/hooks";
+import { appPlatform } from "@/app/utils/analytics/app_platform";
 import { track } from "@/app/utils/analytics/track";
 import {
   enumFromUrl,
@@ -46,10 +47,9 @@ import { formatDateToHumanReadableDateTime } from "../../utils/time_utils";
 import { Button } from "../button";
 import DangerConfirmationDialog from "../danger_confirmation_dialog";
 import EmptyState from "../empty_state";
-import { DateRange } from "../filter_bar/date_range_select";
+import { DateRange } from "../date_range_select";
 import FunnelChart from "./chart";
 import {
-  appPlatform,
   type FrictionItemTarget,
   funnelEventProps,
   stepProp,

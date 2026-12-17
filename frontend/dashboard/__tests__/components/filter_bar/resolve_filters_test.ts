@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 
 import type { App } from "@/app/api/api_calls";
 import type { FilterKey } from "@/app/api/filter_types";
-import { MAX_CONDITIONS } from "@/app/components/filter_bar/limits";
+import { MAX_CONDITIONS } from "@/app/components/dynamic_query/limits";
 import {
   type AppsQueryState,
   type KeysQueryState,

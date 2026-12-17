@@ -3,7 +3,7 @@ import type { Funnel } from "@/app/api/api_calls";
 import { ApiError, invalidFilterExpr } from "@/app/api/api_error";
 import type FilterBar from "@/app/components/filter_bar/filter_bar";
 import type { FilterChange } from "@/app/components/filter_bar/filter_bar";
-import { DateRange } from "@/app/components/filter_bar/date_range_select";
+import { DateRange } from "@/app/components/date_range_select";
 import type FunnelChart from "@/app/components/funnel/chart";
 import FunnelDetails from "@/app/components/funnel/details";
 import type FunnelEditor from "@/app/components/funnel/editor";

@@ -5,25 +5,25 @@ import type {
   ConditionGroup,
   ConditionOrGroup,
   ConditionRow,
-} from "@/app/components/filter_bar/conditions";
+} from "@/app/components/dynamic_query/conditions";
 import {
   MAX_CONDITIONS,
   MAX_DEPTH,
   MAX_FILTER_BYTES,
   MAX_VALUES_PER_CONDITION,
-} from "@/app/components/filter_bar/limits";
+} from "@/app/components/dynamic_query/limits";
 import {
   buildConditionGroup,
   buildExprTree,
-} from "@/app/components/filter_bar/conditions";
+} from "@/app/components/dynamic_query/conditions";
 import {
   formatFilterExpr,
   parseFilterExpr,
-} from "@/app/components/filter_bar/parse";
+} from "@/app/components/dynamic_query/parse";
 import {
   findFilterIssues,
   validateLimits,
-} from "@/app/components/filter_bar/validate";
+} from "@/app/components/dynamic_query/validate";
 
 function key(name: string, operators: FilterOperator[]): FilterKey {
   return {

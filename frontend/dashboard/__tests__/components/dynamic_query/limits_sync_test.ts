@@ -7,7 +7,7 @@ import {
   MAX_DEPTH,
   MAX_FILTER_BYTES,
   MAX_VALUES_PER_CONDITION,
-} from "@/app/components/filter_bar/limits";
+} from "@/app/components/dynamic_query/limits";
 
 // Filter bar and server hold copies of same limits so this reads the
 // server's file and fails if they are different.
