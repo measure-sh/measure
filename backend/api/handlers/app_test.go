@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,6 +73,22 @@ func TestRenameApp(t *testing.T) {
 		}
 	})
 
+	t.Run("name longer than 256 characters gets 400", func(t *testing.T) {
+		defer cleanupAll(ctx, t)
+
+		ownerID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
+		appID := uuid.New()
+		seedApp(ctx, t, appID, teamID, 90)
+
+		body := fmt.Sprintf(`{"name":%q}`, strings.Repeat("a", 257))
+		c, w := newRenameAppContext(ownerID, appID, body)
+		h.RenameApp(c)
+
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400, body: %s", w.Code, w.Body.String())
+		}
+	})
+
 	t.Run("a body-supplied id cannot redirect the rename", func(t *testing.T) {
 		defer cleanupAll(ctx, t)
 
@@ -99,6 +116,22 @@ func TestRenameApp(t *testing.T) {
 			t.Errorf("victim app was renamed via body id, want untouched")
 		}
 	})
+}
+
+func TestCreateAppRejectsLongName(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	userID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
+	body := fmt.Sprintf(`{"name":%q}`, strings.Repeat("a", 257))
+	c, w := newTestGinContext("POST", "/teams/"+teamID.String()+"/apps", bytes.NewBufferString(body))
+	c.Set("userId", userID)
+	c.Params = gin.Params{{Key: "id", Value: teamID.String()}}
+	h.CreateApp(c)
+
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400, body: %s", w.Code, w.Body.String())
+	}
 }
 
 func TestCreateAppRecordsAppCreated(t *testing.T) {

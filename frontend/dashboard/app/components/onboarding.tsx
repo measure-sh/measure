@@ -849,6 +849,7 @@ export default function Onboarding({ teamId }: OnboardingProps) {
                 <Input
                   type="text"
                   placeholder="Enter app name"
+                  maxLength={256}
                   className="w-96 font-body"
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}

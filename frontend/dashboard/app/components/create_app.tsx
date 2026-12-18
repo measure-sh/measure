@@ -76,6 +76,7 @@ const CreateApp: React.FC<CreateAppProps> = ({
                 id="app-name"
                 type="string"
                 placeholder="Enter app name"
+                maxLength={256}
                 className="w-96 font-body"
                 value={appName}
                 onChange={(event) => setAppName(event.target.value)}

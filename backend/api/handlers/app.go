@@ -7,7 +7,9 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"backend/api/server"
 	"backend/libs/chquery"
@@ -27,6 +29,19 @@ import (
 	"github.com/leporo/sqlf"
 	"golang.org/x/sync/errgroup"
 )
+
+// maxAppNameLen is the maximum width of the measure.apps.app_name column.
+const maxAppNameLen = 256
+
+// normalizeAppName trims an app name and reports whether it is nonblank and
+// within the column's length limit.
+func normalizeAppName(name string) (string, bool) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || utf8.RuneCountInString(trimmed) > maxAppNameLen {
+		return "", false
+	}
+	return trimmed, true
+}
 
 // presignConfig builds the storage config event.PreSignURL needs from the
 // process config.
@@ -479,6 +494,13 @@ func (h Handlers) CreateApp(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
+
+	name, ok := normalizeAppName(app.AppName)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("app name cannot be empty or longer than %d characters", maxAppNameLen)})
+		return
+	}
+	app.AppName = name
 
 	// In cloud, retention is plan-driven. We fail app creation on Autumn errors
 	//  to avoid silently creating an app with incorrect retention.
@@ -1259,7 +1281,12 @@ func (h Handlers) RenameApp(c *gin.Context) {
 		return
 	}
 
-	app.AppName = payload.Name
+	name, ok := normalizeAppName(payload.Name)
+	if !ok {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("app name cannot be empty or longer than %d characters", maxAppNameLen)})
+		return
+	}
+	app.AppName = name
 
 	err = app.Rename(deps.PgPool)
 	if err != nil {
