@@ -47,7 +47,7 @@ export default function SimpleTooltip({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "bg-background max-w-96 text-foreground font-display text-sm border drop-shadow-[0_2px_4px_rgba(0,0,0,0.12)] flex flex-col px-4 py-2 rounded-md",
+          "bg-background max-w-96 wrap-anywhere text-foreground font-display text-sm border drop-shadow-[0_2px_4px_rgba(0,0,0,0.12)] flex flex-col px-4 py-2 rounded-md",
           contentClassName,
         )}
       >
