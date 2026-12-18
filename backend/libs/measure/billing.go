@@ -320,23 +320,30 @@ func RetentionDaysFromBalance(b autumn.Balance) int {
 // The plan ids are matched against the purchases the customer holds today
 // rather than read off the breakdown alone, because the breakdown says nothing
 // about when a plan's term runs.
+//
+// A spent purchase does not put the team on free plan limits if another source
+// outside the free plan, such as a top-up with no plan id, still has data left.
 func DataPurchaseSpent(c *autumn.Customer) bool {
 	b, ok := c.Balances[autumn.FeatureBytes]
 	if !ok {
 		return false
 	}
 	now := time.Now().UnixMilli()
+	spent := false
 	for _, source := range b.Breakdown {
 		if source.Remaining > 0 {
+			if source.PlanID != AutumnPlanFree {
+				return false
+			}
 			continue
 		}
 		if slices.ContainsFunc(c.Purchases, func(p autumn.Purchase) bool {
 			return p.PlanID == source.PlanID && purchaseInEffect(p, now)
 		}) {
-			return true
+			spent = true
 		}
 	}
-	return false
+	return spent
 }
 
 func lookupTeamIDByAutumnCustomer(ctx context.Context, pg *pgxpool.Pool, customerID string) (uuid.UUID, error) {
