@@ -645,6 +645,16 @@ func TestDataPurchaseSpent(t *testing.T) {
 			want: false,
 		},
 		{
+			name:      "spent purchase with a top-up that still has data left",
+			purchases: []autumn.Purchase{{PlanID: "acme_one_year", StartedAt: pastMillis, ExpiresAt: futureMillis}},
+			breakdown: []autumn.BalanceSource{
+				{PlanID: AutumnPlanFree, IncludedGrant: 5_000_000_000, Remaining: 0},
+				spentPurchaseSource,
+				{IncludedGrant: 400_000_000_000, Remaining: 390_000_000_000},
+			},
+			want: false,
+		},
+		{
 			name:      "purchase that has not started yet",
 			purchases: []autumn.Purchase{{PlanID: "acme_one_year", StartedAt: futureMillis}},
 			breakdown: []autumn.BalanceSource{freeSource, spentPurchaseSource},
