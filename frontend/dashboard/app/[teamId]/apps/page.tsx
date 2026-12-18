@@ -773,6 +773,7 @@ export default function Apps(props: { params: Promise<{ teamId: string }> }) {
               <Input
                 id="change-app-name-input"
                 type="text"
+                maxLength={256}
                 value={appName}
                 onChange={(event) => {
                   event.target.value === app!.name
