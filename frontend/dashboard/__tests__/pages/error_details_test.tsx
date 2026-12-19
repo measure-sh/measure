@@ -267,17 +267,21 @@ function detailsLoaded(data: any = sampleErrorsDetails) {
 
 const settled = { a: "app-1", d: "Last 6 Hours" };
 
-function renderPage() {
-  return render(
-    <ErrorDetailsPage
-      params={promiseParams({
-        teamId: "123",
-        appId: "app-1",
-        errorGroupId: "g1",
-        errorGroupName: "test",
-      })}
-    />,
-  );
+async function renderPage() {
+  let utils!: ReturnType<typeof render>;
+  await act(async () => {
+    utils = render(
+      <ErrorDetailsPage
+        params={promiseParams({
+          teamId: "123",
+          appId: "app-1",
+          errorGroupId: "g1",
+          errorGroupName: "test",
+        })}
+      />,
+    );
+  });
+  return utils;
 }
 
 describe("ErrorGroupDetails page", () => {
@@ -303,8 +307,8 @@ describe("ErrorGroupDetails page", () => {
     );
   });
 
-  it("renders the filter bar fixed to the route's app, with no app select", () => {
-    renderPage();
+  it("renders the filter bar fixed to the route's app, with no app select", async () => {
+    await renderPage();
 
     expect(screen.getByTestId("filter-bar-mock")).toBeInTheDocument();
     expect(screen.getByTestId("filter-bar-entity")).toHaveTextContent(
@@ -318,9 +322,9 @@ describe("ErrorGroupDetails page", () => {
     );
   });
 
-  it("stays fixed to the route's app even when the URL names another one", () => {
+  it("stays fixed to the route's app even when the URL names another one", async () => {
     mockRouter.setUrl("?a=some-other-app");
-    renderPage();
+    await renderPage();
 
     expect(screen.getByTestId("filter-bar-app")).toHaveTextContent(
       "measure demo",
@@ -332,9 +336,9 @@ describe("ErrorGroupDetails page", () => {
     );
   });
 
-  it("does not render the main UI until the app and range settle", () => {
+  it("does not render the main UI until the app and range settle", async () => {
     mockUseAppsQuery.mockReturnValue({ status: "pending", data: undefined });
-    renderPage();
+    await renderPage();
 
     expect(
       screen.queryByTestId("errors-details-plot-mock"),
@@ -349,7 +353,7 @@ describe("ErrorGroupDetails page", () => {
 
   it("renders details plot, distribution plot, and common path once ready", async () => {
     detailsLoaded();
-    renderPage();
+    await renderPage();
 
     expect(
       await screen.findByTestId("errors-details-plot-mock"),
@@ -373,7 +377,7 @@ describe("ErrorGroupDetails page", () => {
     // The stack trace accordion schedules more renders after mount. A sync
     // act stops flushing them once the page calls use(params), so later test
     // updates do not render until this act is awaited.
-    await act(async () => renderPage());
+    await renderPage();
 
     expect(
       mockUseErrorsAttributeDistributionPlotQuery,
@@ -399,9 +403,9 @@ describe("ErrorGroupDetails page", () => {
     );
   });
 
-  it("renders Stack traces heading and event details when the query succeeds", () => {
+  it("renders Stack traces heading and event details when the query succeeds", async () => {
     detailsLoaded();
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText(/Stack traces/)).toBeInTheDocument();
     expect(screen.getByText(/Id: event-1/)).toBeInTheDocument();
@@ -410,17 +414,17 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.getByText(/Network type: wifi/)).toBeInTheDocument();
   });
 
-  it("shows the stack traces empty state and hides the paginator when there are no events", () => {
+  it("shows the stack traces empty state and hides the paginator when there are no events", async () => {
     detailsLoaded({ results: null, meta: { previous: false, next: false } });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText("No stack traces found")).toBeInTheDocument();
     expect(screen.queryByText("Next")).not.toBeInTheDocument();
   });
 
-  it("keeps the plots and common path and hides the event details when there are no events", () => {
+  it("keeps the plots and common path and hides the event details when there are no events", async () => {
     detailsLoaded({ results: null, meta: { previous: false, next: false } });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByTestId("errors-details-plot-mock")).toBeInTheDocument();
     expect(
@@ -443,7 +447,7 @@ describe("ErrorGroupDetails page", () => {
   it("keeps the paginator and hides the empty state when a page after the first has no events", async () => {
     mockRouter.setUrl("?po=1");
     detailsLoaded({ results: null, meta: { previous: true, next: false } });
-    renderPage();
+    await renderPage();
 
     expect(screen.queryByText("No stack traces found")).not.toBeInTheDocument();
     expect(screen.getByTestId("prev-button")).toBeEnabled();
@@ -455,9 +459,9 @@ describe("ErrorGroupDetails page", () => {
     expect(mockRouter.urlParams()).toEqual({ ...settled, po: "0" });
   });
 
-  it("renders a View Session Replay link with teamId/appId/sessionId", () => {
+  it("renders a View Session Replay link with teamId/appId/sessionId", async () => {
     detailsLoaded();
-    renderPage();
+    await renderPage();
 
     const link = screen.getByText("View Session Replay").closest("a");
     expect(link).toBeInTheDocument();
@@ -467,24 +471,24 @@ describe("ErrorGroupDetails page", () => {
     );
   });
 
-  it("hides the View Session Replay link when the session has no replay", () => {
+  it("hides the View Session Replay link when the session has no replay", async () => {
     detailsLoaded({
       ...sampleErrorsDetails,
       results: [{ ...sampleErrorEvent, has_replay: false }],
     });
-    renderPage();
+    await renderPage();
 
     expect(screen.queryByText("View Session Replay")).not.toBeInTheDocument();
   });
 
-  it("shows an error message when the details query errors", () => {
+  it("shows an error message when the details query errors", async () => {
     mockUseErrorsDetailsQuery.mockReturnValue({
       data: undefined,
       status: "error",
       isFetching: false,
       error: new Error("fail"),
     });
-    renderPage();
+    await renderPage();
 
     expect(
       screen.getByText(/Error fetching list of errors/),
@@ -501,8 +505,8 @@ describe("ErrorGroupDetails page", () => {
     return renderPage();
   }
 
-  it("renders the ANR stack trace when the event is an ANR", () => {
-    renderPageWithEvent({
+  it("renders the ANR stack trace when the event is an ANR", async () => {
+    await renderPageWithEvent({
       exception: null,
       anr: {
         title: "ANR at CheckoutActivity.onClick",
@@ -529,8 +533,8 @@ describe("ErrorGroupDetails page", () => {
     });
   }
 
-  it("renders the app hang stack trace under its blocked thread when the event is an app hang", () => {
-    renderPageWithAppHang("killed");
+  it("renders the app hang stack trace under its blocked thread when the event is an app hang", async () => {
+    await renderPageWithAppHang("killed");
     expect(
       screen.getByText(/ViewController\.blockMainThread\(\) \+ 192/),
     ).toBeInTheDocument();
@@ -544,8 +548,8 @@ describe("ErrorGroupDetails page", () => {
     ["recovered", "Recovered", "Killed"],
   ])(
     "renders the App Hang and state pills, with no severity pill, when the event is a %s app hang",
-    (state, shown, hidden) => {
-      renderPageWithAppHang(state);
+    async (state, shown, hidden) => {
+      await renderPageWithAppHang(state);
       const pills = within(screen.getByTestId("exception-detail-pills"));
       expect(pills.getByText("App Hang")).toBeInTheDocument();
       expect(pills.getByText(shown)).toBeInTheDocument();
@@ -556,8 +560,8 @@ describe("ErrorGroupDetails page", () => {
     },
   );
 
-  it("renders the duration pill between time and app version when the event is an app hang", () => {
-    renderPageWithAppHang("killed");
+  it("renders the duration pill between time and app version when the event is an app hang", async () => {
+    await renderPageWithAppHang("killed");
     const pills = within(screen.getByTestId("exception-detail-pills"));
     expect(pills.getByTestId("exception-detail-duration")).toHaveTextContent(
       "Duration: 4.996s",
@@ -577,8 +581,8 @@ describe("ErrorGroupDetails page", () => {
     ).toBeTruthy();
   });
 
-  it("omits duration and state rows when the event is an app hang", () => {
-    renderPageWithAppHang("killed");
+  it("omits duration and state rows when the event is an app hang", async () => {
+    await renderPageWithAppHang("killed");
     expect(screen.queryByText("duration")).not.toBeInTheDocument();
     expect(screen.queryByText("state")).not.toBeInTheDocument();
     expect(screen.queryByText("killed")).not.toBeInTheDocument();
@@ -622,34 +626,34 @@ describe("ErrorGroupDetails page", () => {
       );
     }
 
-    it("offers the App Hang keys when the event is an app hang", () => {
-      renderPageWithAppHang("killed");
+    it("offers the App Hang keys when the event is an app hang", async () => {
+      await renderPageWithAppHang("killed");
       expectAppHangKeysOffered(true);
     });
 
-    it("does not offer the App Hang keys when the event is an exception", () => {
-      renderPageWithEvent({});
+    it("does not offer the App Hang keys when the event is an exception", async () => {
+      await renderPageWithEvent({});
       expectAppHangKeysOffered(false);
     });
 
-    it("does not offer the App Hang keys when the first response has no events", () => {
+    it("does not offer the App Hang keys when the first response has no events", async () => {
       detailsLoaded({ results: null, meta: { previous: false, next: false } });
-      renderPage();
+      await renderPage();
       expectAppHangKeysOffered(false);
     });
 
     it("stops offering the App Hang keys when a later response has no events", async () => {
-      const { rerender } = await act(async () =>
-        renderPageWithAppHang("killed"),
+      const { rerender } = await act(
+        async () => await renderPageWithAppHang("killed"),
       );
       detailsLoaded({ results: null, meta: { previous: false, next: false } });
       await act(async () => rerenderPage(rerender));
       expectAppHangKeysOffered(false);
     });
 
-    it("offers the App Hang keys when an app hang event loads after a response with no events", () => {
+    it("offers the App Hang keys when an app hang event loads after a response with no events", async () => {
       detailsLoaded({ results: null, meta: { previous: false, next: false } });
-      const { rerender } = renderPage();
+      const { rerender } = await renderPage();
       detailsLoaded({
         results: [
           {
@@ -665,10 +669,10 @@ describe("ErrorGroupDetails page", () => {
       expectAppHangKeysOffered(true);
     });
 
-    it("applies an App Hang condition from the URL when no events load", () => {
+    it("applies an App Hang condition from the URL when no events load", async () => {
       mockRouter.setUrl("?filter_expr=app_hang_state:in:Killed");
       detailsLoaded({ results: null, meta: { previous: false, next: false } });
-      renderPage();
+      await renderPage();
 
       expect(screen.getByTestId("filter-bar-expr")).toHaveTextContent(
         "app_hang_state:in:Killed",
@@ -681,11 +685,11 @@ describe("ErrorGroupDetails page", () => {
       );
     });
 
-    it("applies an App Hang condition from the URL when the event is an exception", () => {
+    it("applies an App Hang condition from the URL when the event is an exception", async () => {
       mockRouter.setUrl(
         `?filter_expr=${encodeURIComponent("app_hang_state:in:Killed OR os_name:in:android")}`,
       );
-      renderPageWithEvent({});
+      await renderPageWithEvent({});
 
       expect(screen.getByText(/Id: event-1/)).toBeInTheDocument();
       expect(screen.getByTestId("filter-bar-expr")).toHaveTextContent(
@@ -702,15 +706,15 @@ describe("ErrorGroupDetails page", () => {
     });
   });
 
-  it("hides the duration pill when the event is an exception", () => {
-    renderPageWithEvent({});
+  it("hides the duration pill when the event is an exception", async () => {
+    await renderPageWithEvent({});
     expect(
       screen.queryByTestId("exception-detail-duration"),
     ).not.toBeInTheDocument();
   });
 
-  it("renders num_code, code, meta, and user_defined_attribute rows when present", () => {
-    renderPageWithEvent({
+  it("renders num_code, code, meta, and user_defined_attribute rows when present", async () => {
+    await renderPageWithEvent({
       num_code: 137,
       code: "OUT_OF_MEMORY",
       meta: {
@@ -734,8 +738,8 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.getByText(/premium/)).toBeInTheDocument();
   });
 
-  it("omits num_code, code, meta, and user_defined_attribute rows when absent", () => {
-    renderPageWithEvent({});
+  it("omits num_code, code, meta, and user_defined_attribute rows when absent", async () => {
+    await renderPageWithEvent({});
     expect(screen.queryByText("num_code")).not.toBeInTheDocument();
     expect(screen.queryByText("code")).not.toBeInTheDocument();
     expect(screen.queryByText("meta")).not.toBeInTheDocument();
@@ -751,8 +755,8 @@ describe("ErrorGroupDetails page", () => {
   // non-null object with keys. The three cases below mirror real iOS error
   // payloads where that mix occurs.
 
-  it("shows num_code 0 and meta, hides empty code", () => {
-    renderPageWithEvent({
+  it("shows num_code 0 and meta, hides empty code", async () => {
+    await renderPageWithEvent({
       num_code: 0,
       code: "",
       meta: {
@@ -769,8 +773,8 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.queryByText("code")).not.toBeInTheDocument();
   });
 
-  it("shows num_code 0 and code, hides null meta", () => {
-    renderPageWithEvent({
+  it("shows num_code 0 and code, hides null meta", async () => {
+    await renderPageWithEvent({
       num_code: 0,
       code: "NamedException, Something happened",
       meta: null,
@@ -784,8 +788,8 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.queryByText("meta")).not.toBeInTheDocument();
   });
 
-  it("shows num_code, code, and meta together", () => {
-    renderPageWithEvent({
+  it("shows num_code, code, and meta together", async () => {
+    await renderPageWithEvent({
       num_code: 260,
       code: "NSCocoaErrorDomain",
       meta: {
@@ -803,8 +807,8 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.getByText(/NSFilePath/)).toBeInTheDocument();
   });
 
-  it("hides the meta row when meta is an empty object", () => {
-    renderPageWithEvent({ meta: {} });
+  it("hides the meta row when meta is an empty object", async () => {
+    await renderPageWithEvent({ meta: {} });
     expect(screen.queryByText("meta")).not.toBeInTheDocument();
   });
 
@@ -825,7 +829,7 @@ describe("ErrorGroupDetails page", () => {
           error: null,
         }),
       );
-      await act(async () => renderPage());
+      await renderPage();
 
       const mainThread = screen.getByRole("button", { name: "Thread: main" });
       expect(mainThread).toHaveAttribute("data-panel-open");
@@ -844,7 +848,7 @@ describe("ErrorGroupDetails page", () => {
 
     it("Next click increments the pagination offset by 1", async () => {
       detailsLoaded();
-      renderPage();
+      await renderPage();
 
       const nextButton = await screen.findByTestId("next-button");
       await act(async () => {
@@ -864,7 +868,7 @@ describe("ErrorGroupDetails page", () => {
         ...sampleErrorsDetails,
         meta: { previous: true, next: true },
       });
-      renderPage();
+      await renderPage();
 
       const prevButton = await screen.findByTestId("prev-button");
       await act(async () => {
@@ -881,7 +885,7 @@ describe("ErrorGroupDetails page", () => {
     it("resets the pagination offset when the filter changes", async () => {
       mockRouter.setUrl("?po=1");
       detailsLoaded();
-      renderPage();
+      await renderPage();
 
       await act(async () => {
         fireEvent.click(screen.getByTestId("filter-bar-apply"));
