@@ -232,15 +232,15 @@ const jestConfig = async () => {
 
   return {
     ...baseConfig,
-    // Override next/jest's blanket node_modules ignore so ESM-only
-    // packages the tests need get transformed: the fumadocs packages (the
-    // docs component tests render fumadocs-ui components directly to pin
-    // the assumptions our wrappers make about their internals, see
-    // __tests__/docs/) and the remark/micromark markdown toolchain (the
-    // standalone_markdown tests parse markdown through remark). All other
-    // node_modules are still skipped.
+    // Override next/jest's blanket node_modules ignore so Jest transforms the
+    // ESM-only packages these tests need: the fumadocs packages and the @pierre
+    // highlighter they import. The docs component tests render fumadocs-ui
+    // components directly to pin the assumptions our wrappers make about their
+    // internals; see __tests__/docs/. Also allow the remark/micromark markdown
+    // toolchain through, which the standalone_markdown tests use to parse
+    // markdown through remark. All other node_modules are still skipped.
     transformIgnorePatterns: [
-      "/node_modules/(?!(fumadocs-ui|fumadocs-core|@fumadocs|@fuma-translate|remark|remark-[^/]+|unified|unist-[^/]+|mdast-[^/]+|micromark|micromark-[^/]+|hast-[^/]+|vfile|vfile-[^/]+|bail|trough|zwitch|ccount|devlop|longest-streak|markdown-table|escape-string-regexp|decode-named-character-reference|character-entities|character-entities-[^/]+|character-reference-invalid|parse-entities|stringify-entities|is-plain-obj|is-decimal|is-alphanumerical|is-alphabetical|is-hexadecimal|estree-util-[^/]+|collapse-white-space|property-information|space-separated-tokens|comma-separated-tokens|style-to-js|style-to-object|web-namespaces|html-url-attributes|trim-lines)/)",
+      "/node_modules/(?!(fumadocs-ui|fumadocs-core|@fumadocs|@fuma-translate|@pierre|remark|remark-[^/]+|unified|unist-[^/]+|mdast-[^/]+|micromark|micromark-[^/]+|hast-[^/]+|vfile|vfile-[^/]+|bail|trough|zwitch|ccount|devlop|longest-streak|markdown-table|escape-string-regexp|decode-named-character-reference|character-entities|character-entities-[^/]+|character-reference-invalid|parse-entities|stringify-entities|is-plain-obj|is-decimal|is-alphanumerical|is-alphabetical|is-hexadecimal|estree-util-[^/]+|collapse-white-space|property-information|space-separated-tokens|comma-separated-tokens|style-to-js|style-to-object|web-namespaces|html-url-attributes|trim-lines)/)",
       "^.+\\.module\\.(css|sass|scss)$",
     ],
   };
