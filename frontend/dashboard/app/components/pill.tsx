@@ -315,7 +315,7 @@ const Pill: React.FC<PillProps> = ({
     }
     return (
       <Tooltip>
-        <TooltipTrigger asChild>{node}</TooltipTrigger>
+        <TooltipTrigger render={node} />
         <TooltipContent
           side="bottom"
           align="start"
@@ -330,13 +330,11 @@ const Pill: React.FC<PillProps> = ({
   if (onClick) {
     return wrapTip(
       <Badge
-        asChild
+        render={<button type="button" onClick={onClick} />}
         variant="outline"
         className={cn("select-none", defaults.tint, interactiveZone, className)}
       >
-        <button type="button" onClick={onClick}>
-          {body}
-        </button>
+        {body}
       </Badge>,
     );
   }

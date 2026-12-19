@@ -185,7 +185,7 @@ function NavDropdown({ label, onOpenChange, children }: NavDropdownProps) {
       <DropdownMenuTrigger
         className={cn(
           buttonVariants({ variant: "ghost" }),
-          "gap-1 data-[state=open]:bg-accent [&[data-state=open]>svg]:rotate-90",
+          "gap-1 data-popup-open:bg-accent [&[data-popup-open]>svg]:rotate-90",
         )}
       >
         {label}
@@ -227,20 +227,21 @@ function NavDropdownLink({
 }) {
   const external = !href.startsWith("/");
   return (
-    <DropdownMenuItem className={dropdownItemClassName} asChild>
-      {href === githubUrl ? (
-        <TrackGithubLink href={href} target="_blank" onClick={onSelect}>
-          {label}
-        </TrackGithubLink>
-      ) : (
-        <Link
-          href={href}
-          target={external ? "_blank" : undefined}
-          onClick={onSelect}
-        >
-          {label}
-        </Link>
-      )}
+    <DropdownMenuItem
+      className={dropdownItemClassName}
+      render={
+        href === githubUrl ? (
+          <TrackGithubLink href={href} target="_blank" onClick={onSelect} />
+        ) : (
+          <Link
+            href={href}
+            target={external ? "_blank" : undefined}
+            onClick={onSelect}
+          />
+        )
+      }
+    >
+      {label}
     </DropdownMenuItem>
   );
 }
@@ -405,15 +406,15 @@ export default function LandingHeader({
                       <DropdownMenuItem
                         key={link.href}
                         className={cn(dropdownItemClassName, "px-2")}
-                        asChild
+                        render={
+                          <Link
+                            href={link.href}
+                            target="_blank"
+                            aria-label={link.label}
+                          />
+                        }
                       >
-                        <Link
-                          href={link.href}
-                          target="_blank"
-                          aria-label={link.label}
-                        >
-                          <SocialLogo link={link} />
-                        </Link>
+                        <SocialLogo link={link} />
                       </DropdownMenuItem>
                     ))}
                   </div>
@@ -502,7 +503,7 @@ export default function LandingHeader({
       >
         {showNavLinks && (
           <>
-            <Accordion type="single" collapsible className="w-full px-4">
+            <Accordion className="w-full px-4">
               <AccordionItem value="product" className="border-b-0">
                 <AccordionTrigger className="font-display">
                   Product
@@ -557,7 +558,7 @@ export default function LandingHeader({
                 Blog
               </Link>
             </div>
-            <Accordion type="single" collapsible className="w-full px-4">
+            <Accordion className="w-full px-4">
               <AccordionItem value="resources" className="border-b-0">
                 <AccordionTrigger className="font-display">
                   Resources

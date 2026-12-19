@@ -11,7 +11,8 @@
 */
 @custom-variant dark (&:is(.dark *));
 
-/* Radix data-state to Tailwind variant mappings (from shadcn/tailwind.css) */
+/* Variants from shadcn/tailwind.css match data-state values, data-* state
+   attributes and data-orientation. */
 @custom-variant data-open {
     &:where([data-state="open"]),
     &:where([data-open]:not([data-open="false"])) {
@@ -94,13 +95,13 @@
             height: 0;
         }
         to {
-            height: var(--radix-accordion-content-height);
+            height: var(--accordion-panel-height);
         }
     }
 
     @keyframes accordion-up {
         from {
-            height: var(--radix-accordion-content-height);
+            height: var(--accordion-panel-height);
         }
         to {
             height: 0;

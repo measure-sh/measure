@@ -68,15 +68,15 @@ jest.mock("@/app/components/tooltip", () => ({
 
   TooltipTrigger: ({
     children,
-    asChild,
+    render,
     className,
   }: {
-    children: React.ReactNode;
-    asChild?: boolean;
+    children?: React.ReactNode;
+    render?: React.ReactElement;
     className?: string;
   }) => (
     <div className={className} data-testid="tooltip-trigger">
-      {children}
+      {render ?? children}
     </div>
   ),
 }));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
 
 jest.mock("@/app/api/api_calls", () => ({
   __esModule: true,
@@ -30,8 +31,10 @@ jest.mock("@/app/components/dropdown_menu", () => ({
   DropdownMenu: ({ children }: any) => (
     <div data-testid="dropdown-menu">{children}</div>
   ),
-  DropdownMenuTrigger: ({ children }: any) => (
-    <div data-testid="dropdown-trigger">{children}</div>
+  DropdownMenuTrigger: ({ children, render }: any) => (
+    <div data-testid="dropdown-trigger">
+      {render ? React.cloneElement(render, {}, children) : children}
+    </div>
   ),
   DropdownMenuContent: ({ children }: any) => (
     <div data-testid="dropdown-content">{children}</div>
@@ -44,8 +47,8 @@ jest.mock("@/app/components/dropdown_menu", () => ({
   ),
 }));
 
-jest.mock("@radix-ui/react-dropdown-menu", () => ({
-  DropdownMenuSeparator: () => <hr />,
+jest.mock("@base-ui/react/menu", () => ({
+  Menu: { Separator: () => <hr /> },
 }));
 
 import TeamSwitcher, {

@@ -66,18 +66,23 @@ export default function Error({
               {/* Plain anchor instead of Link so the app boots fresh after a
                   fatal error; the login page forwards signed-in users to
                   their team overview. */}
-              <Button asChild>
-                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-                <a href="/auth/login">Go to Dashboard</a>
+              <Button
+                // eslint-disable-next-line @next/next/no-html-link-for-pages
+                render={<a href="/auth/login" />}
+              >
+                Go to Dashboard
               </Button>
               {!isCloud() && (
-                <Button variant="secondary" asChild>
-                  <a
-                    target="_blank"
-                    href={`https://github.com/measure-sh/measure/issues/new?assignees=&labels=bug&projects=&template=bug_report.md&title=${encodeURIComponent(reportIssueTitle)}`}
-                  >
-                    Report Issue
-                  </a>
+                <Button
+                  variant="secondary"
+                  render={
+                    <a
+                      target="_blank"
+                      href={`https://github.com/measure-sh/measure/issues/new?assignees=&labels=bug&projects=&template=bug_report.md&title=${encodeURIComponent(reportIssueTitle)}`}
+                    />
+                  }
+                >
+                  Report Issue
                 </Button>
               )}
             </div>

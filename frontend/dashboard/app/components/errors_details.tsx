@@ -198,7 +198,7 @@ function renderThread(
     <AccordionItem
       value={`${thread.name}-${index}`}
       key={`${thread.name}-${index}`}
-      className="data-[state=open]:border-b-0"
+      className="data-open:border-b-0"
     >
       <AccordionTrigger className="font-display">
         {"Thread: " + thread.name}
@@ -624,16 +624,11 @@ export const ErrorsDetailsView: React.FC<ErrorsDetailsViewProps> = ({
                     <div className="py-4" />
                   </>
                 )}
-                <Accordion
-                  key={firstResult.id}
-                  type="single"
-                  collapsible
-                  defaultValue={topThreadValue}
-                >
+                <Accordion key={firstResult.id} defaultValue={[topThreadValue]}>
                   {stacktrace && (
                     <AccordionItem
                       value={topThreadValue}
-                      className="data-[state=open]:border-b-0"
+                      className="data-open:border-b-0"
                     >
                       <AccordionTrigger className="font-display">
                         {topThreadValue}

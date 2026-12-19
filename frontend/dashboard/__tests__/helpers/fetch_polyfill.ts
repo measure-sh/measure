@@ -73,4 +73,26 @@ if ((globalThis as any).__JEST_INTEGRATION__) {
   });
 }
 
+// jsdom lacks PointerEvent, which the switch and checkbox construct on click.
+if (
+  typeof globalThis.MouseEvent !== "undefined" &&
+  typeof globalThis.PointerEvent === "undefined"
+) {
+  class PointerEvent extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+      this.pointerType = init.pointerType ?? "";
+    }
+  }
+  Object.defineProperty(globalThis, "PointerEvent", {
+    value: PointerEvent,
+    writable: true,
+    configurable: true,
+  });
+}
+
 export {};

@@ -1004,7 +1004,7 @@ export default function SdkConfigurator({
       )}
 
       <div className="mt-6" hidden={showHistory}>
-        <Accordion type="single" collapsible className="w-full">
+        <Accordion className="w-full">
           {/* Errors Accordion */}
           <AccordionItem value="errors" className="mt-2">
             <AccordionTrigger className="font-body text-base">

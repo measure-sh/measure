@@ -346,16 +346,18 @@ const CopyAgentPrompt: React.FC<CopyAgentPromptProps> = ({
             {buttonLabel}
           </Button>
         </SimpleTooltip>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            className="rounded-l-none border-l-0"
-            disabled={loading}
-            aria-label="Copy prompt options"
-          >
-            <ChevronDown />
-          </Button>
+        <PopoverTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon"
+              className="rounded-l-none border-l-0"
+              disabled={loading}
+              aria-label="Copy prompt options"
+            />
+          }
+        >
+          <ChevronDown />
         </PopoverTrigger>
       </div>
       <PopoverContent align="end" className="w-fit p-2">

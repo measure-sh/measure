@@ -82,8 +82,7 @@ jest.mock("@nivo/line", () => {
   };
 });
 
-// The filter pickers are Radix popovers, which need a resize observer and
-// pointer capture that jsdom does not have.
+// jsdom lacks browser APIs used by the filter pickers.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

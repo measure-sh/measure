@@ -42,13 +42,13 @@ const DangerConfirmationDialog: React.FC<DangerConfirmationDialogProps> = ({
             Are you sure?
           </DialogTitle>
         </DialogHeader>
-        {/* Body may be a string or the caller's own block element (a div/ul or
-            <p>). Radix renders DialogDescription as a <p>, which can't legally
-            contain block elements, so when given an element adopt it as the
-            description (asChild) rather than nesting it inside the <p>. */}
-        <DialogDescription asChild={isValidElement(body)}>
-          {body}
-        </DialogDescription>
+        {/* The body may be a string or a block element. Using the element as
+            the description avoids nesting block content inside a p element. */}
+        {isValidElement(body) ? (
+          <DialogDescription render={body} />
+        ) : (
+          <DialogDescription>{body}</DialogDescription>
+        )}
         <DialogFooter>
           <Button variant="destructive" onClick={onAffirmativeAction}>
             {affirmativeText}

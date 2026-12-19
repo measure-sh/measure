@@ -63,7 +63,7 @@ jest.mock("@nivo/heatmap", () => ({
   ),
 }));
 
-// Radix popovers and cmdk need browser APIs jsdom lacks.
+// jsdom lacks browser APIs used by the popovers and cmdk.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

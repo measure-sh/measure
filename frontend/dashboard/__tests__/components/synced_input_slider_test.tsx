@@ -1,10 +1,10 @@
 import { SyncedInputSlider } from "@/app/components/synced_input_slider";
-import { describe, expect, it, jest } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 
-// Radix Slider measures its track via ResizeObserver, absent in jsdom.
+// jsdom lacks ResizeObserver, which the slider uses to measure its track.
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class ResizeObserver {
     observe() {}
@@ -12,6 +12,18 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   } as any;
 }
+
+// The slider waits for a track width before showing its thumb. jsdom gives
+// every element a zero-size box.
+beforeAll(() => {
+  jest
+    .spyOn(Element.prototype, "getBoundingClientRect")
+    .mockReturnValue(new DOMRect(0, 0, 100, 16));
+});
+
+afterAll(() => {
+  jest.restoreAllMocks();
+});
 
 type Props = ComponentProps<typeof SyncedInputSlider>;
 
@@ -69,12 +81,12 @@ describe("SyncedInputSlider", () => {
       expect(screen.getByText("100%")).toBeInTheDocument();
     });
 
-    it("exposes the value, min and max on the slider", () => {
+    it("exposes the value, min and max on the slider", async () => {
       setup({ value: 42 });
-      const slider = screen.getByRole("slider");
+      const slider = await screen.findByRole("slider");
       expect(slider).toHaveAttribute("aria-valuenow", "42");
-      expect(slider).toHaveAttribute("aria-valuemin", "0");
-      expect(slider).toHaveAttribute("aria-valuemax", "100");
+      expect(slider).toHaveAttribute("min", "0");
+      expect(slider).toHaveAttribute("max", "100");
     });
 
     it("computes the slider step from a step function", () => {
@@ -203,9 +215,12 @@ describe("SyncedInputSlider", () => {
       expect(input()).toHaveValue("75");
     });
 
-    it("updates the slider position when the value prop changes", () => {
+    it("updates the slider position when the value prop changes", async () => {
       const { props, rerender } = setup({ value: 50 });
-      expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "50");
+      expect(await screen.findByRole("slider")).toHaveAttribute(
+        "aria-valuenow",
+        "50",
+      );
 
       rerender(<SyncedInputSlider {...props} value={75} />);
       expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "75");

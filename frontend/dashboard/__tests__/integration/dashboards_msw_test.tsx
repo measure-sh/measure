@@ -78,8 +78,7 @@ jest.mock("react-grid-layout", () => ({
   verticalCompactor: {},
 }));
 
-// The dialogs and pickers are Radix components, which need a resize observer
-// and pointer capture that jsdom does not have.
+// jsdom lacks browser APIs used by the dialogs and pickers.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

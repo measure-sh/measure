@@ -122,8 +122,7 @@ jest.mock("@nivo/funnel", () => ({
   ),
 }));
 
-// The app picker, step picker and editor are Radix popovers and dialogs,
-// which need a resize observer and pointer capture that jsdom does not have.
+// jsdom lacks browser APIs used by the app picker, step picker and editor.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

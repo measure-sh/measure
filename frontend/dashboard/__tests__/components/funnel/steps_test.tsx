@@ -16,6 +16,7 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
 } from "@testing-library/react";
 
 // jsdom does no layout, so element widths come from this description.
@@ -353,8 +354,10 @@ describe("FunnelSteps", () => {
     it("shows every step, including hidden ones, when the pill is focused", async () => {
       const { container } = renderFiveSteps(240);
       fireEvent.focus(visiblePill(container));
-      expect(await screen.findByRole("tooltip")).toHaveTextContent(
-        "open → browse → cart → pay → done",
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-slot="tooltip-content"]'),
+        ).toHaveTextContent("open → browse → cart → pay → done"),
       );
     });
   });

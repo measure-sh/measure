@@ -6,41 +6,34 @@ import { createPortal } from "react-dom";
 
 jest.mock("@/app/components/popover", () => {
   const PopoverOpen = { current: false };
-  // Radix reports a press outside the popover to this handler; the tests call
-  // it with a press they build themselves.
-  const pointerDownOutside = { current: (_event: any) => {} };
+  // The tests pass this handler a press they build themselves, as the popover
+  // would when a press happens outside it.
+  const openChange = { current: (_open: boolean, _details: any) => {} };
   return {
     __esModule: true,
-    pointerDownOutside,
-    Popover: ({ children, open }: any) => {
+    openChange,
+    Popover: ({ children, open, onOpenChange }: any) => {
       PopoverOpen.current = open;
+      openChange.current = onOpenChange;
       return <div data-testid="popover">{children}</div>;
     },
-    PopoverTrigger: ({ children }: any) => (
-      <div data-testid="popover-trigger">{children}</div>
+    PopoverTrigger: ({ render }: any) => (
+      <div data-testid="popover-trigger">{render}</div>
     ),
-    PopoverContent: ({
-      children,
-      onCloseAutoFocus,
-      onPointerDownOutside,
-    }: any) => {
-      pointerDownOutside.current = onPointerDownOutside;
-      return PopoverOpen.current ? (
-        <div data-testid="popover-content">
+    PopoverClose: () => null,
+    PopoverContent: ({ children, finalFocus, ref }: any) =>
+      PopoverOpen.current ? (
+        <div data-testid="popover-content" ref={ref}>
           {children}
-          {/* Stands in for Radix finishing a close: it offers the close to the
-              handler and, unless the handler takes it, focuses the trigger. */}
+          {/* The popover asks finalFocus where to put focus as it closes, then
+              focuses the trigger when the answer is true. */}
           <button
             data-testid="close-popover"
-            onClick={(e) => {
-              let taken = false;
-              onCloseAutoFocus?.({
-                preventDefault: () => {
-                  taken = true;
-                },
-                currentTarget: e.currentTarget.parentElement,
-              } as any);
-              if (!taken) {
+            onClick={() => {
+              const target = finalFocus?.();
+              if (target instanceof HTMLElement) {
+                target.focus();
+              } else if (target === true) {
                 document
                   .querySelector<HTMLElement>(
                     "[data-testid='popover-trigger'] button",
@@ -52,8 +45,7 @@ jest.mock("@/app/components/popover", () => {
             close
           </button>
         </div>
-      ) : null;
-    },
+      ) : null,
   };
 });
 
@@ -141,21 +133,22 @@ function renderPicker(
 }
 
 const popover = jest.requireMock("@/app/components/popover") as {
-  pointerDownOutside: { current: (event: unknown) => void };
+  openChange: { current: (open: boolean, details: unknown) => void };
 };
 
-// Hands the picker a press it did not receive itself, the way Radix does, and
-// reports whether the picker asked to stay open.
+// The tests pass the picker an outside press, as the popover would, and check
+// whether the picker asks to stay open.
 function pressOutside(
   target: Node,
   press: { button?: number; ctrlKey?: boolean } = {},
 ) {
-  const preventDefault = jest.fn();
-  popover.pointerDownOutside.current({
-    detail: { originalEvent: { target, button: 0, ...press } },
-    preventDefault,
+  const cancel = jest.fn();
+  popover.openChange.current(false, {
+    reason: "outside-press",
+    event: { target, button: 0, ctrlKey: false, ...press },
+    cancel,
   });
-  return preventDefault;
+  return cancel;
 }
 
 describe("ValuePicker", () => {

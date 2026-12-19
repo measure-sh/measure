@@ -33,6 +33,7 @@ if (typeof globalThis.ResizeObserver === "undefined") {
     disconnect() {}
   } as any;
 }
+Element.prototype.scrollIntoView = jest.fn();
 
 // --- External dependency mocks ---
 

@@ -202,23 +202,22 @@ describe("Pill", () => {
   });
 
   describe("tooltip", () => {
-    // No tooltip: the badge renders as a plain Badge with data-slot="badge".
-    // With tooltip enabled, Radix wraps it and overrides data-slot via Slot.
+    // Without a tooltip, the badge keeps data-slot="badge".
+    // A tooltip trigger replaces data-slot on the badge.
     it("renders the badge as a plain Badge when tooltip is omitted", () => {
       render(<Pill>just a chip</Pill>);
       const badge = findBadge("just a chip");
       expect(badge).not.toBeNull();
     });
 
-    it("wraps the badge in a Radix tooltip trigger when tooltip prop is true", () => {
+    it("wraps the badge in a tooltip trigger when tooltip prop is true", () => {
       const { container } = render(<Pill tooltip>Device: Pixel 8</Pill>);
-      // Radix overlays data-slot="tooltip-trigger" on the asChild target.
       expect(
         container.querySelector('[data-slot="tooltip-trigger"]'),
       ).not.toBeNull();
     });
 
-    it("wraps the badge in a Radix tooltip trigger when tooltip is a string", () => {
+    it("wraps the badge in a tooltip trigger when tooltip is a string", () => {
       const { container } = render(<Pill tooltip="full text">truncated</Pill>);
       expect(
         container.querySelector('[data-slot="tooltip-trigger"]'),

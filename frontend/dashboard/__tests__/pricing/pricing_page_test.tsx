@@ -2,7 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import "@testing-library/jest-dom";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 
-// Radix Slider (inside the calculator) measures its track via ResizeObserver.
+// The calculator slider uses ResizeObserver to measure its track.
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class ResizeObserver {
     observe() {}

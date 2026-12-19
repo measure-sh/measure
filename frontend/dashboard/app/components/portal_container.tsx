@@ -3,11 +3,11 @@
 import { createContext, useContext } from "react";
 
 /**
- * The DOM node that floating Radix layers (tooltips, popovers, …) portal into.
- * `null` keeps Radix's default — the host document body. ScaledPreview sets it
- * to the iframe body so floating UI renders inside the iframe alongside its
- * trigger, instead of escaping to the host page (which breaks positioning and
- * hover tracking across the iframe boundary).
+ * The DOM node where base-ui floating layers (tooltips, popovers) are
+ * rendered. When `null`, they use base-ui’s default: the host document body.
+ * ScaledPreview sets this to the iframe body so floating UI stays alongside its
+ * trigger instead of escaping to the host page, where positioning and hover
+ * tracking can break across the iframe boundary.
  */
 const PortalContainerContext = createContext<HTMLElement | null>(null);
 

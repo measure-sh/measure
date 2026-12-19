@@ -32,7 +32,7 @@ interface KeyPickerProps<Key extends FilterKey> {
   // What the list calls its keys, such as "filters" or "fields".
   noun?: string;
   onAddGroup?: () => void;
-  trigger: React.ReactNode;
+  trigger: React.ReactElement;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   align?: "start" | "end";
@@ -295,6 +295,8 @@ function KeyList<Key extends FilterKey>({
                   key.name_prefix === undefined ? onSelect(key) : setNaming(key)
                 }
                 data-testid={`filter-key-${key.name}`}
+                data-picker-option
+                tabIndex={-1}
                 className={`flex flex-col items-start gap-0.5 w-full text-left px-2 py-1.5 rounded outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground ${
                   selected !== null && isSelected(key, selected.name)
                     ? "bg-accent"
@@ -396,7 +398,7 @@ export function OperatorPicker({
   selected: string | null;
   operatorLabels: Record<string, string>;
   onSelect: (operator: string) => void;
-  trigger: React.ReactNode;
+  trigger: React.ReactElement;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stayOpenWithin?: React.RefObject<HTMLElement | null>;
@@ -414,10 +416,12 @@ export function OperatorPicker({
           <Button
             key={operator}
             variant="ghost"
-            className={`justify-start font-display text-sm ${
+            className={`justify-start font-display text-sm focus-visible:ring-0 focus-visible:bg-accent focus-visible:text-accent-foreground ${
               selected === operator ? "bg-accent" : ""
             }`}
             data-testid={`filter-op-${operator}`}
+            data-picker-option
+            tabIndex={-1}
             onClick={() => onSelect(operator)}
           >
             {operatorLabels[operator] ?? operator}

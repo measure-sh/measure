@@ -76,8 +76,7 @@ jest.mock("@nivo/line", () => {
   };
 });
 
-// The trace name select and the filter pickers are Radix popovers, which
-// need a resize observer and pointer capture that jsdom does not have.
+// jsdom lacks browser APIs used by the trace name select and filter pickers.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

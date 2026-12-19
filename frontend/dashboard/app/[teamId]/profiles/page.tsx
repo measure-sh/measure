@@ -73,7 +73,7 @@ function IconAction({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipTrigger render={children} />
       <TooltipContent side="bottom" className="font-body text-sm">
         {label}
       </TooltipContent>
@@ -113,23 +113,29 @@ function ProfileActions({
         </Button>
       </IconAction>
       <IconAction label="View session replay">
-        <Button variant="outline" size="icon" asChild>
-          <Link href={sessionHref} aria-label="View session replay">
-            <Video />
-          </Link>
+        <Button
+          variant="outline"
+          size="icon"
+          render={<Link href={sessionHref} aria-label="View session replay" />}
+        >
+          <Video />
         </Button>
       </IconAction>
       <IconAction label="Download">
-        <Button variant="outline" size="icon" asChild>
-          <a
-            href={attachment?.location}
-            download={attachment?.name}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Download"
-          >
-            <Download />
-          </a>
+        <Button
+          variant="outline"
+          size="icon"
+          render={
+            <a
+              href={attachment?.location}
+              download={attachment?.name}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Download"
+            />
+          }
+        >
+          <Download />
         </Button>
       </IconAction>
     </div>

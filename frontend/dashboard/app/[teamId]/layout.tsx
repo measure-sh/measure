@@ -339,28 +339,24 @@ export default function DashboardLayout({
                         {item.items.map((item) => (
                           <SidebarMenuSubItem key={item.title}>
                             <SidebarMenuSubButton
-                              asChild
                               isActive={item.isActive}
                               className="h-auto font-body rounded-lg p-2 text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
-                            >
-                              <a
-                                href={
-                                  item.external
-                                    ? `${item.url}`
-                                    : `/${selectedTeam?.id}/${item.url}${item.queryString ?? ""}`
+                              href={
+                                item.external
+                                  ? `${item.url}`
+                                  : `/${selectedTeam?.id}/${item.url}${item.queryString ?? ""}`
+                              }
+                              onClick={(e) => {
+                                if (!item.external) {
+                                  e.preventDefault();
+                                  handleNavClick(item.url);
+                                  router.push(
+                                    `/${selectedTeam?.id}/${item.url}${item.queryString ?? ""}`,
+                                  );
                                 }
-                                onClick={(e) => {
-                                  if (!item.external) {
-                                    e.preventDefault();
-                                    handleNavClick(item.url);
-                                    router.push(
-                                      `/${selectedTeam?.id}/${item.url}${item.queryString ?? ""}`,
-                                    );
-                                  }
-                                }}
-                              >
-                                {item.title}
-                              </a>
+                              }}
+                            >
+                              {item.title}
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
                         ))}

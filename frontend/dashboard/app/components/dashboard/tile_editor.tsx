@@ -59,14 +59,10 @@ interface TileEditorProps {
 export default function TileEditor(props: TileEditorProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent
-        // Only new tiles have a description, so omit aria-describedby for existing
-        // tiles to avoid a Radix warning.
-        {...("id" in props.target ? { "aria-describedby": undefined } : {})}
-        className="bg-background text-foreground sm:max-w-3xl max-h-[90vh] overflow-y-auto"
-      >
-        {/* Mount only while open so cancelled edits are discarded on close. */}
-        {props.open && <TileEditorForm {...props} />}
+      <DialogContent className="bg-background text-foreground sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+        {/* Keep the form mounted during the close animation; cancelled edits
+            are discarded. */}
+        <TileEditorForm {...props} />
       </DialogContent>
     </Dialog>
   );

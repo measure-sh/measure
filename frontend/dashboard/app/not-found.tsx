@@ -10,9 +10,7 @@ export default function NotFound() {
         Sorry, we couldn&apos;t find the page you were looking for...
       </p>
       <div className="py-4" />
-      <Button asChild>
-        <Link href="/auth/login">Go to Dashboard</Link>
-      </Button>
+      <Button render={<Link href="/auth/login" />}>Go to Dashboard</Button>
     </div>
   );
 }

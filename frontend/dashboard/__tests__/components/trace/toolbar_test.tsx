@@ -112,7 +112,7 @@ describe("TraceToolbar — errors", () => {
   it("toggles highlightErrors via the switch", () => {
     const { setHighlightErrors } = setup({ highlightErrors: false });
     fireEvent.click(screen.getByLabelText("Show errors"));
-    expect(setHighlightErrors).toHaveBeenCalledWith(true);
+    expect(setHighlightErrors).toHaveBeenCalledWith(true, expect.anything());
   });
 });
 

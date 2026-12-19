@@ -620,7 +620,7 @@ export default function CrashlyticsAlternative() {
             <h2 className="text-3xl font-display mb-8">
               Firebase Crashlytics alternative FAQs
             </h2>
-            <Accordion type="single" collapsible>
+            <Accordion>
               {faqs.map((faq) => (
                 <AccordionItem key={faq.question} value={faq.question}>
                   <AccordionTrigger className="text-xl font-display font-normal hover:no-underline">

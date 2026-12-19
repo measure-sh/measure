@@ -1,8 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-// Radix tooltip content measures its arrow via ResizeObserver, absent in jsdom.
+// jsdom lacks ResizeObserver, which the tooltip uses to position its content.
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class ResizeObserver {
     observe() {}
@@ -60,8 +60,10 @@ describe("RowLinkCell", () => {
   it("shows the tooltip when the link is focused", async () => {
     const { container } = renderCell("Checkout flow with a long name");
     fireEvent.focus(container.querySelector("a")!);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Checkout flow with a long name",
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slot="tooltip-content"]'),
+      ).toHaveTextContent("Checkout flow with a long name"),
     );
   });
 });
