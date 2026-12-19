@@ -168,7 +168,7 @@ const NetworkTimelinePlot: React.FC<Props> = ({ data }) => {
 
   return (
     <div className="flex font-body flex-col items-center w-full">
-      {maxBucket > minBucket && (
+      {maxBucket > sliderMin && (
         <div className="flex flex-col gap-2 w-full py-4">
           <div className="flex items-center text-muted-foreground justify-end">
             <label className="font-body text-xs">

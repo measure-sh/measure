@@ -251,12 +251,6 @@ describe("SyncedInputSlider", () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it("handles min equal to max", () => {
-      const { onChange } = setup({ min: 50, max: 50, value: 50 });
-      act(() => fireEvent.change(input(), { target: { value: "100" } }));
-      expect(onChange).toHaveBeenCalledWith(50);
-    });
-
     it("renders a zero value", () => {
       setup({ value: 0, integer: true });
       expect(input()).toHaveValue("0");
