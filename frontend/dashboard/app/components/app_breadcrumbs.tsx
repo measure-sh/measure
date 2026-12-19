@@ -157,8 +157,11 @@ export default function AppBreadcrumbs() {
         ) : (
           <>
             <BreadcrumbItem>
-              <BreadcrumbLink asChild className="font-display">
-                <Link href={sectionHref}>{sectionTitle}</Link>
+              <BreadcrumbLink
+                render={<Link href={sectionHref} />}
+                className="font-display"
+              >
+                {sectionTitle}
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator />

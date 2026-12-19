@@ -50,8 +50,7 @@ jest.mock("next/link", () => ({
   ),
 }));
 
-// The filter pickers, which are Radix popovers, and the journey graph need a
-// resize observer and pointer capture, which jsdom lacks.
+// jsdom lacks browser APIs used by the filter pickers and journey graph.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

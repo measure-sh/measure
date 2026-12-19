@@ -1,6 +1,6 @@
 "use client";
 
-import { Slot } from "@radix-ui/react-slot";
+import { useRender } from "@base-ui/react/use-render";
 import { type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
@@ -33,9 +33,9 @@ const LoadingSpinner = ({ className }: { className?: string }) => (
 
 const Button = React.forwardRef<
   HTMLButtonElement,
-  React.ComponentProps<"button"> &
+  Omit<useRender.ComponentProps<"button">, "className"> &
     VariantProps<typeof buttonVariants> & {
-      asChild?: boolean;
+      className?: string;
       loading?: boolean;
     }
 >(
@@ -44,7 +44,7 @@ const Button = React.forwardRef<
       className,
       variant,
       size,
-      asChild = false,
+      render,
       loading = false,
       disabled,
       children,
@@ -52,17 +52,18 @@ const Button = React.forwardRef<
     },
     ref,
   ) => {
-    const Comp = asChild ? Slot : "button";
-
-    return (
-      <Comp
-        data-slot="button"
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
-        disabled={disabled || loading}
-        {...props}
-      >
-        {loading ? (
+    return useRender({
+      // useRender's default button tag sets type="button". Passing a button
+      // element keeps the browser's default type, so a Button in a form without
+      // a type prop still submits the form.
+      render: render ?? <button />,
+      ref,
+      props: {
+        "data-slot": "button",
+        ...props,
+        className: cn(buttonVariants({ variant, size, className })),
+        disabled: disabled || loading,
+        children: loading ? (
           <>
             <span
               className={cn(
@@ -78,9 +79,9 @@ const Button = React.forwardRef<
           </>
         ) : (
           children
-        )}
-      </Comp>
-    );
+        ),
+      },
+    });
   },
 );
 Button.displayName = "Button";

@@ -40,7 +40,7 @@ jest.mock("@/app/components/button", () => ({
     disabled,
     variant,
     size,
-    asChild,
+    render,
     className,
     ...props
   }: any) => (
@@ -61,7 +61,9 @@ jest.mock("@/app/components/input", () => ({
 
 jest.mock("@/app/components/tooltip", () => ({
   Tooltip: ({ children }: any) => <div>{children}</div>,
-  TooltipTrigger: ({ children }: any) => <div>{children}</div>,
+  TooltipTrigger: ({ children, render }: any) => (
+    <div>{render ?? children}</div>
+  ),
   TooltipContent: ({ children }: any) => (
     <div data-testid="tooltip-content">{children}</div>
   ),
@@ -69,8 +71,10 @@ jest.mock("@/app/components/tooltip", () => ({
 
 jest.mock("@/app/components/popover", () => ({
   Popover: ({ children }: any) => <div data-testid="popover">{children}</div>,
-  PopoverTrigger: ({ children }: any) => (
-    <div data-testid="popover-trigger">{children}</div>
+  PopoverTrigger: ({ children, render }: any) => (
+    <div data-testid="popover-trigger">
+      {render ? React.cloneElement(render, {}, children) : children}
+    </div>
   ),
   PopoverContent: ({ children }: any) => (
     <div data-testid="popover-content">{children}</div>

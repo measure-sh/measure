@@ -1,6 +1,6 @@
 "use client";
 
-import { DropdownMenuSeparator } from "@radix-ui/react-dropdown-menu";
+import { Menu } from "@base-ui/react/menu";
 import { ChevronsUpDown } from "lucide-react";
 import React, { useState } from "react";
 import { Team } from "../api/api_calls";
@@ -44,37 +44,37 @@ const TeamSwitcher: React.FC<TeamSwitcherProps> = ({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild className="w-full select-none">
-        <Button
-          variant="outline"
-          className="flex justify-between w-full font-display"
-          disabled={
-            teamsSwitcherStatus === TeamsSwitcherStatus.Loading ||
-            teamsSwitcherStatus === TeamsSwitcherStatus.Error
-          }
-        >
-          {teamsSwitcherStatus == TeamsSwitcherStatus.Loading && (
-            <Skeleton className="h-4 w-24" />
-          )}
-          {teamsSwitcherStatus == TeamsSwitcherStatus.Error && (
-            <p>Teams Fetch Error</p>
-          )}
-          {teamsSwitcherStatus == TeamsSwitcherStatus.Success && (
-            <span className="truncate">
-              {selectedItem ? selectedItem.name : items![initialItemIndex].name}
-            </span>
-          )}
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        className="select-none"
-        onCloseAutoFocus={(e) => e.preventDefault()}
+      <DropdownMenuTrigger
+        className="w-full select-none"
+        render={
+          <Button
+            variant="outline"
+            className="flex justify-between w-full font-display"
+            disabled={
+              teamsSwitcherStatus === TeamsSwitcherStatus.Loading ||
+              teamsSwitcherStatus === TeamsSwitcherStatus.Error
+            }
+          />
+        }
       >
+        {teamsSwitcherStatus == TeamsSwitcherStatus.Loading && (
+          <Skeleton className="h-4 w-24" />
+        )}
+        {teamsSwitcherStatus == TeamsSwitcherStatus.Error && (
+          <p>Teams Fetch Error</p>
+        )}
+        {teamsSwitcherStatus == TeamsSwitcherStatus.Success && (
+          <span className="truncate">
+            {selectedItem ? selectedItem.name : items![initialItemIndex].name}
+          </span>
+        )}
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="select-none">
         <DropdownMenuLabel className="font-display">
           Select Team
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
+        <Menu.Separator />
         {teamsSwitcherStatus === TeamsSwitcherStatus.Success &&
           items?.map((item, index) => (
             <DropdownMenuItem

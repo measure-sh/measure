@@ -17,6 +17,7 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
+  CommandList,
 } from "../command";
 import {
   Dialog,
@@ -64,19 +65,21 @@ function EventPicker({
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          type="button"
-          className="flex justify-between flex-1 min-w-0 font-body"
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            type="button"
+            className="flex justify-between flex-1 min-w-0 font-body"
+          />
+        }
+      >
+        <span
+          className={`truncate ${selected === "" ? "text-muted-foreground" : ""}`}
         >
-          <span
-            className={`truncate ${selected === "" ? "text-muted-foreground" : ""}`}
-          >
-            {selected === "" ? "Select event" : selected}
-          </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+          {selected === "" ? "Select event" : selected}
+        </span>
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </PopoverTrigger>
       <PopoverContent className="p-0 w-72" align="start">
         {/* Search is handled by server so we turn it off locally */}
@@ -114,21 +117,23 @@ function EventPicker({
               </div>
             </CommandEmpty>
           )}
-          <CommandGroup className="max-h-72 overflow-auto">
-            {(eventNamesQuery.data?.results ?? []).map((name) => (
-              <CommandItem
-                key={name}
-                value={name}
-                onSelect={() => {
-                  onChange(name);
-                  changeOpen(false);
-                }}
-                className="font-body text-sm"
-              >
-                {name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          <CommandList className="max-h-72 overflow-auto">
+            <CommandGroup>
+              {(eventNamesQuery.data?.results ?? []).map((name) => (
+                <CommandItem
+                  key={name}
+                  value={name}
+                  onSelect={() => {
+                    onChange(name);
+                    changeOpen(false);
+                  }}
+                  className="font-body text-sm"
+                >
+                  {name}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
           {eventNamesQuery.data?.truncated && (
             <p className="font-body text-xs text-muted-foreground border-t px-3 py-2">
               Showing the first {eventNamesQuery.data.results.length}. Keep
@@ -203,9 +208,9 @@ export default function FunnelEditor(props: FunnelEditorProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="bg-background text-foreground sm:max-w-xl">
-        {/* Mounted only while open, so every opening starts from the saved
-            funnel and drops edits that were cancelled. */}
-        {props.open && <FunnelEditorForm {...props} />}
+        {/* Keep the form mounted during the close animation; each opening
+            starts with saved funnel data. */}
+        <FunnelEditorForm {...props} />
       </DialogContent>
     </Dialog>
   );

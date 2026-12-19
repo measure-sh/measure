@@ -31,9 +31,9 @@ export default function DashboardEditor(props: DashboardEditorProps) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="bg-background text-foreground sm:max-w-xl">
-        {/* Mounted only while open, so every opening starts from the saved
-            dashboard and drops edits that were cancelled. */}
-        {props.open && <DashboardEditorForm {...props} />}
+        {/* Keep the form mounted during the close animation; each opening
+            starts with saved dashboard data. */}
+        <DashboardEditorForm {...props} />
       </DialogContent>
     </Dialog>
   );

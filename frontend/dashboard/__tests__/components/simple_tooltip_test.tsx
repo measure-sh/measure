@@ -37,13 +37,13 @@ describe("SimpleTooltip", () => {
     expect(screen.getByText("trigger")).toBeInTheDocument();
   });
 
-  it("merges triggerClassName onto the asChild trigger", () => {
+  it("merges triggerClassName onto the child element", () => {
     render(
       <SimpleTooltip content="hi" triggerClassName="transition-all">
         <button>trigger</button>
       </SimpleTooltip>,
     );
-    // asChild (the default) merges trigger props onto the child element.
+    // The trigger uses the child element, so its props merge onto the child.
     expect(screen.getByText("trigger").className).toContain("transition-all");
   });
 });

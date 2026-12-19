@@ -32,11 +32,13 @@ const AlertDialog: React.FC<AlertDialogProps> = ({
         <DialogHeader>
           <DialogTitle className="font-display">{title}</DialogTitle>
         </DialogHeader>
-        {/* Adopt the body's own element so block content (div/ul/p)
-                    isn't illegally nested inside the <p> Radix renders. */}
-        <DialogDescription asChild={isValidElement(body)}>
-          {body}
-        </DialogDescription>
+        {/* The body supplies the description element, allowing block content
+            such as div, ul or p without nesting it inside a p element. */}
+        {isValidElement(body) ? (
+          <DialogDescription render={body} />
+        ) : (
+          <DialogDescription>{body}</DialogDescription>
+        )}
         <DialogFooter>
           <Button
             variant="outline"

@@ -8,17 +8,14 @@ interface SimpleTooltipProps {
   // The tooltip body. When falsy, children render with no tooltip wrapper.
   content: React.ReactNode;
   // The element the tooltip is attached to.
-  children: React.ReactNode;
+  children: React.ReactElement;
   side?: React.ComponentProps<typeof TooltipContent>["side"];
   align?: React.ComponentProps<typeof TooltipContent>["align"];
   sideOffset?: number;
   // Class applied to the floating content panel.
   contentClassName?: string;
-  // Class applied to the trigger wrapper.
+  // The class is merged onto the trigger element.
   triggerClassName?: string;
-  // Render the trigger as its single child (Radix asChild). Defaults to true,
-  // matching every current call site.
-  asChild?: boolean;
 }
 
 // Collapses the Tooltip / TooltipTrigger / TooltipContent trio into one element
@@ -32,16 +29,13 @@ export default function SimpleTooltip({
   sideOffset,
   contentClassName,
   triggerClassName,
-  asChild = true,
 }: SimpleTooltipProps) {
   if (!content) {
     return <>{children}</>;
   }
   return (
     <Tooltip>
-      <TooltipTrigger asChild={asChild} className={triggerClassName}>
-        {children}
-      </TooltipTrigger>
+      <TooltipTrigger render={children} className={triggerClassName} />
       <TooltipContent
         side={side}
         align={align}

@@ -176,7 +176,7 @@ async function submit() {
 
 describe("FunnelEditor", () => {
   beforeAll(() => {
-    // jsdom has neither, and the Radix popover and cmdk list call them.
+    // jsdom lacks both APIs, which the popover and cmdk list use.
     global.ResizeObserver = class {
       observe() {}
       unobserve() {}
@@ -346,7 +346,7 @@ describe("FunnelEditor", () => {
           jest.advanceTimersByTime(500);
         });
         fireEvent.click(screen.getByRole("option", { name: "purchase" }));
-        // Radix finishes closing the popover on a timer.
+        // Runs the timer the popover starts on close.
         act(() => {
           jest.advanceTimersByTime(0);
         });
@@ -824,7 +824,7 @@ describe("FunnelEditor", () => {
     it("closes from the dialog close button", () => {
       const { props } = renderEditor();
       fireEvent.click(screen.getByRole("button", { name: "Close" }));
-      expect(props.onOpenChange).toHaveBeenCalledWith(false);
+      expect(props.onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 
     it("drops unsaved edits of a funnel when reopened", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FunnelConversion } from "../../api/api_calls";
 import {
   type FilterParams,
@@ -16,7 +16,7 @@ import { formatShare } from "./format";
 import { useStepColor } from "./step_color";
 import { numberToKMB } from "../../utils/number_utils";
 import { Button } from "../button";
-import { Command, CommandGroup, CommandItem } from "../command";
+import { Command, CommandGroup, CommandItem, CommandList } from "../command";
 import type { FrictionItemTarget } from "./analytics";
 import FunnelStepErrors from "./step_errors";
 import FunnelStepNetwork from "./step_network";
@@ -101,47 +101,58 @@ export function StepPairSelect({
   const [open, setOpen] = useState(false);
   const { steps } = conversion;
   const options = [null, ...steps.slice(1).map((_, i) => i + 1)];
+  const commandRef = useRef<HTMLDivElement>(null);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="flex justify-between w-fit min-w-0 max-w-full select-none font-display"
-        >
-          <StepPair conversion={conversion} step={selectedStep} />
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            className="flex justify-between w-fit min-w-0 max-w-full select-none font-display"
+          />
+        }
+      >
+        <StepPair conversion={conversion} step={selectedStep} />
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </PopoverTrigger>
-      <PopoverContent className="p-0 w-auto min-w-80" align="start">
-        <Command>
-          <CommandGroup className="max-h-72 overflow-auto">
-            {options.map((step) => {
-              const { from, to } = stepRange(conversion, step);
-              const reached = steps[from].users;
-              const dropped = reached - steps[to].users;
-              return (
-                <CommandItem
-                  key={step ?? "overall"}
-                  value={String(step ?? "overall")}
-                  onSelect={() => {
-                    onSelectStep(step);
-                    setOpen(false);
-                  }}
-                  className="flex items-center gap-4 font-display text-sm"
-                >
-                  <StepPair conversion={conversion} step={step} />
-                  <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">
-                    {numberToKMB(dropped)} dropped ·{" "}
-                    {formatShare(dropped, reached)}
-                  </span>
-                  <Check
-                    className={`h-4 w-4 shrink-0 ${step === selectedStep ? "" : "invisible"}`}
-                  />
-                </CommandItem>
-              );
-            })}
-          </CommandGroup>
+      {/* cmdk handles arrow keys only while focus is inside Command. With no
+          search input, focus Command so the arrow keys work. */}
+      <PopoverContent
+        className="p-0 w-auto min-w-80"
+        align="start"
+        initialFocus={commandRef}
+      >
+        <Command ref={commandRef}>
+          <CommandList className="max-h-72 overflow-auto">
+            <CommandGroup>
+              {options.map((step) => {
+                const { from, to } = stepRange(conversion, step);
+                const reached = steps[from].users;
+                const dropped = reached - steps[to].users;
+                return (
+                  <CommandItem
+                    key={step ?? "overall"}
+                    value={String(step ?? "overall")}
+                    onSelect={() => {
+                      onSelectStep(step);
+                      setOpen(false);
+                    }}
+                    className="flex items-center gap-4 font-display text-sm"
+                  >
+                    <StepPair conversion={conversion} step={step} />
+                    <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">
+                      {numberToKMB(dropped)} dropped ·{" "}
+                      {formatShare(dropped, reached)}
+                    </span>
+                    <Check
+                      className={`h-4 w-4 shrink-0 ${step === selectedStep ? "" : "invisible"}`}
+                    />
+                  </CommandItem>
+                );
+              })}
+            </CommandGroup>
+          </CommandList>
         </Command>
       </PopoverContent>
     </Popover>

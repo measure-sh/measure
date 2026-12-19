@@ -99,7 +99,7 @@ export default function OnboardingWaiting({
       <Collapsible className="border-t border-border bg-muted/30">
         <CollapsibleTrigger className="group flex flex-row w-full items-center justify-between px-5 py-3 text-sm text-muted-foreground hover:text-foreground cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
           No crash yet?
-          <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
+          <ChevronDown className="size-4 transition-transform group-data-panel-open:rotate-180" />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <ol className="flex flex-col gap-3 px-5 pb-5 pt-1 text-sm">

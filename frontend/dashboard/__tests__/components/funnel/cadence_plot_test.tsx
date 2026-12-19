@@ -44,6 +44,7 @@ jest.mock("@/app/components/command", () => ({
   Command: ({ children }: any) => <div>{children}</div>,
   CommandInput: () => null,
   CommandEmpty: () => null,
+  CommandList: ({ children }: any) => <div>{children}</div>,
   CommandGroup: ({ children }: any) => <div>{children}</div>,
   CommandItem: ({ children, onSelect }: any) => (
     <div data-testid="command-item" onClick={() => onSelect?.()}>

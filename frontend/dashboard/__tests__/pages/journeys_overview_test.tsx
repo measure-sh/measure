@@ -12,6 +12,15 @@ import {
   within,
 } from "@testing-library/react";
 
+// The page's node DropdownSelect uses cmdk's CommandList, which calls
+// ResizeObserver and scrollIntoView; jsdom does not provide either.
+globalThis.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+Element.prototype.scrollIntoView = jest.fn();
+
 jest.mock("next/navigation", () =>
   require("@/__tests__/helpers/mock_router").nextNavigationMock(),
 );

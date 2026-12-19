@@ -3,7 +3,6 @@
 import { Check, ChevronsUpDown, Circle, CircleCheck } from "lucide-react";
 import React, { useState } from "react";
 
-import { cn } from "../utils/shadcn_utils";
 import { Button } from "./button";
 import {
   Command,
@@ -11,6 +10,7 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
+  CommandList,
 } from "./command";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
@@ -148,17 +148,22 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger disabled={disabled} asChild>
-        <Button
-          variant="outline"
-          className="flex justify-between w-fit min-w-37.5 select-none"
-        >
-          <span className="truncate">{getDisplayText()}</span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+      <PopoverTrigger
+        disabled={disabled}
+        render={
+          <Button
+            variant="outline"
+            className="flex justify-between w-fit min-w-37.5 select-none"
+          />
+        }
+      >
+        <span className="truncate">{getDisplayText()}</span>
+        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </PopoverTrigger>
       <PopoverContent className="p-0 w-max min-w-64 max-w-96" align="start">
-        <Command>
+        {/* getFilteredItems filters the options. Disabling cmdk filtering also
+            prevents it from reordering them by match score. */}
+        <Command shouldFilter={false}>
           <CommandInput
             placeholder="Search..."
             value={searchValue}
@@ -172,8 +177,7 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
                 size="sm"
                 onClick={selectAll}
                 className="text-xs flex-1"
-                tabIndex={0}
-                onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
+                onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
                     selectAll();
@@ -187,8 +191,7 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
                 size="sm"
                 onClick={clearAll}
                 className="text-xs flex-1"
-                tabIndex={0}
-                onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
+                onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
                     clearAll();
@@ -204,46 +207,38 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
               No results found
             </div>
           </CommandEmpty>
-          <CommandGroup className="max-h-72 overflow-auto">
-            {getFilteredItems().map((option, index) => (
-              <CommandItem
-                key={index}
-                onSelect={() => handleItemClick(option.value)}
-                className={cn(
-                  "flex items-center cursor-default outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
-                )}
-                tabIndex={0}
-                onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleItemClick(option.value);
-                  }
-                }}
-              >
-                {isMultiSelect() && (
-                  <span className="mr-2 flex items-center justify-center w-4 h-4">
-                    {isItemSelected(option.value) ? (
-                      <CircleCheck className="h-4 w-4" />
-                    ) : (
-                      <Circle className="h-4 w-4 opacity-50" />
-                    )}
+          <CommandList className="max-h-72 overflow-auto">
+            <CommandGroup>
+              {getFilteredItems().map((option, index) => (
+                <CommandItem
+                  key={index}
+                  onSelect={() => handleItemClick(option.value)}
+                >
+                  {isMultiSelect() && (
+                    <span className="mr-2 flex items-center justify-center w-4 h-4">
+                      {isItemSelected(option.value) ? (
+                        <CircleCheck className="h-4 w-4" />
+                      ) : (
+                        <Circle className="h-4 w-4 opacity-50" />
+                      )}
+                    </span>
+                  )}
+                  {option.color !== undefined && (
+                    <span
+                      className="mr-2 size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: option.color }}
+                    />
+                  )}
+                  <span className="flex-1 truncate font-display text-sm">
+                    {option.label}
                   </span>
-                )}
-                {option.color !== undefined && (
-                  <span
-                    className="mr-2 size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: option.color }}
-                  />
-                )}
-                <span className="flex-1 truncate font-display text-sm">
-                  {option.label}
-                </span>
-                {!isMultiSelect() && isItemSelected(option.value) && (
-                  <Check className="h-4 w-4 ml-2" />
-                )}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+                  {!isMultiSelect() && isItemSelected(option.value) && (
+                    <Check className="h-4 w-4 ml-2" />
+                  )}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
         </Command>
       </PopoverContent>
     </Popover>

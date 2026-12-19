@@ -362,7 +362,7 @@ describe("ErrorGroupDetails page", () => {
     ).toBeInTheDocument();
   });
 
-  it("fetches the distribution attribute the plot selects", () => {
+  it("fetches the distribution attribute the plot selects", async () => {
     const deviceSummary = { attribute: "device", values: [] };
     mockUseErrorsDistributionPlotQuery.mockReturnValue({
       ...pendingQueryState(),
@@ -370,7 +370,10 @@ describe("ErrorGroupDetails page", () => {
       data: [deviceSummary],
     });
     detailsLoaded();
-    renderPage();
+    // The stack trace accordion schedules more renders after mount. A sync
+    // act stops flushing them once the page calls use(params), so later test
+    // updates do not render until this act is awaited.
+    await act(async () => renderPage());
 
     expect(
       mockUseErrorsAttributeDistributionPlotQuery,
@@ -635,10 +638,12 @@ describe("ErrorGroupDetails page", () => {
       expectAppHangKeysOffered(false);
     });
 
-    it("stops offering the App Hang keys when a later response has no events", () => {
-      const { rerender } = renderPageWithAppHang("killed");
+    it("stops offering the App Hang keys when a later response has no events", async () => {
+      const { rerender } = await act(async () =>
+        renderPageWithAppHang("killed"),
+      );
       detailsLoaded({ results: null, meta: { previous: false, next: false } });
-      rerenderPage(rerender);
+      await act(async () => rerenderPage(rerender));
       expectAppHangKeysOffered(false);
     });
 
@@ -820,12 +825,12 @@ describe("ErrorGroupDetails page", () => {
           error: null,
         }),
       );
-      renderPage();
+      await act(async () => renderPage());
 
       const mainThread = screen.getByRole("button", { name: "Thread: main" });
-      expect(mainThread).toHaveAttribute("data-state", "open");
+      expect(mainThread).toHaveAttribute("data-panel-open");
       fireEvent.click(mainThread);
-      expect(mainThread).toHaveAttribute("data-state", "closed");
+      expect(mainThread).not.toHaveAttribute("data-panel-open");
 
       await act(async () => {
         fireEvent.click(screen.getByTestId("next-button"));
@@ -834,7 +839,7 @@ describe("ErrorGroupDetails page", () => {
       expect(screen.getByText(/Id: event-2/)).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "Thread: main" }),
-      ).toHaveAttribute("data-state", "open");
+      ).toHaveAttribute("data-panel-open");
     });
 
     it("Next click increments the pagination offset by 1", async () => {

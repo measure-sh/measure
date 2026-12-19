@@ -58,16 +58,12 @@ jest.mock("@/app/components/command", () => ({
   CommandEmpty: ({ children }: any) => (
     <div data-testid="command-empty">{children}</div>
   ),
+  CommandList: ({ children }: any) => <div>{children}</div>,
   CommandGroup: ({ children }: any) => (
     <div data-testid="command-group">{children}</div>
   ),
-  CommandItem: ({ children, onSelect, onKeyDown, ...props }: any) => (
-    <div
-      data-testid="command-item"
-      onClick={() => onSelect?.()}
-      onKeyDown={onKeyDown}
-      {...props}
-    >
+  CommandItem: ({ children, onSelect, ...props }: any) => (
+    <div data-testid="command-item" onClick={() => onSelect?.()} {...props}>
       {children}
     </div>
   ),
@@ -422,13 +418,6 @@ describe("DropdownSelect", () => {
       expect(onChangeSelected).toHaveBeenCalledWith("step_2");
     });
 
-    it("selects by value on Enter key", () => {
-      const onChangeSelected = jest.fn();
-      renderSingle("step_1", onChangeSelected);
-      fireEvent.keyDown(getItems()[2], { key: "Enter" });
-      expect(onChangeSelected).toHaveBeenCalledWith("step_3");
-    });
-
     it("toggles values in multi select and marks selected items by value", () => {
       const onChangeSelected = jest.fn();
       renderMulti(["step_1"], onChangeSelected);
@@ -561,22 +550,6 @@ describe("DropdownSelect", () => {
       fireEvent.keyDown(screen.getByText("Clear"), { key: "Enter" });
       const lastCall = onChangeSelected.mock.calls.slice(-1)[0][0];
       expect(lastCall).toEqual([]);
-    });
-
-    it("selects item on Enter key on command item", () => {
-      const onChangeSelected = jest.fn();
-      render(
-        <DropdownSelect
-          type={DropdownSelectType.SingleString}
-          title="Fruit"
-          items={["Apple", "Banana"]}
-          initialSelected="Apple"
-          onChangeSelected={onChangeSelected}
-        />,
-      );
-      const items = getItems();
-      fireEvent.keyDown(items[1], { key: "Enter" });
-      expect(onChangeSelected).toHaveBeenCalledWith("Banana");
     });
   });
 

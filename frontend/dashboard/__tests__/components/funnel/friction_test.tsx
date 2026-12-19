@@ -23,7 +23,7 @@ jest.mock("@/app/query/hooks", () => ({
     mockUseFunnelStepNetworkQuery(...args),
 }));
 
-// Renders the content only while open, like the Radix popover.
+// The content is mounted only while the popover is open.
 jest.mock("@/app/components/popover", () => {
   const { createContext, useContext } =
     jest.requireActual<typeof import("react")>("react");
@@ -62,6 +62,7 @@ jest.mock("@/app/components/popover", () => {
 
 jest.mock("@/app/components/command", () => ({
   Command: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  CommandList: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   CommandGroup: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),

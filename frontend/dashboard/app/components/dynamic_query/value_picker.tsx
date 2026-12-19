@@ -33,7 +33,7 @@ interface ValuePickerProps {
   selected: FilterValue[];
   // `done` marks a pick that ends the selection; the owner of `open` closes.
   onChange: (values: FilterValue[], done: boolean) => void;
-  trigger: React.ReactNode;
+  trigger: React.ReactElement;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   stayOpenWithin?: React.RefObject<HTMLElement | null>;
@@ -208,6 +208,8 @@ function ValueList({
             role={takesOneValue ? "radio" : "checkbox"}
             aria-checked={isSelected(value)}
             data-testid={`filter-value-${value.text}`}
+            data-picker-option
+            tabIndex={-1}
             onClick={() => onToggle(value)}
             className="flex items-center gap-2 w-full text-left px-2 py-1.5 rounded outline-none hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground font-display text-sm"
           >

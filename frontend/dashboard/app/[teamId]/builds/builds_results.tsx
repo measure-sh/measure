@@ -178,18 +178,22 @@ function FileRow({ file, disabled }: { file: BuildFile; disabled: boolean }) {
         </Button>
       ) : (
         <SimpleTooltip content="Download" align="end">
-          <Button variant="outline" size="icon" asChild>
-            <a
-              href={url}
-              download
-              aria-label="Download"
-              onClick={(e) => {
-                e.preventDefault();
-                downloadBuildFile(url);
-              }}
-            >
-              <Download />
-            </a>
+          <Button
+            variant="outline"
+            size="icon"
+            render={
+              <a
+                href={url}
+                download
+                aria-label="Download"
+                onClick={(e) => {
+                  e.preventDefault();
+                  downloadBuildFile(url);
+                }}
+              />
+            }
+          >
+            <Download />
           </Button>
         </SimpleTooltip>
       )}

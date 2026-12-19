@@ -1,11 +1,7 @@
 "use client";
 
+import { Menu } from "@base-ui/react/menu";
 import { buttonVariants } from "fumadocs-ui/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "fumadocs-ui/components/ui/popover";
 import { useCopyButton } from "fumadocs-ui/utils/use-copy-button";
 import { Check, ChevronDown, Copy, ExternalLinkIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -16,7 +12,7 @@ import { deriveDocSection } from "./docs_tracking";
 
 // Adapted from fumadocs-ui's page-actions (layouts/shared/page-actions.tsx).
 // The packaged ViewOptionsPopover ships a fixed menu (Scira, Cursor, no
-// Perplexity), so the popover is reimplemented here with our own set of
+// Perplexity), so the menu is reimplemented here with our own set of
 // assistants. Brand icons are from simple-icons.
 
 // Fetched markdown per URL, shared across button instances so repeated
@@ -81,7 +77,7 @@ export function ViewOptions({
   const items = useMemo(() => {
     // The prompt points the assistant at the raw markdown URL, which it
     // can fetch without wading through the page HTML. window is absent
-    // during SSR, but the popover content only mounts on open, so the
+    // during SSR, but the menu content only mounts on open, so the
     // absolute URL is always what ends up rendered.
     const absoluteMarkdownUrl =
       typeof window === "undefined"
@@ -118,38 +114,46 @@ export function ViewOptions({
   }, [githubUrl, markdownUrl]);
 
   return (
-    <Popover>
-      <PopoverTrigger
+    <Menu.Root>
+      <Menu.Trigger
         className={cn(
           buttonVariants({ color: "secondary", size: "sm" }),
-          "gap-2 data-[state=open]:bg-fd-accent data-[state=open]:text-fd-accent-foreground",
+          "gap-2 data-popup-open:bg-fd-accent data-popup-open:text-fd-accent-foreground",
         )}
       >
         Open
         <ChevronDown className="size-3.5 text-fd-muted-foreground" />
-      </PopoverTrigger>
-      <PopoverContent className="flex flex-col">
-        {items.map((item) => (
-          <a
-            key={item.href}
-            href={item.href}
-            rel="noreferrer noopener"
-            target="_blank"
-            onClick={() =>
-              track("docs_action_click", {
-                action: item.action,
-                doc_section: docSection,
-              })
-            }
-            className="text-sm p-2 rounded-lg inline-flex items-center gap-2 hover:text-fd-accent-foreground hover:bg-fd-accent [&_svg]:size-4"
-          >
-            {item.icon}
-            {item.title}
-            <ExternalLinkIcon className="text-fd-muted-foreground size-3.5 ms-auto" />
-          </a>
-        ))}
-      </PopoverContent>
-    </Popover>
+      </Menu.Trigger>
+      <Menu.Portal className="relative z-50">
+        <Menu.Positioner className="z-50" sideOffset={4} align="center">
+          <Menu.Popup className="flex flex-col origin-(--transform-origin) overflow-y-auto max-h-(--available-height) min-w-60 max-w-[98vw] rounded-xl border bg-fd-popover/60 backdrop-blur-lg p-2 text-sm text-fd-popover-foreground shadow-lg outline-hidden data-closed:animate-fd-popover-out data-open:animate-fd-popover-in">
+            {items.map((item) => (
+              <Menu.Item
+                key={item.href}
+                render={
+                  <a
+                    href={item.href}
+                    rel="noreferrer noopener"
+                    target="_blank"
+                    onClick={() =>
+                      track("docs_action_click", {
+                        action: item.action,
+                        doc_section: docSection,
+                      })
+                    }
+                  />
+                }
+                className="text-sm p-2 rounded-lg inline-flex items-center gap-2 outline-hidden data-highlighted:text-fd-accent-foreground data-highlighted:bg-fd-accent [&_svg]:size-4"
+              >
+                {item.icon}
+                {item.title}
+                <ExternalLinkIcon className="text-fd-muted-foreground size-3.5 ms-auto" />
+              </Menu.Item>
+            ))}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
   );
 }
 

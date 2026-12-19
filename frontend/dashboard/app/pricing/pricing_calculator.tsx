@@ -237,14 +237,16 @@ export default function PricingCalculator() {
 
         <Collapsible className="my-8">
           <div className="flex justify-end">
-            <CollapsibleTrigger asChild>
-              <Button
-                variant={"outline"}
-                className="font-display select-none"
-                onClick={() => setShowAdvanced(!showAdvanced)}
-              >
-                {showAdvanced ? "Hide" : "Show"} Advanced Settings
-              </Button>
+            <CollapsibleTrigger
+              render={
+                <Button
+                  variant={"outline"}
+                  className="font-display select-none"
+                  onClick={() => setShowAdvanced(!showAdvanced)}
+                />
+              }
+            >
+              {showAdvanced ? "Hide" : "Show"} Advanced Settings
             </CollapsibleTrigger>
           </div>
 

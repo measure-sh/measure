@@ -155,7 +155,7 @@ jest.mock("@nivo/pie", () => ({
   ),
 }));
 
-// Radix popovers need a resize observer and pointer capture, which jsdom lacks.
+// jsdom lacks browser APIs used by the popovers.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}

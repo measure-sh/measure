@@ -51,7 +51,7 @@ jest.mock("next-themes", () => ({
   useTheme: () => ({ theme: "light" }),
 }));
 
-// Radix popovers need a resize observer and pointer capture jsdom lacks.
+// jsdom lacks browser APIs used by the popovers.
 (globalThis as any).ResizeObserver = class {
   observe() {}
   unobserve() {}
