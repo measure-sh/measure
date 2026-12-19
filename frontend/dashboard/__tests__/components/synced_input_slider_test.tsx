@@ -27,7 +27,7 @@ afterAll(() => {
 
 type Props = ComponentProps<typeof SyncedInputSlider>;
 
-function setup(overrides: Partial<Props> = {}) {
+async function setup(overrides: Partial<Props> = {}) {
   const onChange = jest.fn();
   const props: Props = {
     label: "Daily users",
@@ -41,7 +41,13 @@ function setup(overrides: Partial<Props> = {}) {
     rangeEndLabel: "100",
     ...overrides,
   };
-  const utils = render(<SyncedInputSlider {...props} />);
+  // The thumb measures its position in a microtask and updates state with
+  // flushSync. Awaiting `act` lets that update finish before the test
+  // continues.
+  let utils!: ReturnType<typeof render>;
+  await act(async () => {
+    utils = render(<SyncedInputSlider {...props} />);
+  });
   return { onChange, props, ...utils };
 }
 
@@ -49,15 +55,15 @@ const input = () => screen.getByRole("textbox") as HTMLInputElement;
 
 describe("SyncedInputSlider", () => {
   describe("rendering", () => {
-    it("renders the label, description and value", () => {
-      setup();
+    it("renders the label, description and value", async () => {
+      await setup();
       expect(screen.getByText("Daily users")).toBeInTheDocument();
       expect(screen.getByText("How many users")).toBeInTheDocument();
       expect(input()).toHaveValue("50");
     });
 
-    it("associates the label with the input", () => {
-      setup();
+    it("associates the label with the input", async () => {
+      await setup();
       // The slider also carries the label as its aria-label, so scope to the
       // textbox role to confirm the <label> names the input.
       expect(screen.getByRole("textbox", { name: "Daily users" })).toBe(
@@ -65,70 +71,70 @@ describe("SyncedInputSlider", () => {
       );
     });
 
-    it("groups large values with thousands separators", () => {
-      setup({ value: 1000, max: 10_000_000, integer: true });
+    it("groups large values with thousands separators", async () => {
+      await setup({ value: 1000, max: 10_000_000, integer: true });
       expect(input()).toHaveValue("1,000");
     });
 
-    it("renders the suffix when provided", () => {
-      setup({ suffix: "users" });
+    it("renders the suffix when provided", async () => {
+      await setup({ suffix: "users" });
       expect(screen.getByText("users")).toBeInTheDocument();
     });
 
-    it("renders the range start and end labels", () => {
-      setup({ rangeStartLabel: "0%", rangeEndLabel: "100%" });
+    it("renders the range start and end labels", async () => {
+      await setup({ rangeStartLabel: "0%", rangeEndLabel: "100%" });
       expect(screen.getByText("0%")).toBeInTheDocument();
       expect(screen.getByText("100%")).toBeInTheDocument();
     });
 
     it("exposes the value, min and max on the slider", async () => {
-      setup({ value: 42 });
+      await setup({ value: 42 });
       const slider = await screen.findByRole("slider");
       expect(slider).toHaveAttribute("aria-valuenow", "42");
       expect(slider).toHaveAttribute("min", "0");
       expect(slider).toHaveAttribute("max", "100");
     });
 
-    it("computes the slider step from a step function", () => {
+    it("computes the slider step from a step function", async () => {
       const step = jest.fn((v: number) => (v < 50 ? 1 : 10));
-      setup({ value: 50, step });
+      await setup({ value: 50, step });
       expect(step).toHaveBeenCalledWith(50);
     });
 
-    it("renders larger styling for the primary field", () => {
-      setup({ large: true });
+    it("renders larger styling for the primary field", async () => {
+      await setup({ large: true });
       expect(screen.getByText("Daily users")).toHaveClass("text-2xl");
     });
   });
 
   describe("manual entry — integer field", () => {
-    it("calls onChange with the typed number", () => {
-      const { onChange } = setup({ integer: true });
+    it("calls onChange with the typed number", async () => {
+      const { onChange } = await setup({ integer: true });
       act(() => fireEvent.change(input(), { target: { value: "75" } }));
       expect(input()).toHaveValue("75");
       expect(onChange).toHaveBeenCalledWith(75);
     });
 
-    it("clamps to max when the entry exceeds it", () => {
-      const { onChange } = setup({ integer: true, max: 100 });
+    it("clamps to max when the entry exceeds it", async () => {
+      const { onChange } = await setup({ integer: true, max: 100 });
       act(() => fireEvent.change(input(), { target: { value: "150" } }));
       expect(onChange).toHaveBeenCalledWith(100);
     });
 
-    it("clamps to min when the entry is below it", () => {
-      const { onChange } = setup({ integer: true, min: 10, max: 100 });
+    it("clamps to min when the entry is below it", async () => {
+      const { onChange } = await setup({ integer: true, min: 10, max: 100 });
       act(() => fireEvent.change(input(), { target: { value: "5" } }));
       expect(onChange).toHaveBeenCalledWith(10);
     });
 
-    it("clamps a negative entry to the default min of 0", () => {
-      const { onChange } = setup({ integer: true });
+    it("clamps a negative entry to the default min of 0", async () => {
+      const { onChange } = await setup({ integer: true });
       act(() => fireEvent.change(input(), { target: { value: "-10" } }));
       expect(onChange).toHaveBeenCalledWith(0);
     });
 
-    it("keeps integer fields whole", () => {
-      const { onChange } = setup({ integer: true });
+    it("keeps integer fields whole", async () => {
+      const { onChange } = await setup({ integer: true });
       act(() => fireEvent.change(input(), { target: { value: "33.7" } }));
       expect(onChange).toHaveBeenCalledWith(33);
     });
@@ -137,56 +143,56 @@ describe("SyncedInputSlider", () => {
   describe("manual entry — decimal field", () => {
     const decimal = { value: 0.5, min: 0, max: 1, step: 0.01, precision: 2 };
 
-    it("calls onChange with the typed float", () => {
-      const { onChange } = setup(decimal);
+    it("calls onChange with the typed float", async () => {
+      const { onChange } = await setup(decimal);
       act(() => fireEvent.change(input(), { target: { value: "0.75" } }));
       expect(onChange).toHaveBeenCalledWith(0.75);
     });
 
-    it("clamps a float above max", () => {
-      const { onChange } = setup(decimal);
+    it("clamps a float above max", async () => {
+      const { onChange } = await setup(decimal);
       act(() => fireEvent.change(input(), { target: { value: "1.5" } }));
       expect(onChange).toHaveBeenCalledWith(1);
     });
 
-    it("clamps a float below min", () => {
-      const { onChange } = setup(decimal);
+    it("clamps a float below min", async () => {
+      const { onChange } = await setup(decimal);
       act(() => fireEvent.change(input(), { target: { value: "-0.5" } }));
       expect(onChange).toHaveBeenCalledWith(0);
     });
 
-    it("rounds to the configured precision", () => {
-      const { onChange } = setup(decimal);
+    it("rounds to the configured precision", async () => {
+      const { onChange } = await setup(decimal);
       act(() => fireEvent.change(input(), { target: { value: "0.129" } }));
       expect(onChange).toHaveBeenCalledWith(0.13);
     });
   });
 
   describe("blur", () => {
-    it("reverts to the last value when left empty", () => {
-      setup({ integer: true });
+    it("reverts to the last value when left empty", async () => {
+      await setup({ integer: true });
       act(() => fireEvent.change(input(), { target: { value: "" } }));
       expect(input()).toHaveValue("");
       act(() => fireEvent.blur(input()));
       expect(input()).toHaveValue("50");
     });
 
-    it("reverts to the last value when the text is invalid", () => {
-      setup({ integer: true });
+    it("reverts to the last value when the text is invalid", async () => {
+      await setup({ integer: true });
       act(() => fireEvent.change(input(), { target: { value: "abc" } }));
       act(() => fireEvent.blur(input()));
       expect(input()).toHaveValue("50");
     });
 
-    it("clamps and reformats an out-of-range entry", () => {
-      setup({ integer: true, max: 100 });
+    it("clamps and reformats an out-of-range entry", async () => {
+      await setup({ integer: true, max: 100 });
       act(() => fireEvent.change(input(), { target: { value: "150" } }));
       act(() => fireEvent.blur(input()));
       expect(input()).toHaveValue("100");
     });
 
-    it("regroups a large entry with separators", () => {
-      setup({ value: 1000, max: 10_000_000, integer: true });
+    it("regroups a large entry with separators", async () => {
+      await setup({ value: 1000, max: 10_000_000, integer: true });
       act(() => fireEvent.change(input(), { target: { value: "1500000" } }));
       act(() => fireEvent.blur(input()));
       expect(input()).toHaveValue("1,500,000");
@@ -194,8 +200,8 @@ describe("SyncedInputSlider", () => {
   });
 
   describe("focus formatting", () => {
-    it("drops separators while editing and restores them on blur", () => {
-      setup({ value: 1000, max: 10_000_000, integer: true });
+    it("drops separators while editing and restores them on blur", async () => {
+      await setup({ value: 1000, max: 10_000_000, integer: true });
       expect(input()).toHaveValue("1,000");
 
       act(() => fireEvent.focus(input()));
@@ -207,8 +213,8 @@ describe("SyncedInputSlider", () => {
   });
 
   describe("external value changes", () => {
-    it("syncs the input when the value prop changes (e.g. slider drag)", () => {
-      const { props, rerender } = setup({ value: 50 });
+    it("syncs the input when the value prop changes (e.g. slider drag)", async () => {
+      const { props, rerender } = await setup({ value: 50 });
       expect(input()).toHaveValue("50");
 
       rerender(<SyncedInputSlider {...props} value={75} />);
@@ -216,7 +222,7 @@ describe("SyncedInputSlider", () => {
     });
 
     it("updates the slider position when the value prop changes", async () => {
-      const { props, rerender } = setup({ value: 50 });
+      const { props, rerender } = await setup({ value: 50 });
       expect(await screen.findByRole("slider")).toHaveAttribute(
         "aria-valuenow",
         "50",
@@ -226,8 +232,8 @@ describe("SyncedInputSlider", () => {
       expect(screen.getByRole("slider")).toHaveAttribute("aria-valuenow", "75");
     });
 
-    it("keeps in-progress text when the value changes mid-edit", () => {
-      const { props, rerender } = setup({ value: 50, integer: true });
+    it("keeps in-progress text when the value changes mid-edit", async () => {
+      const { props, rerender } = await setup({ value: 50, integer: true });
       act(() => fireEvent.focus(input()));
       act(() => fireEvent.change(input(), { target: { value: "7" } }));
 
@@ -239,20 +245,20 @@ describe("SyncedInputSlider", () => {
   });
 
   describe("edge cases", () => {
-    it("does not call onChange for an empty entry", () => {
-      const { onChange } = setup();
+    it("does not call onChange for an empty entry", async () => {
+      const { onChange } = await setup();
       act(() => fireEvent.change(input(), { target: { value: "" } }));
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it("does not call onChange for whitespace", () => {
-      const { onChange } = setup();
+    it("does not call onChange for whitespace", async () => {
+      const { onChange } = await setup();
       act(() => fireEvent.change(input(), { target: { value: "   " } }));
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it("renders a zero value", () => {
-      setup({ value: 0, integer: true });
+    it("renders a zero value", async () => {
+      await setup({ value: 0, integer: true });
       expect(input()).toHaveValue("0");
     });
   });
