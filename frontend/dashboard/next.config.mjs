@@ -458,9 +458,7 @@ const nextConfig = {
   },
 };
 
-// Docs content in content/docs is compiled by fumadocs-mdx; collections are
-// defined in source.config.ts and the generated .source/ folder is emitted
-// during dev/build.
+// Compile docs and blog content with fumadocs-mdx.
 const withMDX = createMDX();
 
 const mdxConfig = withMDX(nextConfig);
