@@ -154,7 +154,7 @@ func TestUpdateAppRetention(t *testing.T) {
 func TestCreateAppRetention(t *testing.T) {
 	ctx := context.Background()
 
-	createAppPayload := []byte(`{"name":"test-app","retention":365}`)
+	createAppPayload := []byte(`{"name":"test-app"}`)
 
 	createApp := func(userID string, teamID uuid.UUID) (*gin.Context, int, string, uuid.UUID) {
 		c, w := newTestGinContext("POST", "/teams/"+teamID.String()+"/apps", bytes.NewReader(createAppPayload))
@@ -164,7 +164,7 @@ func TestCreateAppRetention(t *testing.T) {
 		return c, w.Code, w.Body.String(), getFirstAppID(ctx, t, teamID)
 	}
 
-	t.Run("self-hosted → retention taken from payload", func(t *testing.T) {
+	t.Run("self-hosted → retention is 30d", func(t *testing.T) {
 		defer cleanupAll(ctx, t)
 		orig := deps.Config.BillingEnabled
 		deps.Config.BillingEnabled = false
@@ -175,12 +175,12 @@ func TestCreateAppRetention(t *testing.T) {
 		if code != http.StatusCreated {
 			t.Fatalf("status = %d, body: %s", code, body)
 		}
-		if got := getAppRetention(ctx, t, appID); got != 365 {
-			t.Errorf("self-hosted retention = %d, want 365 (from payload)", got)
+		if got := getAppRetention(ctx, t, appID); got != 30 {
+			t.Errorf("self-hosted retention = %d, want 30", got)
 		}
 	})
 
-	t.Run("billing enabled + free plan → retention is 30d regardless of payload", func(t *testing.T) {
+	t.Run("billing enabled + free plan → retention is 30d", func(t *testing.T) {
 		defer cleanupAll(ctx, t)
 		userID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
 		custID := uuid.New().String()
@@ -205,7 +205,7 @@ func TestCreateAppRetention(t *testing.T) {
 		}
 	})
 
-	t.Run("billing enabled + pro plan → retention is 90d regardless of payload", func(t *testing.T) {
+	t.Run("billing enabled + pro plan → retention is 90d", func(t *testing.T) {
 		defer cleanupAll(ctx, t)
 		userID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
 		custID := uuid.New().String()

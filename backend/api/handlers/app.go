@@ -487,15 +487,19 @@ func (h Handlers) CreateApp(c *gin.Context) {
 		return
 	}
 
-	app := measure.NewApp(teamId)
-	if err := c.ShouldBindJSON(&app); err != nil {
+	var payload struct {
+		Name string `json:"name" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&payload); err != nil {
 		msg := `failed to parse app json payload`
 		fmt.Println(msg, err)
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 
-	name, ok := normalizeAppName(app.AppName)
+	app := measure.NewApp(teamId)
+
+	name, ok := normalizeAppName(payload.Name)
 	if !ok {
 		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("app name cannot be empty or longer than %d characters", maxAppNameLen)})
 		return
