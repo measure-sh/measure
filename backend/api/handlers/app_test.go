@@ -146,7 +146,7 @@ func TestCreateAppRecordsAppCreated(t *testing.T) {
 	t.Cleanup(posthog.Close)
 
 	userID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
-	c, w := newTestGinContext("POST", "/teams/"+teamID.String()+"/apps", bytes.NewReader([]byte(`{"name":"test-app","retention":365}`)))
+	c, w := newTestGinContext("POST", "/teams/"+teamID.String()+"/apps", bytes.NewReader([]byte(`{"name":"test-app"}`)))
 	c.Set("userId", userID)
 	c.Params = gin.Params{{Key: "id", Value: teamID.String()}}
 	h.CreateApp(c)
