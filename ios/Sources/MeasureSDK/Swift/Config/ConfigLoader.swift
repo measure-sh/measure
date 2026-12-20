@@ -27,7 +27,7 @@ struct BaseConfigLoader: ConfigLoader {
     private let timeProvider: TimeProvider
     private let decoder: JSONDecoder
     private let logger: Logger
-    private let measureDispatchQueue: MeasureDispatchQueue
+    private let taskQueue: SerialTaskQueue
     private let dynamicConfig: BaseDynamicConfig
 
     init(userDefaultStorage: UserDefaultStorage,
@@ -35,7 +35,7 @@ struct BaseConfigLoader: ConfigLoader {
          networkClient: NetworkClient,
          timeProvider: TimeProvider,
          logger: Logger,
-         measureDispatchQueue: MeasureDispatchQueue,
+         taskQueue: SerialTaskQueue,
          dynamicConfig: BaseDynamicConfig = BaseDynamicConfig()) {
         self.dynamicConfig = dynamicConfig
         self.userDefaultStorage = userDefaultStorage
@@ -43,7 +43,7 @@ struct BaseConfigLoader: ConfigLoader {
         self.networkClient = networkClient
         self.timeProvider = timeProvider
         self.logger = logger
-        self.measureDispatchQueue = measureDispatchQueue
+        self.taskQueue = taskQueue
 
         let decoder = JSONDecoder()
         decoder.userInfo[.fallbackDynamicConfig] = dynamicConfig
@@ -106,8 +106,8 @@ struct BaseConfigLoader: ConfigLoader {
             return
         }
 
-        measureDispatchQueue.submit {
-            let response = networkClient.getConfig(eTag: userDefaultStorage.getConfigEtag())
+        taskQueue.submit {
+            let response = await networkClient.getConfig(eTag: userDefaultStorage.getConfigEtag())
 
             switch response {
 

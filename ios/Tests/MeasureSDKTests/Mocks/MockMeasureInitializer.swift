@@ -155,14 +155,15 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
         self.configProvider = configProvider ?? BaseConfigProvider(defaultConfig: Config())
         self.logger = logger ?? MockLogger()
         self.attributeTransformer = attributeTransformer ?? BaseAttributeTransformer()
-        self.userDefaultStorage = userDefaultStorage ?? BaseUserDefaultStorage()
+        self.userDefaultStorage = userDefaultStorage ?? MockUserDefaultStorage()
         self.systemFileManager = systemFileManager ?? BaseSystemFileManager(logger: self.logger)
         self.httpClient = httpClient ?? BaseHttpClient(logger: self.logger, configProvider: self.configProvider)
         self.networkClient = networkClient ?? BaseNetworkClient(client: self.client,
                                                httpClient: self.httpClient,
                                                eventSerializer: EventSerializer(),
                                                systemFileManager: self.systemFileManager,
-                                               logger: self.logger)
+                                               logger: self.logger,
+                                               configProvider: self.configProvider)
         self.timeProvider = timeProvider ?? BaseTimeProvider()
         self.measureDispatchQueue = measureDispatchQueue ?? BaseMeasureDispatchQueue()
         self.configLoader = configLoader ?? BaseConfigLoader(userDefaultStorage: self.userDefaultStorage,
@@ -170,7 +171,7 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
                                                              networkClient: self.networkClient,
                                                              timeProvider: self.timeProvider,
                                                              logger: self.logger,
-                                                             measureDispatchQueue: self.measureDispatchQueue)
+                                                             taskQueue: SerialTaskQueue())
         self.idProvider = idProvider ?? UUIDProvider()
         self.coreDataManager = coreDataManager ?? BaseCoreDataManager(logger: self.logger)
         self.sessionStore = sessionStore ?? MockSessionStore()

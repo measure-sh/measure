@@ -208,6 +208,9 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
             if let timestamp = self.sessionManager.getSessionStartTime() {
                 self.trackSessionStart(sessionId, timestamp: timestamp)
             }
+            if self.configLoader.isConfigLoaded {
+                self.exporter.export()
+            }
         }
         self.sessionManager.start()
         self.lifecycleObserver.applicationDidEnterBackground = applicationDidEnterBackground

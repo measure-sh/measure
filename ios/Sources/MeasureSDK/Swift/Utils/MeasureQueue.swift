@@ -8,11 +8,6 @@
 import Foundation
 
 struct MeasureQueue {
-    static let periodicEventExporter: DispatchQueue = {
-        let queue = DispatchQueue(label: "sh.measure.periodic.event.exporter", qos: .background)
-        return queue
-    }()
-
     static let periodicExporterTimer: DispatchQueue = {
         let queue = DispatchQueue(label: "sh.measure.periodic.exporter.timer", qos: .utility)
         return queue

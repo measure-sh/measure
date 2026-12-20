@@ -129,7 +129,7 @@ struct Config: InternalConfig, MeasureConfig {
                     "UISystemInputAssistantViewController"
                 ]
         self.layoutSnapshotDebounceInterval = 750 // 750 ms
-        self.timeoutIntervalForRequest = 30
+        self.timeoutIntervalForRequest = 60
         self.maxBodySizeBytes = 3_000_000
         self.httpUrlBlocklist = ["storage.googleapis.com"]
     }

@@ -14,8 +14,8 @@ enum ConfigResponse {
 }
 
 protocol NetworkClient {
-    func execute(batchId: String, events: [EventEntity], spans: [SpanEntity]) -> HttpResponse
-    func getConfig(eTag: String?) -> ConfigResponse
+    func execute(batchId: String, events: [EventEntity], spans: [SpanEntity]) async -> HttpResponse
+    func getConfig(eTag: String?) async -> ConfigResponse
 }
 
 final class BaseNetworkClient: NetworkClient {
@@ -25,17 +25,19 @@ final class BaseNetworkClient: NetworkClient {
     private let eventSerializer: EventSerializer
     private let systemFileManager: SystemFileManager
     private let logger: Logger
+    private let configProvider: ConfigProvider
 
-    init(client: Client, httpClient: HttpClient, eventSerializer: EventSerializer, systemFileManager: SystemFileManager, logger: Logger) {
+    init(client: Client, httpClient: HttpClient, eventSerializer: EventSerializer, systemFileManager: SystemFileManager, logger: Logger, configProvider: ConfigProvider) {
         self.baseUrl = client.apiUrl
         self.apiKey = client.apiKey
         self.httpClient = httpClient
         self.eventSerializer = eventSerializer
         self.systemFileManager = systemFileManager
         self.logger = logger
+        self.configProvider = configProvider
     }
 
-    func execute(batchId: String, events: [EventEntity], spans: [SpanEntity]) -> HttpResponse {
+    func execute(batchId: String, events: [EventEntity], spans: [SpanEntity]) async -> HttpResponse {
         let serializedEvents = events.compactMap { eventSerializer.getSerialisedEvent(for: $0) }
         let serializedSpans = spans.compactMap { eventSerializer.serializeSpan($0) }
 
@@ -49,17 +51,19 @@ final class BaseNetworkClient: NetworkClient {
             return .error(.unknownError("Failed to gzip event batch"))
         }
 
-        return httpClient.sendJsonRequest(url: baseUrl.appendingPathComponent(eventsEndpoint),
-                                          method: .put,
-                                          headers: [
-                                            authorization: "\(bearer) \(apiKey)",
-                                            msrRequestId: batchId,
-                                            contentEncodingHeader: gzipContentEncoding
-                                          ],
-                                          jsonBody: gzippedBody)
+        let headers = [
+            authorization: "\(bearer) \(apiKey)",
+            msrRequestId: batchId,
+            contentEncodingHeader: gzipContentEncoding
+        ].merging(getCustomHeaders() ?? [:]) { _, custom in custom }
+
+        return await httpClient.sendJsonRequest(url: baseUrl.appendingPathComponent(eventsEndpoint),
+                                                method: .put,
+                                                headers: headers,
+                                                jsonBody: gzippedBody)
     }
 
-    func getConfig(eTag: String?) -> ConfigResponse {
+    func getConfig(eTag: String?) async -> ConfigResponse {
         let url = baseUrl.appendingPathComponent("config")
 
         var headers: [String: String] = [
@@ -70,7 +74,7 @@ final class BaseNetworkClient: NetworkClient {
             headers["If-None-Match"] = eTag
         }
 
-        let response = httpClient.sendJsonRequest(
+        let response = await httpClient.sendJsonRequest(
             url: url,
             method: .get,
             headers: headers,
@@ -107,6 +111,22 @@ final class BaseNetworkClient: NetworkClient {
             }
 
             return .error
+        }
+    }
+
+    func getCustomHeaders() -> [String: String]? {
+        guard let requestHeadersProvider = configProvider.requestHeadersProvider else {
+            return nil
+        }
+
+        let disallowed = Set(configProvider.disallowedCustomHeaders.map { $0.lowercased() })
+
+        guard let headers = requestHeadersProvider.getRequestHeaders() as? [String: String] else {
+            return nil
+        }
+
+        return headers.filter { key, _ in
+            !disallowed.contains(key.lowercased())
         }
     }
 

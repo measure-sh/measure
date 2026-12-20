@@ -251,15 +251,17 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
                                                httpClient: httpClient,
                                                eventSerializer: EventSerializer(),
                                                systemFileManager: systemFileManager,
-                                               logger: logger)
+                                               logger: logger,
+                                               configProvider: configProvider)
         self.timeProvider = BaseTimeProvider()
         self.measureDispatchQueue = BaseMeasureDispatchQueue()
+        let networkTaskQueue = SerialTaskQueue()
         self.configLoader = BaseConfigLoader(userDefaultStorage: userDefaultStorage,
                                              fileManager: systemFileManager,
                                              networkClient: networkClient,
                                              timeProvider: timeProvider,
                                              logger: logger,
-                                             measureDispatchQueue: measureDispatchQueue,
+                                             taskQueue: networkTaskQueue,
                                              dynamicConfig: dynamicConfig)
         self.idProvider = UUIDProvider()
         self.coreDataManager = BaseCoreDataManager(logger: logger)
@@ -323,7 +325,7 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
                                                                    configProvider: configProvider)
         self.exporter = BaseExporter(logger: logger,
                                      idProvider: idProvider,
-                                     dispatchQueue: MeasureQueue.periodicEventExporter,
+                                     taskQueue: networkTaskQueue,
                                      timeProvider: timeProvider,
                                      networkClient: networkClient,
                                      httpClient: httpClient,

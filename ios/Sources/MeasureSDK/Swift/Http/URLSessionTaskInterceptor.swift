@@ -31,7 +31,7 @@ final class URLSessionTaskInterceptor {
     }
 
     func urlSessionTask(_ task: URLSessionTask, setState state: URLSessionTask.State) {
-        guard !MSRNetworkInterceptor.isEnabled else { return }
+        guard !MSRNetworkInterceptor.isEnabled, !isMeasureRequest(task) else { return }
 
         let currentTime = UnsignedNumber(self.timeProvider?.millisTime ?? 0)
         let capturedRequest = task.currentRequest
@@ -61,6 +61,11 @@ final class URLSessionTaskInterceptor {
                                        startTime: startTime,
                                        endTime: currentTime)
         }
+    }
+
+    private func isMeasureRequest(_ task: URLSessionTask) -> Bool {
+        guard let request = task.originalRequest else { return false }
+        return URLProtocol.property(forKey: measureRequestKey, in: request) != nil
     }
 
     private func processTaskCompletion(url: String?, // swiftlint:disable:this function_parameter_count

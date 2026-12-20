@@ -12,10 +12,17 @@ protocol Exporter {
     func export()
 }
 
+/// The state of a single export. Guarded by the exporter's lock.
+private final class ExportRun {
+    var task: Task<Void, Never>?
+    var backgroundTaskId = UIBackgroundTaskIdentifier.invalid
+    var isExpired = false
+}
+
 final class BaseExporter: Exporter {
     private let logger: Logger
     private let idProvider: IdProvider
-    private let dispatchQueue: DispatchQueue
+    private let taskQueue: SerialTaskQueue
     private let timeProvider: TimeProvider
     private let networkClient: NetworkClient
     private let httpClient: HttpClient
@@ -25,18 +32,17 @@ final class BaseExporter: Exporter {
     private let attachmentStore: AttachmentStore
     private let sessionStore: SessionStore
     private let configProvider: ConfigProvider
-    private let isExporting = AtomicBool(false)
     private let systemFileManager: SystemFileManager
     private let backgroundTaskRunner: BackgroundTaskRunner
-    private var activeBackgroundTaskIds = Set<UIBackgroundTaskIdentifier>()
-    private let backgroundTaskLock = NSLock()
+    private let lock = NSLock()
+    private var currentRun: ExportRun?
     private static let maxBatchPayloadSizeBytes = 9_000_000
     private static let estimatedEventSizeBytes = 1024
 
     init(
         logger: Logger,
         idProvider: IdProvider,
-        dispatchQueue: DispatchQueue,
+        taskQueue: SerialTaskQueue,
         timeProvider: TimeProvider,
         networkClient: NetworkClient,
         httpClient: HttpClient,
@@ -51,7 +57,7 @@ final class BaseExporter: Exporter {
     ) {
         self.logger = logger
         self.idProvider = idProvider
-        self.dispatchQueue = dispatchQueue
+        self.taskQueue = taskQueue
         self.timeProvider = timeProvider
         self.networkClient = networkClient
         self.httpClient = httpClient
@@ -66,75 +72,110 @@ final class BaseExporter: Exporter {
     }
 
     func export() {
-        var started = false
-        isExporting.setTrueIfFalse { started = true }
-
-        guard started else {
+        let run = ExportRun()
+        guard begin(run) else {
             logger.internalLog(level: .debug, message: "Exporter: export already in progress, skipping", error: nil, data: nil)
             return
         }
 
         logger.internalLog(level: .debug, message: "Exporter: starting export", error: nil, data: nil)
 
-        let backgroundTaskId = startBackgroundTask()
+        startBackgroundTask(for: run)
 
-        dispatchQueue.async { [weak self] in
+        let task = taskQueue.submit { [weak self] in
             guard let self else { return }
 
-            self.exportEvents()
-            self.exportAttachments()
+            await self.exportEvents()
+            await self.exportAttachments()
 
-            self.isExporting.set(false)
-            self.endBackgroundTask(backgroundTaskId)
+            self.finish(run)
+        }
+        setTask(task, for: run)
+    }
 
-            self.logger.internalLog(level: .debug, message: "Exporter: export finished", error: nil, data: nil)
+    private func begin(_ run: ExportRun) -> Bool {
+        lock.withLock {
+            guard currentRun == nil else { return false }
+            currentRun = run
+            return true
         }
     }
 
-    private func startBackgroundTask() -> UIBackgroundTaskIdentifier {
-        var taskId = UIBackgroundTaskIdentifier.invalid
-        taskId = backgroundTaskRunner.begin(name: "measure.export") { [weak self] in
-            guard let self else { return }
-            self.logger.internalLog(level: .warning, message: "Exporter: background time expired", error: nil, data: nil)
-            self.isExporting.set(false)
-            self.endBackgroundTask(taskId)
+    private func setTask(_ task: Task<Void, Never>, for run: ExportRun) {
+        let isExpired = lock.withLock {
+            run.task = task
+            return run.isExpired
         }
-        guard taskId != .invalid else { return .invalid }
+        if isExpired { task.cancel() }
+    }
 
-        backgroundTaskLock.lock()
-        activeBackgroundTaskIds.insert(taskId)
-        backgroundTaskLock.unlock()
+    private func finish(_ run: ExportRun) {
+        clearCurrentRun(run)
+        endBackgroundTask(for: run)
+        logger.internalLog(level: .debug, message: "Exporter: export finished", error: nil, data: nil)
+    }
 
+    private func expire(_ run: ExportRun) {
+        logger.internalLog(level: .warning, message: "Exporter: background time expired", error: nil, data: nil)
+
+        let task = lock.withLock {
+            run.isExpired = true
+            return run.task
+        }
+        task?.cancel()
+        clearCurrentRun(run)
+        endBackgroundTask(for: run)
+    }
+
+    private func clearCurrentRun(_ run: ExportRun) {
+        lock.withLock {
+            if currentRun === run { currentRun = nil }
+        }
+    }
+
+    private func startBackgroundTask(for run: ExportRun) {
+        let taskId = backgroundTaskRunner.begin(name: "measure.export") { [weak self] in
+            self?.expire(run)
+        }
+        guard taskId != .invalid else { return }
+
+        let isExpired = lock.withLock {
+            run.backgroundTaskId = taskId
+            return run.isExpired
+        }
         logger.internalLog(level: .debug, message: "Exporter: background task started", error: nil, data: nil)
-        return taskId
+        if isExpired { endBackgroundTask(for: run) }
     }
 
-    private func endBackgroundTask(_ taskId: UIBackgroundTaskIdentifier) {
-        backgroundTaskLock.lock()
-        let isActive = activeBackgroundTaskIds.remove(taskId) != nil
-        backgroundTaskLock.unlock()
-
-        guard isActive else { return }
+    private func endBackgroundTask(for run: ExportRun) {
+        let taskId = lock.withLock {
+            defer { run.backgroundTaskId = .invalid }
+            return run.backgroundTaskId
+        }
+        guard taskId != .invalid else { return }
         backgroundTaskRunner.end(taskId)
         logger.internalLog(level: .debug, message: "Exporter: background task ended", error: nil, data: nil)
     }
 
-    private func exportEvents() {
+    private func exportEvents() async {
         let batchIds = getBatchIds()
 
         if !batchIds.isEmpty {
-            if !exportBatches(batchIds) { return }
+            if !(await exportBatches(batchIds)) { return }
         }
 
+        guard !Task.isCancelled else { return }
         let created = createNewBatches()
         guard created > 0 else { return }
 
         let newBatchIds = getBatchIds()
-        if !newBatchIds.isEmpty { _ = exportBatches(newBatchIds) }
+        if !newBatchIds.isEmpty { _ = await exportBatches(newBatchIds) }
     }
 
-    private func exportBatches(_ batchIds: [String]) -> Bool {
+    private func exportBatches(_ batchIds: [String]) async -> Bool {
         for (index, batchId) in batchIds.enumerated() {
+            guard !Task.isCancelled else { return false }
+
             guard let batch = batchStore.getBatch(batchId) else {
                 logger.internalLog(level: .error, message: "Exporter: failed to fetch batch \(batchId)", error: nil, data: nil)
                 return false
@@ -142,20 +183,20 @@ final class BaseExporter: Exporter {
 
             logger.internalLog(level: .debug, message: "Exporter: exporting batch \(batchId)", error: nil, data: nil)
 
-            let success = exportBatch(batch)
+            let success = await exportBatch(batch)
             if !success {
                 logger.internalLog(level: .debug, message: "Exporter: batch \(batchId) failed", error: nil, data: nil)
                 return false
             }
 
             if index < batchIds.count - 1 {
-                Thread.sleep(forTimeInterval: TimeInterval(configProvider.batchExportIntervalMs) / 1000)
+                await sleep(milliseconds: configProvider.batchExportIntervalMs)
             }
         }
         return true
     }
 
-    private func exportBatch(_ batch: BatchEntity) -> Bool {
+    private func exportBatch(_ batch: BatchEntity) async -> Bool {
         let events = eventStore.getEvents(eventIds: batch.eventIds) ?? []
         let spans = spanStore.getSpans(spanIds: batch.spanIds) ?? []
 
@@ -167,8 +208,8 @@ final class BaseExporter: Exporter {
 
         logger.internalLog(level: .debug, message: "Exporter: batch \(batch.batchId) has \(events.count) events, \(spans.count) spans", error: nil, data: nil)
 
-        let response = networkClient.execute(batchId: batch.batchId, events: events, spans: spans)
-        handleBatchResponse(response: response, batch: batch, events: events, spans: spans)
+        let response = await networkClient.execute(batchId: batch.batchId, events: events, spans: spans)
+        await handleBatchResponse(response: response, batch: batch, events: events, spans: spans)
 
         if case .success = response {
             return true
@@ -176,12 +217,13 @@ final class BaseExporter: Exporter {
         return false
     }
 
-    private func handleBatchResponse(response: HttpResponse, batch: BatchEntity, events: [EventEntity], spans: [SpanEntity]) {
+    private func handleBatchResponse(response: HttpResponse, batch: BatchEntity, events: [EventEntity], spans: [SpanEntity]) async {
         switch response {
         case .success(let body, _, _):
             logger.internalLog(level: .debug, message: "Exporter: batch \(batch.batchId) sent successfully", error: nil, data: nil)
-            parseAndSaveAttachmentMetadata(responseBody: body)
+            let hasAttachments = parseAndSaveAttachmentMetadata(responseBody: body)
             deleteEventsAndSpans(batch, events: events, spans: spans)
+            if hasAttachments { await exportAttachments() }
 
         case .error(let errorType):
             logger.internalLog(level: .error, message: "Exporter: batch \(batch.batchId) failed with \(errorType)", error: nil, data: nil)
@@ -189,8 +231,8 @@ final class BaseExporter: Exporter {
         }
     }
 
-    private func exportAttachments() {
-        uploadLoop: while true {
+    private func exportAttachments() async {
+        uploadLoop: while !Task.isCancelled {
             let attachments = attachmentStore.getAttachmentsForUpload(batchSize: 5)
             guard !attachments.isEmpty else {
                 logger.internalLog(level: .debug, message: "Exporter: no attachments to upload", error: nil, data: nil)
@@ -199,19 +241,27 @@ final class BaseExporter: Exporter {
 
             logger.internalLog(level: .debug, message: "Exporter: uploading \(attachments.count) attachments", error: nil, data: nil)
 
-            for attachment in attachments {
+            for (index, attachment) in attachments.enumerated() {
+                guard !Task.isCancelled else { break uploadLoop }
+
                 logger.internalLog(level: .debug, message: "Exporter: uploading attachment \(attachment.id)", error: nil, data: nil)
-                let success = uploadAttachmentSync(attachment)
+                let success = await uploadAttachment(attachment)
                 if !success {
                     logger.internalLog(level: .debug, message: "Exporter: attachment \(attachment.id) upload failed", error: nil, data: nil)
                     break uploadLoop
                 }
-                Thread.sleep(forTimeInterval: TimeInterval(configProvider.attachmentExportIntervalMs) / 1000)
+                if index < attachments.count - 1 {
+                    await sleep(milliseconds: configProvider.attachmentExportIntervalMs)
+                }
             }
         }
     }
 
-    private func uploadAttachmentSync(_ attachment: MsrUploadAttachment) -> Bool {
+    private func sleep(milliseconds: Number) async {
+        try? await Task.sleep(nanoseconds: UInt64(milliseconds) * 1_000_000)
+    }
+
+    private func uploadAttachment(_ attachment: MsrUploadAttachment) async -> Bool {
         var bytes: Data?
         if let path = attachment.path {
             bytes = systemFileManager.retrieveFile(atPath: path)
@@ -228,7 +278,7 @@ final class BaseExporter: Exporter {
             return true
         }
 
-        let response = httpClient.uploadFile(
+        let response = await httpClient.uploadFile(
             url: uploadUrl, method: .put, contentType: attachment.contentType,
             contentEncoding: attachment.contentEncoding, headers: headers, fileData: bytes)
 
@@ -243,19 +293,21 @@ final class BaseExporter: Exporter {
         }
     }
 
-    private func parseAndSaveAttachmentMetadata(responseBody: String?) {
-        guard let responseBody, let data = responseBody.data(using: .utf8) else { return }
+    private func parseAndSaveAttachmentMetadata(responseBody: String?) -> Bool {
+        guard let responseBody, let data = responseBody.data(using: .utf8) else { return false }
 
         do {
-            let decoded = try JSONDecoder().decode([String: [ResponseAttachment]].self, from: data)
-            guard let attachments = decoded["attachments"] else { return }
+            let response = try JSONDecoder().decode(EventsResponse.self, from: data)
+            guard let attachments = response.attachments, !attachments.isEmpty else { return false }
 
             for attachment in attachments {
                 let headersData = attachment.headers.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
                 attachmentStore.updateUploadDetails(for: attachment.id, uploadUrl: attachment.upload_url, headers: headersData, expiresAt: attachment.expires_at)
             }
+            return true
         } catch {
             logger.internalLog(level: .error, message: "Exporter: failed to decode attachment metadata", error: error, data: nil)
+            return false
         }
     }
 
@@ -322,22 +374,28 @@ final class BaseExporter: Exporter {
         logger.internalLog(level: .debug, message: "Exporter: total batches inserted: \(inserted)", error: nil, data: nil)
         return inserted
     }
+}
 
-    private func deleteEventsAndSpans(_ batch: BatchEntity, events: [EventEntity], spans: [SpanEntity]) {
+private extension BaseExporter {
+    func deleteEventsAndSpans(_ batch: BatchEntity, events: [EventEntity], spans: [SpanEntity]) {
         eventStore.deleteEvents(eventIds: events.map { $0.id })
         spanStore.deleteSpans(spanIds: spans.map { $0.spanId })
         batchStore.deleteBatch(batch.batchId)
     }
 
-    private func deleteBatch(_ batch: BatchEntity) {
+    func deleteBatch(_ batch: BatchEntity) {
         batchStore.deleteBatch(batch.batchId)
         eventStore.deleteEvents(eventIds: batch.eventIds)
         spanStore.deleteSpans(spanIds: batch.spanIds)
     }
 
-    private func getBatchIds() -> [String] {
+    func getBatchIds() -> [String] {
         batchStore.getBatches(Int.max).map { $0.batchId }
     }
+}
+
+private struct EventsResponse: Codable {
+    let attachments: [ResponseAttachment]?
 }
 
 // swiftlint:disable identifier_name - property names must match the server's JSON keys
