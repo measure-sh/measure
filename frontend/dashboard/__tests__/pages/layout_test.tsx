@@ -172,24 +172,32 @@ beforeEach(() => {
 describe("Dashboard Layout — navigation", () => {
   it("renders all navigation section headings", () => {
     renderLayout();
-    expect(screen.getByText("Dashboard")).toBeInTheDocument();
+    expect(screen.getByText("Monitor")).toBeInTheDocument();
+    expect(screen.getByText("Sessions")).toBeInTheDocument();
     expect(screen.getByText("Issues")).toBeInTheDocument();
     expect(screen.getByText("Performance")).toBeInTheDocument();
+    expect(screen.getByText("Analytics")).toBeInTheDocument();
+    // The Alerts heading and its navigation item share a label.
+    expect(screen.getAllByText("Alerts")).toHaveLength(2);
     expect(screen.getByText("Settings")).toBeInTheDocument();
+    expect(screen.getByText("Help")).toBeInTheDocument();
   });
 
-  it("renders Dashboard nav items", () => {
+  it("renders Monitor nav items", () => {
     renderLayout();
     expect(screen.getByText("Overview")).toBeInTheDocument();
+    expect(screen.getByText("Dashboards")).toBeInTheDocument();
+  });
+
+  it("renders Sessions nav items", () => {
+    renderLayout();
     expect(screen.getByText("Session Replays")).toBeInTheDocument();
-    expect(screen.getByText("Journeys")).toBeInTheDocument();
   });
 
   it("renders Issues nav items", () => {
     renderLayout();
     expect(screen.getByText("Errors")).toBeInTheDocument();
     expect(screen.getByText("Bug Reports")).toBeInTheDocument();
-    expect(screen.getByText("Alerts")).toBeInTheDocument();
   });
 
   it("renders Performance nav items", () => {
@@ -197,6 +205,12 @@ describe("Dashboard Layout — navigation", () => {
     expect(screen.getByText("Traces")).toBeInTheDocument();
     expect(screen.getByText("Network")).toBeInTheDocument();
     expect(screen.getByText("Profiles")).toBeInTheDocument();
+  });
+
+  it("renders Analytics nav items", () => {
+    renderLayout();
+    expect(screen.getByText("Funnels")).toBeInTheDocument();
+    expect(screen.getByText("Journeys")).toBeInTheDocument();
   });
 
   it("renders Settings nav items", () => {
@@ -208,7 +222,6 @@ describe("Dashboard Layout — navigation", () => {
     // Self-hosted mode shows "Usage", not "Usage & Billing"
     expect(screen.getByText("Usage")).toBeInTheDocument();
     expect(screen.queryByText("Usage & Billing")).not.toBeInTheDocument();
-    expect(screen.getByText("Support")).toBeInTheDocument();
   });
 
   it('renders Settings nav "Usage" item as "Usage & Billing" in cloud mode', () => {
@@ -233,8 +246,11 @@ describe("Dashboard Layout — navigation", () => {
     expect(tracesLink?.getAttribute("href")).toBe("/team-001/traces");
   });
 
-  it("Support link is external (not team-scoped)", () => {
+  it("Help links are external (not team-scoped)", () => {
     renderLayout();
+    const docsLink = screen.getByText("Docs").closest("a");
+    expect(docsLink?.getAttribute("href")).toBe("/docs");
+
     const supportLink = screen.getByText("Support").closest("a");
     expect(supportLink?.getAttribute("href")).toBe(
       "https://discord.gg/f6zGkBCt42",

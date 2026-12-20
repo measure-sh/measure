@@ -54,7 +54,7 @@ function buildInitNavData(): { navMain: NavSection[] } {
   return {
     navMain: [
       {
-        title: "Dashboard",
+        title: "Monitor",
         items: [
           {
             title: "Overview",
@@ -68,21 +68,14 @@ function buildInitNavData(): { navMain: NavSection[] } {
             isActive: false,
             external: false,
           },
+        ],
+      },
+      {
+        title: "Sessions",
+        items: [
           {
             title: "Session Replays",
             url: "session_replays",
-            isActive: false,
-            external: false,
-          },
-          {
-            title: "Journeys",
-            url: "journeys",
-            isActive: false,
-            external: false,
-          },
-          {
-            title: "Funnels",
-            url: "funnels",
             isActive: false,
             external: false,
           },
@@ -101,12 +94,6 @@ function buildInitNavData(): { navMain: NavSection[] } {
             title: "Bug Reports",
             url: "bug_reports",
             queryString: "?filter_expr=bug_report_status:in:open",
-            isActive: false,
-            external: false,
-          },
-          {
-            title: "Alerts",
-            url: "alerts",
             isActive: false,
             external: false,
           },
@@ -149,6 +136,34 @@ function buildInitNavData(): { navMain: NavSection[] } {
         ],
       },
       {
+        title: "Analytics",
+        items: [
+          {
+            title: "Funnels",
+            url: "funnels",
+            isActive: false,
+            external: false,
+          },
+          {
+            title: "Journeys",
+            url: "journeys",
+            isActive: false,
+            external: false,
+          },
+        ],
+      },
+      {
+        title: "Alerts",
+        items: [
+          {
+            title: "Alerts",
+            url: "alerts",
+            isActive: false,
+            external: false,
+          },
+        ],
+      },
+      {
         title: "Settings",
         items: [
           {
@@ -180,6 +195,17 @@ function buildInitNavData(): { navMain: NavSection[] } {
             url: "usage",
             isActive: false,
             external: false,
+          },
+        ],
+      },
+      {
+        title: "Help",
+        items: [
+          {
+            title: "Docs",
+            url: "/docs",
+            isActive: false,
+            external: true,
           },
           {
             title: "Support",
