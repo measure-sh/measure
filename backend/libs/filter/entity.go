@@ -334,6 +334,20 @@ var (
 		KeyGroup:    KeyGroupSession,
 	}
 
+	sessionDurationMinutes = Key{
+		Field: dynamicquery.Field{
+			Name:      "session_duration_minutes",
+			ValueType: dynamicquery.ValueTypeUInt32,
+			Operators: []dynamicquery.Operator{
+				dynamicquery.OperatorGt, dynamicquery.OperatorGte, dynamicquery.OperatorLt, dynamicquery.OperatorLte,
+			},
+			ValueSuggestionMode: dynamicquery.ValueSuggestionModeNone,
+		},
+		Label:       "Duration (minutes)",
+		Description: "The time from the first event to the last event of the session, in minutes.",
+		KeyGroup:    KeyGroupSession,
+	}
+
 	appState = Key{
 		Field: dynamicquery.Field{
 			Name:                "app_state",

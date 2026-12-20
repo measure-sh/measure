@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -126,6 +127,31 @@ func TestGetSessionsOverview(t *testing.T) {
 		}
 		if len(body.Results) != 1 || body.Results[0].SessionID != crashSessionID.String() {
 			t.Errorf("results = %v, want only the crash session %q", body.Results, crashSessionID.String())
+		}
+	})
+
+	t.Run("a duration filter measures the session across its rows", func(t *testing.T) {
+		longSessionID := uuid.New()
+		seedSessionStartEvent(ctx, t, teamID.String(), appID.String(), longSessionID.String(), "user-c", now)
+		seedScreenViewInSession(ctx, t, teamID.String(), appID.String(), longSessionID.String(), "home", now.Add(7*time.Minute))
+
+		c, w := newSessionsOverviewContext(ownerID, appID, sessionsOverviewTimeRangeQuery()+"&filter_expr="+url.QueryEscape("session_duration_minutes:gt:5 AND session_duration_minutes:lt:10"))
+		h.GetSessionsOverview(c)
+
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+		}
+
+		var body struct {
+			Results []struct {
+				SessionID string `json:"session_id"`
+			} `json:"results"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatalf("unmarshal response: %v", err)
+		}
+		if len(body.Results) != 1 || body.Results[0].SessionID != longSessionID.String() {
+			t.Errorf("results = %v, want only the long session %q", body.Results, longSessionID.String())
 		}
 	})
 

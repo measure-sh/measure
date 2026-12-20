@@ -21,6 +21,7 @@ var SessionsEntity = Entity{
 var sessionsKeys = []Key{
 	sessionEvents,
 	sessionForegroundBackground,
+	sessionDurationMinutes,
 	deviceTotalMemory,
 	sessionCustomEvent,
 	sessionLog,
@@ -120,6 +121,11 @@ func sessionsColumnsWith(wrap func(aggregate, column string) string) *dynamicque
 			"foreground": anyCountPresent(foregroundEventCounts),
 			"background": wrap("sum", "background_count") + " >= 1",
 		}},
+		sessionDurationMinutes.Name: {
+			Expr:      "dateDiff('millisecond', " + wrap("min", "first_event_timestamp") + ", " + wrap("max", "last_event_timestamp") + ") / 60000",
+			Kind:      dynamicquery.ColumnNumber,
+			SpansRows: true,
+		},
 		deviceTotalMemory.Name:  {Kind: dynamicquery.ColumnPredicates, Predicates: devicememory.Predicates(wrap("max", "device_total_memory"))},
 		sessionCustomEvent.Name: {Expr: uniqueArray("unique_custom_type_names"), Kind: dynamicquery.ColumnTextArray},
 		sessionLog.Name:         {Expr: uniqueArray("unique_logs"), Kind: dynamicquery.ColumnTextArray},
