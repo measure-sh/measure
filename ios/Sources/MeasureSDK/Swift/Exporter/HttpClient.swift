@@ -8,12 +8,12 @@
 import Foundation
 
 protocol HttpClient {
-    func sendJsonRequest(url: URL, method: HttpMethod, headers: [String: String], jsonBody: Data) -> HttpResponse
+    func sendJsonRequest(url: URL, method: HttpMethod, headers: [String: String], jsonBody: Data) async -> HttpResponse
     // swiftlint:disable:next function_parameter_count
     func uploadFile(
         url: URL, method: HttpMethod, contentType: String, contentEncoding: String?,
         headers: [String: String], fileData: Data
-    ) -> HttpResponse
+    ) async -> HttpResponse
 }
 
 final class BaseHttpClient: HttpClient {
@@ -22,95 +22,65 @@ final class BaseHttpClient: HttpClient {
     private let session: URLSession
     private let configProvider: ConfigProvider
 
-    init(logger: Logger, configProvider: ConfigProvider) {
+    init(logger: Logger, configProvider: ConfigProvider, sessionConfiguration: URLSessionConfiguration = .default) {
         self.logger = logger
         self.configProvider = configProvider
-        let configuration = URLSessionConfiguration.default
-        configuration.timeoutIntervalForRequest = configProvider.timeoutIntervalForRequest
-        self.session = URLSession(configuration: configuration)
+        sessionConfiguration.timeoutIntervalForRequest = configProvider.timeoutIntervalForRequest
+        self.session = URLSession(configuration: sessionConfiguration)
     }
 
-    func sendJsonRequest(url: URL, method: HttpMethod, headers: [String: String], jsonBody: Data) -> HttpResponse {
-        return sendJsonRequestWithRedirects(url: url, method: method, headers: headers, jsonBody: jsonBody, redirectCount: 0)
-    }
-
-    private func sendJsonRequestWithRedirects(url: URL, method: HttpMethod, headers: [String: String], jsonBody: Data, redirectCount: Int) -> HttpResponse {
-        if redirectCount >= maxRedirects {
-            self.logger.internalLog(level: .error, message: "HttpClient: Too many redirects for JSON request to \(url.absoluteString)", error: nil, data: nil)
-            return .error(.unknownError("Too many redirects"))
-        }
-
+    func sendJsonRequest(url: URL, method: HttpMethod, headers: [String: String], jsonBody: Data) async -> HttpResponse {
         var request = createJsonRequest(url: url, method: method, headers: headers)
         request.httpBody = jsonBody
-
-        let semaphore = DispatchSemaphore(value: 0)
-        var response: HttpResponse!
-
-        let task = session.dataTask(with: request) { data, urlResponse, error in
-            response = self.handleRequestCompletion(data: data, urlResponse: urlResponse, error: error) { newUrl in
-                self.sendJsonRequestWithRedirects(url: newUrl, method: method, headers: headers, jsonBody: jsonBody, redirectCount: redirectCount + 1)
-            }
-            semaphore.signal()
-        }
-
-        task.resume()
-        semaphore.wait()
-
-        return response
+        return await send(request)
     }
 
     // swiftlint:disable:next function_parameter_count
-    func uploadFile(url: URL, method: HttpMethod, contentType: String, contentEncoding: String?, headers: [String: String], fileData: Data) -> HttpResponse {
-        return uploadFileWithRedirects(url: url, method: method, contentType: contentType, contentEncoding: contentEncoding, headers: headers, fileData: fileData, redirectCount: 0)
-    }
-
-    // swiftlint:disable:next function_parameter_count
-    private func uploadFileWithRedirects(
+    func uploadFile(
         url: URL, method: HttpMethod, contentType: String, contentEncoding: String?,
-        headers: [String: String], fileData: Data, redirectCount: Int
-    ) -> HttpResponse {
-        if redirectCount >= maxRedirects {
-            self.logger.internalLog(level: .error, message: "HttpClient: Too many redirects for file upload to \(url.absoluteString)", error: nil, data: nil)
-            return .error(.unknownError("Too many redirects"))
-        }
-
+        headers: [String: String], fileData: Data
+    ) async -> HttpResponse {
         var request = createFileUploadRequest(
             url: url, method: method, contentType: contentType, contentEncoding: contentEncoding,
             headers: headers, fileSize: Int64(fileData.count))
         request.httpBody = fileData
-
-        let semaphore = DispatchSemaphore(value: 0)
-        var response: HttpResponse!
-
-        let task = session.dataTask(with: request) { data, urlResponse, error in
-            response = self.handleRequestCompletion(data: data, urlResponse: urlResponse, error: error) { newUrl in
-                // Handle recursive redirect for file upload
-                // swiftlint:disable:next line_length
-                self.uploadFileWithRedirects(url: newUrl, method: method, contentType: contentType, contentEncoding: contentEncoding, headers: headers, fileData: fileData, redirectCount: redirectCount + 1)
-            }
-            semaphore.signal()
-        }
-
-        task.resume()
-        semaphore.wait()
-
-        return response
+        return await send(request)
     }
 
-    private func handleRequestCompletion(data: Data?, urlResponse: URLResponse?, error: Error?, redirectHandler: (URL) -> HttpResponse) -> HttpResponse {
-        if let error = error {
-            self.logger.internalLog(level: .error, message: "HttpClient: Failed to send request: \(error.localizedDescription)", error: nil, data: nil)
-            return .error(.unknownError(error.localizedDescription))
-        } else if let httpResponse = urlResponse as? HTTPURLResponse, self.isRedirect(httpResponse.statusCode) {
-            if let location = httpResponse.allHeaderFields["Location"] as? String, let baseUrl = urlResponse?.url, let newUrl = self.resolveRedirectUrl(baseUrl: baseUrl, location: location) {
-                self.logger.internalLog(level: .info, message: "HttpClient: Redirecting to: \(newUrl.absoluteString)", error: nil, data: nil)
-                return redirectHandler(newUrl)
-            } else {
+    private func send(_ originalRequest: URLRequest) async -> HttpResponse {
+        var request = markedAsMeasureRequest(originalRequest)
+
+        for _ in 0..<maxRedirects {
+            let data: Data
+            let urlResponse: URLResponse
+            do {
+                (data, urlResponse) = try await session.data(for: request)
+            } catch {
+                logger.internalLog(level: .error, message: "HttpClient: Failed to send request: \(error.localizedDescription)", error: nil, data: nil)
+                return .error(.unknownError(error.localizedDescription))
+            }
+
+            guard let httpResponse = urlResponse as? HTTPURLResponse, isRedirect(httpResponse.statusCode) else {
+                return processResponse(data: data, urlResponse: urlResponse)
+            }
+            guard let location = httpResponse.allHeaderFields["Location"] as? String,
+                  let baseUrl = httpResponse.url,
+                  let newUrl = resolveRedirectUrl(baseUrl: baseUrl, location: location) else {
                 return .error(.unknownError("Redirect location missing"))
             }
-        } else {
-            return self.processResponse(data: data, urlResponse: urlResponse)
+
+            logger.internalLog(level: .info, message: "HttpClient: Redirecting to: \(newUrl.absoluteString)", error: nil, data: nil)
+            request.url = newUrl
         }
+
+        logger.internalLog(level: .error, message: "HttpClient: Too many redirects for request to \(originalRequest.url?.absoluteString ?? "")", error: nil, data: nil)
+        return .error(.unknownError("Too many redirects"))
+    }
+
+    private func markedAsMeasureRequest(_ request: URLRequest) -> URLRequest {
+        guard let markedRequest = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else { return request }
+        URLProtocol.setProperty(true, forKey: measureRequestKey, in: markedRequest)
+        return markedRequest as URLRequest
     }
 
     private func isRedirect(_ statusCode: Int) -> Bool {
@@ -129,9 +99,6 @@ final class BaseHttpClient: HttpClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
         headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
-        if let customHeaders = getCustomHeaders() {
-            customHeaders.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
-        }
 
         return request
     }
@@ -152,9 +119,6 @@ final class BaseHttpClient: HttpClient {
         }
 
         headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
-        if let customHeaders = getCustomHeaders() {
-            customHeaders.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
-        }
 
         if headers["Content-Length"] == nil && headers["content-length"] == nil {
             request.setValue("\(fileSize)", forHTTPHeaderField: "Content-Length")
@@ -163,12 +127,12 @@ final class BaseHttpClient: HttpClient {
         return request
     }
 
-    private func processResponse(data: Data?, urlResponse: URLResponse?) -> HttpResponse {
+    private func processResponse(data: Data, urlResponse: URLResponse) -> HttpResponse {
         guard let httpResponse = urlResponse as? HTTPURLResponse else {
             return .error(.unknownError("Invalid response"))
         }
 
-        let responseBody = data.flatMap({ String(data: $0, encoding: .utf8) })
+        let responseBody = String(data: data, encoding: .utf8)
 
         if let body = responseBody {
             logger.internalLog(level: .info, message: "HttpClient: Response (\(httpResponse.statusCode)): \(body)", error: nil, data: nil)
@@ -191,22 +155,6 @@ final class BaseHttpClient: HttpClient {
             return .error(.serverError(responseCode: httpResponse.statusCode, body: responseBody))
         default:
             return .error(.unknownError("Unexpected response code: \(httpResponse.statusCode)"))
-        }
-    }
-
-    func getCustomHeaders() -> [String: String]? {
-        guard let requestHeadersProvider = configProvider.requestHeadersProvider else {
-            return nil
-        }
-
-        let disallowed = Set(configProvider.disallowedCustomHeaders.map { $0.lowercased() })
-
-        guard let headers = requestHeadersProvider.getRequestHeaders() as? [String: String] else {
-            return nil
-        }
-
-        return headers.filter { key, _ in
-            !disallowed.contains(key.lowercased())
         }
     }
 }

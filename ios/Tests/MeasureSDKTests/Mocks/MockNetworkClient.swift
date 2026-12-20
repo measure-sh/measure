@@ -17,21 +17,27 @@ final class MockNetworkClient: NetworkClient {
     private(set) var executedEventCounts: [Int] = []
     private(set) var executedSpanCounts: [Int] = []
 
+    /// Runs while a batch request is in flight.
+    var onExecute: (() -> Void)?
+    /// Runs while a config request is in flight.
+    var onGetConfig: (() -> Void)?
     var executeResponse: HttpResponse = .success(body: nil, eTag: nil, cacheControl: nil)
     var configResponse: ConfigResponse = .notModified(cacheControl: 0)
 
-    func execute(batchId: String, events: [EventEntity], spans: [SpanEntity]) -> HttpResponse {
+    func execute(batchId: String, events: [EventEntity], spans: [SpanEntity]) async -> HttpResponse {
         executedBatchIds.append(batchId)
         executedEventCounts.append(events.count)
         executedSpanCounts.append(spans.count)
         lastBatchId = batchId
         lastEvents = events
         lastSpans = spans
+        onExecute?()
         return executeResponse
     }
 
-    func getConfig(eTag: String?) -> ConfigResponse {
+    func getConfig(eTag: String?) async -> ConfigResponse {
         lastETag = eTag
+        onGetConfig?()
         return configResponse
     }
 

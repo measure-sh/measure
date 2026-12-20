@@ -347,6 +347,58 @@ final class MeasureInternalTests: XCTestCase {
         XCTAssertEqual(exporter.exportCallCount, before + 1, "export() should be called when config has been loaded")
     }
 
+    func testNewSession_triggersExport_whenStopped() {
+        let timeProvider = MockTimeProvider()
+        let exporter = MockExporter()
+        let sut = makeStoppedSdk(timeProvider: timeProvider, exporter: exporter)
+
+        enterBackground(for: 30_000, timeProvider: timeProvider)
+        let before = exporter.exportCallCount
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        XCTAssertEqual(exporter.exportCallCount, before + 1)
+        _ = sut
+    }
+
+    func testReturningToSameSession_doesNotTriggerExport_whenStopped() {
+        let timeProvider = MockTimeProvider()
+        let exporter = MockExporter()
+        let sut = makeStoppedSdk(timeProvider: timeProvider, exporter: exporter)
+
+        enterBackground(for: 29_999, timeProvider: timeProvider)
+        let before = exporter.exportCallCount
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        XCTAssertEqual(exporter.exportCallCount, before)
+        _ = sut
+    }
+
+    func testLaunchSession_doesNotTriggerItsOwnExport() {
+        let exporter = MockExporter()
+        let sut = makeStoppedSdk(timeProvider: MockTimeProvider(), exporter: exporter)
+
+        // The launch export is queued on the main queue and has not run yet.
+        XCTAssertEqual(exporter.exportCallCount, 0)
+        let launched = expectation(description: "launch export")
+        DispatchQueue.main.async { launched.fulfill() }
+        wait(for: [launched], timeout: 1)
+
+        XCTAssertEqual(exporter.exportCallCount, 1)
+        _ = sut
+    }
+
+    private func makeStoppedSdk(timeProvider: MockTimeProvider, exporter: MockExporter) -> MeasureInternal {
+        timeProvider.millisTime = 1_000
+        return MeasureInternal(MockMeasureInitializer(configProvider: MockConfigProvider(autoStart: false),
+                                                      timeProvider: timeProvider,
+                                                      exporter: exporter))
+    }
+
+    private func enterBackground(for durationMs: Number, timeProvider: MockTimeProvider) {
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        timeProvider.millisTime += durationMs
+    }
+
     func testApplicationWillEnterForeground_doesNotRegisterCollectors_whenStopped() {
         measureInternal.start()
         measureInternal.stop()

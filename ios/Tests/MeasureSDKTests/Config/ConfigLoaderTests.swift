@@ -14,7 +14,7 @@ final class ConfigLoaderTests: XCTestCase {
     private var mockFileManager: MockSystemFileManager!
     private var mockTimeProvider: MockTimeProvider!
     private var configLoader: ConfigLoader!
-    private var measureDispatchQueue: MockMeasureDispatchQueue!
+    private var taskQueue: SerialTaskQueue!
 
     override func setUp() {
         super.setUp()
@@ -23,7 +23,7 @@ final class ConfigLoaderTests: XCTestCase {
         mockUserDefaults = MockUserDefaultStorage()
         mockFileManager = MockSystemFileManager()
         mockTimeProvider = MockTimeProvider()
-        measureDispatchQueue = MockMeasureDispatchQueue()
+        taskQueue = SerialTaskQueue()
 
         configLoader = BaseConfigLoader(
             userDefaultStorage: mockUserDefaults,
@@ -31,7 +31,7 @@ final class ConfigLoaderTests: XCTestCase {
             networkClient: mockNetworkClient,
             timeProvider: mockTimeProvider,
             logger: MockLogger(),
-            measureDispatchQueue: measureDispatchQueue
+            taskQueue: taskQueue
         )
     }
 
@@ -41,8 +41,13 @@ final class ConfigLoaderTests: XCTestCase {
         mockUserDefaults = nil
         mockFileManager = nil
         mockTimeProvider = nil
-        measureDispatchQueue = nil
+        taskQueue = nil
         super.tearDown()
+    }
+
+    private func loadConfigAndRefresh() async {
+        configLoader.loadDynamicConfig { _ in }
+        await taskQueue.submit {}.value
     }
 
     // MARK: - Disk loading
@@ -66,7 +71,7 @@ final class ConfigLoaderTests: XCTestCase {
             networkClient: mockNetworkClient,
             timeProvider: mockTimeProvider,
             logger: MockLogger(),
-            measureDispatchQueue: measureDispatchQueue,
+            taskQueue: taskQueue,
             dynamicConfig: config.dynamicConfig
         )
         let exp = expectation(description: "loaded")
@@ -87,7 +92,7 @@ final class ConfigLoaderTests: XCTestCase {
             networkClient: mockNetworkClient,
             timeProvider: mockTimeProvider,
             logger: MockLogger(),
-            measureDispatchQueue: measureDispatchQueue,
+            taskQueue: taskQueue,
             dynamicConfig: config.dynamicConfig
         )
         let configKey = "\(ConfigFileConstants.folderName)/\(ConfigFileConstants.dynamicConfigFolderName)/\(ConfigFileConstants.fileName)"
@@ -103,22 +108,22 @@ final class ConfigLoaderTests: XCTestCase {
         wait(for: [exp], timeout: 1)
     }
 
-    func testLoadConfig_success_savesServerResponseAsReceived() throws {
+    func testLoadConfig_success_savesServerResponseAsReceived() async throws {
         setupCacheExpired()
         let body = Data(#"{"trace_sampling_rate": 50, "key_unknown_to_this_sdk": true}"#.utf8)
         mockNetworkClient.stubConfig(.success(data: body, eTag: "etag", cacheControl: 3600))
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         let configKey = "\(ConfigFileConstants.folderName)/\(ConfigFileConstants.dynamicConfigFolderName)/\(ConfigFileConstants.fileName)"
         XCTAssertEqual(mockFileManager.savedFiles[configKey], body)
     }
 
-    func testLoadConfig_success_doesNotSaveResponseThatFailsToDecode() {
+    func testLoadConfig_success_doesNotSaveResponseThatFailsToDecode() async {
         setupCacheExpired()
         mockNetworkClient.stubConfig(.success(data: Data("not json".utf8), eTag: "etag", cacheControl: 3600))
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertTrue(mockFileManager.savedFiles.isEmpty)
         XCTAssert(mockUserDefaults.eTag!.isEmpty)
@@ -246,17 +251,17 @@ final class ConfigLoaderTests: XCTestCase {
 
     // MARK: - Cache + network
 
-    func testLoadConfig_fetchesConfig_whenCacheExpired() {
+    func testLoadConfig_fetchesConfig_whenCacheExpired() async {
         setupCacheExpired()
 
         mockNetworkClient.configResponse = .notModified(cacheControl: 0)
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertEqual(mockNetworkClient.lastETag, "")
     }
 
-    func testLoadConfig_success_updatesFileAndPrefs() throws {
+    func testLoadConfig_success_updatesFileAndPrefs() async throws {
         setupCacheExpired()
 
         let config = BaseDynamicConfig(memoryUsageSessionSamplingRate: 37.5)
@@ -265,7 +270,7 @@ final class ConfigLoaderTests: XCTestCase {
 
         mockNetworkClient.stubConfig(.success(data: try JSONEncoder().encode(config), eTag: eTag, cacheControl: cache))
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         let key = "\(ConfigFileConstants.folderName)/\(ConfigFileConstants.dynamicConfigFolderName)/\(ConfigFileConstants.fileName)"
         let saved = try XCTUnwrap(mockFileManager.savedFiles[key])
@@ -278,83 +283,95 @@ final class ConfigLoaderTests: XCTestCase {
         XCTAssertEqual(mockUserDefaults.eTag, eTag)
     }
 
-    func testLoadConfig_doesNotUpdateEtag_whenNil() {
+    func testLoadConfig_doesNotUpdateEtag_whenNil() async {
         setupCacheExpired()
 
         let config = BaseDynamicConfig()
         mockNetworkClient.stubConfig(.success(data: try! JSONEncoder().encode(config), eTag: nil, cacheControl: 3600))
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssert(mockUserDefaults.eTag!.isEmpty)
     }
 
-    func testLoadConfig_notModified_withoutCacheControl_onlyUpdatesTimestamp() {
+    func testLoadConfig_notModified_withoutCacheControl_onlyUpdatesTimestamp() async {
         setupCacheExpired()
 
         mockUserDefaults.configFetchTimestamp = 10
         let existingCacheControl = mockUserDefaults.configCacheControl
         mockNetworkClient.configResponse = .notModified(cacheControl: 0)
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertEqual(mockUserDefaults.configFetchTimestamp, mockTimeProvider.current)
         XCTAssertEqual(mockUserDefaults.configCacheControl, existingCacheControl)
         XCTAssertTrue(mockFileManager.savedFiles.isEmpty)
     }
 
-    func testLoadConfig_notModified_withCacheControl_updatesWindow() {
+    func testLoadConfig_notModified_withCacheControl_updatesWindow() async {
         setupCacheExpired()
 
         mockUserDefaults.configFetchTimestamp = 10
         mockNetworkClient.configResponse = .notModified(cacheControl: 3600)
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertEqual(mockUserDefaults.configFetchTimestamp, mockTimeProvider.current)
         XCTAssertEqual(mockUserDefaults.configCacheControl, 3600)
         XCTAssertTrue(mockFileManager.savedFiles.isEmpty)
     }
 
-    func testLoadConfig_error_doesNothing() {
+    func testLoadConfig_error_doesNothing() async {
         setupCacheExpired()
 
         mockUserDefaults.configFetchTimestamp = 10
         mockNetworkClient.configResponse = .error
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertEqual(mockUserDefaults.configFetchTimestamp, 10)
         XCTAssertTrue(mockFileManager.savedFiles.isEmpty)
     }
 
-    func testLoadConfig_passesStoredEtag() {
+    func testLoadConfig_passesStoredEtag() async {
         setupCacheExpired()
         mockUserDefaults.eTag = "old-etag"
         mockNetworkClient.configResponse = .notModified(cacheControl: 0)
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertEqual(mockNetworkClient.lastETag, "old-etag")
     }
 
-    func testLoadConfig_skipsRefresh_whenCacheNotExpired() {
+    func testLoadConfig_skipsRefresh_whenCacheNotExpired() async {
         mockUserDefaults.configFetchTimestamp = 1000
         mockUserDefaults.configCacheControl = 10_000
         mockTimeProvider.current = 2000
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         XCTAssertNil(mockNetworkClient.lastETag)
     }
 
+    func testLoadConfig_deliversCachedConfigBeforeRefreshing() async {
+        setupCacheExpired()
+        var steps: [String] = []
+        mockNetworkClient.onGetConfig = { steps.append("refresh") }
+
+        configLoader.loadDynamicConfig { _ in steps.append("loaded") }
+        taskQueue.submit { steps.append("next") }
+        await taskQueue.submit {}.value
+
+        XCTAssertEqual(steps, ["loaded", "refresh", "next"])
+    }
+
     // MARK: - Folder structure
 
-    func test_saveConfigToDisk_savesUnderDynamicConfigSubfolder() {
+    func test_saveConfigToDisk_savesUnderDynamicConfigSubfolder() async {
         setupCacheExpired()
         mockNetworkClient.stubConfig(.success(data: try! JSONEncoder().encode(BaseDynamicConfig()), eTag: "etag", cacheControl: 3600))
 
-        configLoader.loadDynamicConfig { _ in }
+        await loadConfigAndRefresh()
 
         let expectedKey = "\(ConfigFileConstants.folderName)/\(ConfigFileConstants.dynamicConfigFolderName)/\(ConfigFileConstants.fileName)"
         XCTAssertNotNil(mockFileManager.savedFiles[expectedKey])

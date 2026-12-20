@@ -13,6 +13,9 @@ final class MockHttpClient: HttpClient {
     private(set) var uploadedUrls: [URL] = []
     private(set) var sentHeaders: [[String: String]] = []
     private(set) var sentBodies: [Data] = []
+    private(set) var sentMethods: [HttpMethod] = []
+    /// Runs while an upload is in flight.
+    var onUpload: (() -> Void)?
 
     var sendResponse: HttpResponse = .success(body: nil, eTag: nil, cacheControl: nil)
     var uploadResponse: HttpResponse = .success(body: nil, eTag: nil, cacheControl: nil)
@@ -22,10 +25,11 @@ final class MockHttpClient: HttpClient {
         method: HttpMethod,
         headers: [String: String],
         jsonBody: Data
-    ) -> HttpResponse {
+    ) async -> HttpResponse {
         sentUrls.append(url)
         sentHeaders.append(headers)
         sentBodies.append(jsonBody)
+        sentMethods.append(method)
         return sendResponse
     }
 
@@ -36,8 +40,9 @@ final class MockHttpClient: HttpClient {
         contentEncoding: String?,
         headers: [String: String],
         fileData: Data
-    ) -> HttpResponse {
+    ) async -> HttpResponse {
         uploadedUrls.append(url)
+        onUpload?()
         return uploadResponse
     }
 }
