@@ -300,6 +300,7 @@ func TestNeedsWholeGroup(t *testing.T) {
 		{filterExpr: "session_log:contains:boom AND session_events:in:fatal_error", want: true},
 		{filterExpr: "session_log:contains:boom OR (user_id:in:alice AND country:in:US)", want: true},
 		{filterExpr: "session_events:in:fatal_error OR session_events:not_in:anr", want: true},
+		{filterExpr: "session_duration_minutes:gt:5", want: true},
 	}
 
 	for _, test := range tests {

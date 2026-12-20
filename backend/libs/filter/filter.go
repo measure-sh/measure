@@ -108,19 +108,22 @@ func (flt *Filter) RootVersionConditions() (versionNames, versionCodes [][]strin
 	return collectRootVersionConditions(flt.ExprTree)
 }
 
-// NeedsWholeGroup reports whether the filter carries a predicate that cannot be
-// decided from a single row of a group: a negation, or a conjunction whose
-// parts can be true on different rows.
+// NeedsWholeGroup reports whether a filter must be evaluated after grouping.
+// This is needed for negations, conjunctions whose parts can match different
+// rows, and conditions on columns marked SpansRows.
 func (flt *Filter) NeedsWholeGroup() bool {
 	if flt.ExprTree == nil {
 		return false
 	}
 
-	return needsWholeGroup(flt.ExprTree)
+	return needsWholeGroup(flt.ExprTree, flt.Entity.Columns)
 }
 
-func needsWholeGroup(node *dynamicquery.ExprTree) bool {
+func needsWholeGroup(node *dynamicquery.ExprTree, columns *dynamicquery.Columns) bool {
 	if !node.IsGroup() {
+		if columns.ByKey[node.Condition.KeyName].SpansRows {
+			return true
+		}
 		switch node.Condition.Operator {
 		case dynamicquery.OperatorNotIn, dynamicquery.OperatorNotContains, dynamicquery.OperatorIsNotSet:
 			return true
@@ -132,7 +135,7 @@ func needsWholeGroup(node *dynamicquery.ExprTree) bool {
 		return true
 	}
 	return slices.ContainsFunc(node.Children, func(child dynamicquery.ExprTree) bool {
-		return needsWholeGroup(&child)
+		return needsWholeGroup(&child, columns)
 	})
 }
 

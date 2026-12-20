@@ -163,7 +163,10 @@ export function sessionCustomAttributes(
 }
 
 export function sessionAttributes(
-  detail: Pick<SessionDetail, "session_id" | "attribute" | "threads">,
+  detail: Pick<
+    SessionDetail,
+    "session_id" | "attribute" | "threads" | "duration"
+  >,
 ): Record<string, unknown> {
   const events = Object.values(detail.threads).flat();
   const has = (predicate: (event: GeneratedEvent) => boolean) =>
@@ -196,6 +199,7 @@ export function sessionAttributes(
     session_foreground_background: foregroundBackground.filter(
       (v) => v !== false,
     ),
+    session_duration_minutes: detail.duration / 60_000,
     device_total_memory: deviceMemoryTier(detail.attribute.device_total_memory),
     session_custom_event: distinctText(
       events

@@ -637,7 +637,7 @@ func TestSessionsEntityOffersEverySessionKey(t *testing.T) {
 
 	wanted := []string{
 		"version_name", "version_code", "patch_version", "patch_id",
-		"session_events", "session_foreground_background", "device_total_memory", "session_custom_event", "session_log", "session_screen", "session_error_text",
+		"session_events", "session_foreground_background", "session_duration_minutes", "device_total_memory", "session_custom_event", "session_log", "session_screen", "session_error_text",
 		"session_id", "user_id",
 		"os_name", "os_version",
 		"device_model", "device_manufacturer", "device_name", "locale",
@@ -751,6 +751,26 @@ func TestSessionEventsBindPredicates(t *testing.T) {
 			t.Fatal("want contains on events refused")
 		}
 	})
+}
+
+func TestSessionDurationMinutesBindsOverTheWholeSession(t *testing.T) {
+	stmt, err := SessionsAggregatedColumns.Bind(dynamicquery.Condition{
+		KeyName:  "session_duration_minutes",
+		Operator: dynamicquery.OperatorGt,
+		Values:   []dynamicquery.Value{{Text: "5"}},
+	})
+	if err != nil {
+		t.Fatalf("bind duration: %v", err)
+	}
+	defer stmt.Close()
+
+	want := "dateDiff('millisecond', min(first_event_timestamp), max(last_event_timestamp)) / 60000 > ?"
+	if got := stmt.String(); got != want {
+		t.Errorf("\n got %s\nwant %s", got, want)
+	}
+	if args := stmt.Args(); len(args) != 1 || args[0] != int64(5) {
+		t.Errorf("want the bound argument 5, got %v", args)
+	}
 }
 
 func TestSessionLifecycleBindsPredicates(t *testing.T) {

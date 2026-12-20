@@ -168,6 +168,15 @@ const K = {
     ["in", "not_in"],
     "full_list",
   ),
+  sessionDurationMinutes: key(
+    "session_duration_minutes",
+    "Duration (minutes)",
+    "The time from the first event to the last event of the session, in minutes.",
+    "Session",
+    "uint32",
+    ["gt", "gte", "lt", "lte"],
+    "none",
+  ),
   appState: key(
     "app_state",
     "App state",
@@ -378,6 +387,7 @@ const KEYS_BY_ENTITY: Record<string, FilterKey[]> = {
   sessions: [
     K.sessionEvents,
     K.sessionForegroundBackground,
+    K.sessionDurationMinutes,
     K.deviceTotalMemory,
     K.sessionCustomEvent,
     K.sessionLog,

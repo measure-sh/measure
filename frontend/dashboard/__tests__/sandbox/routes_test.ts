@@ -212,6 +212,7 @@ const FILTER_KEYS: Record<string, string[]> = {
   sessions: [
     "session_events",
     "session_foreground_background",
+    "session_duration_minutes",
     "device_total_memory",
     "session_custom_event",
     "session_log",
@@ -580,6 +581,7 @@ const sessionsCases: Case[] = [
           (s) => some(s, (e) => e.message === message),
         ],
         [`device_total_memory:in:${tier}`, (s) => tierOf(s) === tier],
+        ["session_duration_minutes:lt:5", (s) => s.detail.duration < 300_000],
       ];
       const ids = (rows: { session_id: string }[]) =>
         rows.map((r) => r.session_id).sort();

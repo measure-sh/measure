@@ -40,6 +40,10 @@ type Column struct {
 	// PredicatesScope is the SQL scope for Predicates on this key. Rows outside
 	// the scope match every condition, including in and not_in.
 	PredicatesScope string
+
+	// SpansRows indicates that the column's value is computed across multiple rows
+	// in a group.
+	SpansRows bool
 }
 
 // The zero value is no dialect, so every column set names the one it is
