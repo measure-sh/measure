@@ -32,7 +32,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       // With ancestor support, MaterialApp is now the root with Scaffold nested inside
@@ -143,7 +153,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       // With ancestor support, MaterialApp is the root with nested structure inside
@@ -191,6 +211,7 @@ void main() {
       final result = LayoutSnapshotCapture.capture(
         element,
         screenBounds: screenBounds,
+        widgetFilter: const {ElevatedButton: 'ElevatedButton'},
         devicePixelRatio: 1,
       );
 
@@ -234,7 +255,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       // Visible button should be captured
@@ -269,7 +300,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       // Visible button should be captured
@@ -304,7 +345,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       // Visible button should be captured
@@ -333,7 +384,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       final buttonSnapshot = _findWidgetByType(result!.snapshot, 'ElevatedButton');
@@ -370,7 +431,7 @@ void main() {
       expect(textSnapshot.height, textRect.height * 3);
     });
 
-    testWidgets('uses framework widgets when widgets filter input is null', (WidgetTester tester) async {
+    testWidgets('names Material widgets that are not in the widgets filter by their runtime type', (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -395,38 +456,6 @@ void main() {
       );
 
       expect(result, isNotNull);
-      // Framework widgets should be included
-      expect(_containsWidgetType(result!.snapshot, 'ElevatedButton'), isTrue);
-      expect(_containsWidgetType(result.snapshot, 'Text'), isTrue);
-      expect(_containsWidgetType(result.snapshot, 'Column'), isTrue);
-    });
-
-    testWidgets('uses framework widgets when widgets filter input is empty', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Column(
-              children: [
-                ElevatedButton(
-                  onPressed: () {},
-                  child: const Text('Button'),
-                ),
-                const Text('Text content'),
-              ],
-            ),
-          ),
-        ),
-      );
-
-      final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(
-        element,
-        widgetFilter: {},
-        devicePixelRatio: 1,
-      );
-
-      expect(result, isNotNull);
-      // Framework widgets should be included
       expect(_containsWidgetType(result!.snapshot, 'ElevatedButton'), isTrue);
       expect(_containsWidgetType(result.snapshot, 'Text'), isTrue);
       expect(_containsWidgetType(result.snapshot, 'Column'), isTrue);
@@ -499,7 +528,17 @@ void main() {
       await tester.pumpAndSettle();
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       // The home route's button should be filtered out
@@ -523,7 +562,17 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+      final result = LayoutSnapshotCapture.capture(
+        element,
+        widgetFilter: const {
+          MaterialApp: 'MaterialApp',
+          Scaffold: 'Scaffold',
+          ElevatedButton: 'ElevatedButton',
+          IconButton: 'IconButton',
+          TextButton: 'TextButton',
+        },
+        devicePixelRatio: 1,
+      );
 
       expect(result, isNotNull);
       final buttonSnapshot = _findWidgetByType(result!.snapshot, 'ElevatedButton');

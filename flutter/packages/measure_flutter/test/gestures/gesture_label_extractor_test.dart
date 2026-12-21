@@ -14,8 +14,8 @@ void main() {
         ),
       );
 
-      final labels =
-          extractGestureLabels(tester.element(find.byType(ElevatedButton)));
+      final labels = extractGestureLabels(
+          tester.element(find.byType(ElevatedButton)), null);
 
       expect(labels.label, 'Add to cart');
     });
@@ -37,8 +37,8 @@ void main() {
         ),
       );
 
-      final labels =
-          extractGestureLabels(tester.element(find.byKey(const Key('card'))));
+      final labels = extractGestureLabels(
+          tester.element(find.byKey(const Key('card'))), null);
 
       expect(labels.label, 'one');
     });
@@ -53,8 +53,8 @@ void main() {
         ),
       );
 
-      final labels =
-          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+      final labels = extractGestureLabels(
+          tester.element(find.byKey(const Key('root'))), null);
 
       expect(labels.label!.length, lessThanOrEqualTo(32));
       expect(labels.label!.endsWith('…'), isTrue);
@@ -73,8 +73,10 @@ void main() {
         ),
       );
 
-      final labels =
-          extractGestureLabels(tester.element(find.byKey(const Key('field'))));
+      final labels = extractGestureLabels(
+        tester.element(find.byKey(const Key('field'))),
+        const {TextField: 'TextField'},
+      );
 
       expect(labels.label, isNull);
     });
@@ -92,8 +94,8 @@ void main() {
         ),
       );
 
-      final labels =
-          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+      final labels = extractGestureLabels(
+          tester.element(find.byKey(const Key('root'))), null);
 
       expect(labels.label, isNull);
     });
@@ -109,8 +111,8 @@ void main() {
         ),
       );
 
-      final labels =
-          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+      final labels = extractGestureLabels(
+          tester.element(find.byKey(const Key('root'))), null);
 
       expect(labels.semanticLabel, 'Add item to cart');
     });

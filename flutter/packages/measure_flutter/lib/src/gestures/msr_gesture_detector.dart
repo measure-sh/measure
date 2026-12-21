@@ -185,7 +185,10 @@ class MsrGestureDetectorState extends State<MsrGestureDetector> {
         return;
       }
 
-      final labels = extractGestureLabels(result.gestureElement!);
+      final labels = extractGestureLabels(
+        result.gestureElement!,
+        Measure.instance.getLayoutSnapshotWidgetFilter(),
+      );
 
       widget
           .onClick(
@@ -237,7 +240,10 @@ class MsrGestureDetectorState extends State<MsrGestureDetector> {
       return;
     }
 
-    final labels = extractGestureLabels(result.gestureElement!);
+    final labels = extractGestureLabels(
+      result.gestureElement!,
+      Measure.instance.getLayoutSnapshotWidgetFilter(),
+    );
 
     widget
         .onLongClick(

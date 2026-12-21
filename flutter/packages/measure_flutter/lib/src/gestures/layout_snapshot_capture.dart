@@ -138,7 +138,7 @@ class LayoutSnapshotCapture {
 
     final bounds = _getBounds(renderObject);
     final isInScreenBounds = _isInScreenBounds(bounds, state.screenBounds);
-    final matchedType = _getWidgetTypeName(element.widget, state.widgetFilter);
+    final matchedType = getWidgetName(element.widget, state.widgetFilter);
 
     // Hit testing for gesture detection
     var skipHitTestForChildren = skipHitTest;
@@ -159,7 +159,7 @@ class LayoutSnapshotCapture {
     if (isGestureElement || (isInScreenBounds && matchedType != null)) {
       return [
         _createNode(element, children, isGestureElement, matchedType, bounds,
-            state.devicePixelRatio)
+            state.devicePixelRatio, state.widgetFilter)
       ];
     }
 
@@ -230,7 +230,7 @@ class LayoutSnapshotCapture {
 
       // Position is within bounds - check if it's a gesture widget
       final widgetType = state.detectionMode == GestureDetectionMode.click
-          ? getClickableWidgetName(element.widget)
+          ? getClickableWidgetName(element.widget, state.widgetFilter)
           : getScrollableWidgetName(element.widget);
 
       if (widgetType != null) {
@@ -243,11 +243,6 @@ class LayoutSnapshotCapture {
     } catch (e) {
       return false;
     }
-  }
-
-  /// Gets widget type name from user filter or framework defaults.
-  static String? _getWidgetTypeName(Widget widget, Map<Type, String>? widgetFilter) {
-    return widgetFilter?[widget.runtimeType] ?? getFrameworkWidgetName(widget);
   }
 
   /// Checks if element has a valid RenderBox with size.
@@ -284,11 +279,14 @@ class LayoutSnapshotCapture {
     String? widgetName,
     Rect bounds,
     double devicePixelRatio,
+    Map<Type, String>? widgetFilter,
   ) {
     final widget = element.widget;
     return SnapshotNode(
-      label: widgetName ?? widget.runtimeType.toString(),
-      type: getWidgetElementType(widget),
+      label: widgetName ??
+          getClickableWidgetName(widget, widgetFilter) ??
+          widget.runtimeType.toString(),
+      type: getWidgetElementType(widget, widgetFilter),
       x: bounds.left * devicePixelRatio,
       y: bounds.top * devicePixelRatio,
       width: bounds.width * devicePixelRatio,

@@ -1,30 +1,136 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
-/// Returns an un-obfuscated name for the given widget
-/// type, null if no match is found.
-String? getFrameworkWidgetName(Widget widget) {
-  final type = switch (widget) {
-    FilledButton _ => 'FilledButton',
-    OutlinedButton _ => 'OutlinedButton',
-    TextButton _ => 'TextButton',
-    ElevatedButton _ => 'ElevatedButton',
-    CupertinoButton _ => 'CupertinoButton',
-    ButtonStyleButton _ => 'ButtonStyleButton',
-    MaterialButton _ => 'MaterialButton',
-    IconButton _ => 'IconButton',
-    FloatingActionButton _ => 'FloatingActionButton',
-    ListTile _ => 'ListTile',
-    PopupMenuButton _ => 'PopupMenuButton',
-    PopupMenuItem _ => 'PopupMenuItem',
-    DropdownButton w when w.onChanged != null => 'DropdownButton',
-    DropdownMenuItem _ => 'DropdownMenuItem',
-    ExpansionTile _ => 'ExpansionTile',
-    Card _ => 'Card',
-    Scaffold _ => 'Scaffold',
-    CupertinoPageScaffold _ => 'CupertinoPageScaffold',
-    MaterialApp _ => 'MaterialApp',
-    CupertinoApp _ => 'CupertinoApp',
+// Material and Cupertino widgets are recognized by name. The SDK can't check
+// for their types, because an app can get them from the Flutter SDK or from
+// the `material_ui` and `cupertino_ui` packages, and those declare different
+// classes. The name comes from the app's `widgetFilter`. For a widget that is
+// not in it, the name of the runtime type is used, which only matches in a
+// build that is not obfuscated.
+
+const Set<String> _designWidgets = {
+  'ActionChip',
+  'Card',
+  'Checkbox',
+  'CheckboxListTile',
+  'ChoiceChip',
+  'CupertinoApp',
+  'CupertinoButton',
+  'CupertinoPageScaffold',
+  'CupertinoSlider',
+  'CupertinoSwitch',
+  'CupertinoTextField',
+  'DropdownButton',
+  'DropdownMenuItem',
+  'ElevatedButton',
+  'ExpansionTile',
+  'FilledButton',
+  'FilterChip',
+  'FloatingActionButton',
+  'IconButton',
+  'InputChip',
+  'ListTile',
+  'MaterialApp',
+  'MaterialButton',
+  'OutlinedButton',
+  'PopupMenuButton',
+  'PopupMenuItem',
+  'Radio',
+  'RadioListTile',
+  'RangeSlider',
+  'Scaffold',
+  'Slider',
+  'Stepper',
+  'Switch',
+  'SwitchListTile',
+  'TextButton',
+  'TextField',
+  'TextFormField',
+};
+
+const Set<String> _clickableDesignWidgets = {
+  'FilledButton',
+  'OutlinedButton',
+  'TextButton',
+  'ElevatedButton',
+  'MaterialButton',
+  'IconButton',
+  'FloatingActionButton',
+  'CupertinoButton',
+  'ListTile',
+  'PopupMenuButton',
+  'PopupMenuItem',
+  'DropdownButton',
+  'DropdownMenuItem',
+  'ExpansionTile',
+  'Card',
+  'InputChip',
+  'ActionChip',
+  'FilterChip',
+  'ChoiceChip',
+  'Checkbox',
+  'Switch',
+  'Radio',
+  'CupertinoSwitch',
+  'CheckboxListTile',
+  'SwitchListTile',
+  'RadioListTile',
+  'Slider',
+  'RangeSlider',
+  'CupertinoSlider',
+  'TextField',
+  'TextFormField',
+  'CupertinoTextField',
+  'Stepper',
+};
+
+const Map<String, String> _designWidgetElementTypes = {
+  'FilledButton': 'button',
+  'OutlinedButton': 'button',
+  'TextButton': 'button',
+  'ElevatedButton': 'button',
+  'CupertinoButton': 'button',
+  'MaterialButton': 'button',
+  'IconButton': 'button',
+  'FloatingActionButton': 'button',
+  'PopupMenuButton': 'button',
+  'PopupMenuItem': 'button',
+  'ExpansionTile': 'button',
+  'InputChip': 'button',
+  'ActionChip': 'button',
+  'FilterChip': 'button',
+  'ChoiceChip': 'button',
+  'TextField': 'input',
+  'TextFormField': 'input',
+  'CupertinoTextField': 'input',
+  'Checkbox': 'checkbox',
+  'CheckboxListTile': 'checkbox',
+  'Switch': 'checkbox',
+  'CupertinoSwitch': 'checkbox',
+  'SwitchListTile': 'checkbox',
+  'Radio': 'radio',
+  'RadioListTile': 'radio',
+  'DropdownButton': 'dropdown',
+  'DropdownMenuItem': 'dropdown',
+  'Slider': 'slider',
+  'RangeSlider': 'slider',
+  'CupertinoSlider': 'slider',
+  'ListTile': 'list',
+};
+
+const Set<String> _inputDesignWidgets = {
+  'TextField',
+  'TextFormField',
+  'CupertinoTextField',
+};
+
+/// Returns an un-obfuscated name for the given widget, null if the widget is
+/// not in [widgetFilter] and is not one of the widgets library types below.
+String? getWidgetName(Widget widget, Map<Type, String>? widgetFilter) {
+  final name = widgetFilter?[widget.runtimeType];
+  if (name != null) {
+    return name;
+  }
+  return switch (widget) {
     Container _ => 'Container',
     Row _ => 'Row',
     Column _ => 'Column',
@@ -34,55 +140,24 @@ String? getFrameworkWidgetName(Widget widget) {
     ScrollView _ => 'ScrollView',
     Text _ => 'Text',
     RichText _ => 'RichText',
-    _ => null,
+    _ => _designWidgetNameOf(widget.runtimeType),
   };
-  return type;
 }
 
-/// Returns an un-obfuscated name for the given widget
-/// type, null if no match is found.
-String? getClickableWidgetName(Widget widget) {
-  return switch (widget) {
-    FilledButton w when w.enabled => 'FilledButton',
-    OutlinedButton w when w.enabled => 'OutlinedButton',
-    CupertinoButton w when w.enabled => 'CupertinoButton',
-    TextButton w when w.enabled => 'TextButton',
-    ElevatedButton w when w.enabled => 'ElevatedButton',
-    ButtonStyleButton w when w.enabled => 'ButtonStyleButton',
-    MaterialButton w when w.enabled => 'MaterialButton',
-    IconButton w when w.onPressed != null => 'IconButton',
-    FloatingActionButton w when w.onPressed != null => 'FloatingActionButton',
-    CupertinoButton w when w.enabled => 'CupertinoButton',
-    ListTile _ => 'ListTile',
-    PopupMenuButton w when w.enabled => 'PopupMenuButton',
-    PopupMenuItem w when w.enabled => 'PopupMenuItem',
-    DropdownButton w when w.onChanged != null => 'DropdownButton',
-    DropdownMenuItem _ => 'DropdownMenuItem',
-    ExpansionTile _ => 'ExpansionTile',
-    Card _ => 'Card',
-    InkWell w when w.onTap != null => 'InkWell',
-    GestureDetector w when w.onTap != null || w.onDoubleTap != null || w.onLongPress != null => 'GestureDetector',
-    InkResponse w when w.onTap != null => 'InkResponse',
-    InputChip w when w.onPressed != null => 'InputChip',
-    ActionChip w when w.onPressed != null => 'ActionChip',
-    FilterChip w when w.onSelected != null => 'FilterChip',
-    ChoiceChip w when w.onSelected != null => 'ChoiceChip',
-    Checkbox w when w.onChanged != null => 'Checkbox',
-    Switch w when w.onChanged != null => 'Switch',
-    Radio _ => 'Radio',
-    CupertinoSwitch w when w.onChanged != null => 'CupertinoSwitch',
-    CheckboxListTile w when w.onChanged != null => 'CheckboxListTile',
-    SwitchListTile w when w.onChanged != null => 'SwitchListTile',
-    RadioListTile _ => 'RadioListTile',
-    Slider w when w.onChanged != null => 'Slider',
-    RangeSlider w when w.onChanged != null => 'RangeSlider',
-    CupertinoSlider w when w.onChanged != null => 'CupertinoSlider',
-    TextField _ => 'TextField',
-    TextFormField _ => 'TextFormField',
-    CupertinoTextField _ => 'CupertinoTextField',
-    Stepper _ => 'Stepper',
-    _ => null,
-  };
+/// Returns an un-obfuscated name for the given widget if it responds to
+/// clicks, null otherwise.
+String? getClickableWidgetName(Widget widget, Map<Type, String>? widgetFilter) {
+  if (widget is GestureDetector) {
+    final hasHandler = widget.onTap != null ||
+        widget.onDoubleTap != null ||
+        widget.onLongPress != null;
+    return hasHandler ? 'GestureDetector' : null;
+  }
+  final name = _nameOf(widget, widgetFilter);
+  if (name == null || !_clickableDesignWidgets.contains(name)) {
+    return null;
+  }
+  return _isEnabled(name, widget) ? name : null;
 }
 
 /// Returns an un-obfuscated name for the given widget
@@ -99,63 +174,77 @@ String? getScrollableWidgetName(Widget widget) {
 
 /// Returns the element type for the given widget based on its semantic purpose.
 /// Returns "container" as the default if no specific match is found.
-String getWidgetElementType(Widget widget) {
+String getWidgetElementType(Widget widget, Map<Type, String>? widgetFilter) {
+  final designType = _designWidgetElementTypes[_nameOf(widget, widgetFilter)];
+  if (designType != null) {
+    return designType;
+  }
   return switch (widget) {
-    // Button types
-    FilledButton _ => 'button',
-    OutlinedButton _ => 'button',
-    TextButton _ => 'button',
-    ElevatedButton _ => 'button',
-    CupertinoButton _ => 'button',
-    ButtonStyleButton _ => 'button',
-    MaterialButton _ => 'button',
-    IconButton _ => 'button',
-    FloatingActionButton _ => 'button',
-    PopupMenuButton _ => 'button',
-    PopupMenuItem _ => 'button',
-    ExpansionTile _ => 'button',
-    InkWell _ => 'button',
     GestureDetector _ => 'button',
-    InkResponse _ => 'button',
-    InputChip _ => 'button',
-    ActionChip _ => 'button',
-    FilterChip _ => 'button',
-    ChoiceChip _ => 'button',
-
-    // Text types
     Text _ => 'text',
     RichText _ => 'text',
-
-    // Input types
-    TextField _ => 'input',
-    TextFormField _ => 'input',
-    CupertinoTextField _ => 'input',
-
-    // Checkbox types
-    Checkbox _ => 'checkbox',
-    CheckboxListTile _ => 'checkbox',
-    Switch _ => 'checkbox',
-    CupertinoSwitch _ => 'checkbox',
-    SwitchListTile _ => 'checkbox',
-
-    // Radio types
-    Radio _ => 'radio',
-    RadioListTile _ => 'radio',
-
-    // Dropdown types
-    DropdownButton _ => 'dropdown',
-    DropdownMenuItem _ => 'dropdown',
-
-    // Slider types
-    Slider _ => 'slider',
-    RangeSlider _ => 'slider',
-    CupertinoSlider _ => 'slider',
-
-    // List types
     ListView _ => 'list',
-    ListTile _ => 'list',
-
-    // Default to container for unknown types
     _ => 'container',
   };
+}
+
+/// Whether the widget is a Material or Cupertino text input.
+bool isInputWidget(Widget widget, Map<Type, String>? widgetFilter) {
+  return _inputDesignWidgets.contains(_nameOf(widget, widgetFilter));
+}
+
+String? _nameOf(Widget widget, Map<Type, String>? widgetFilter) {
+  return widgetFilter?[widget.runtimeType] ??
+      _designWidgetNameOf(widget.runtimeType);
+}
+
+/// Returns the name of [type] without its type arguments, if it is the name
+/// of a Material or Cupertino widget.
+String? _designWidgetNameOf(Type type) {
+  final typeName = type.toString();
+  final typeArgumentsStart = typeName.indexOf('<');
+  final name = typeArgumentsStart == -1
+      ? typeName
+      : typeName.substring(0, typeArgumentsStart);
+  return _designWidgets.contains(name) ? name : null;
+}
+
+/// Whether the Material or Cupertino widget called [name] has a handler set.
+///
+/// The widget is read as dynamic because the SDK does not import its class. A
+/// widget of the app that only shares the name does not have these members,
+/// and is not treated as clickable.
+bool _isEnabled(String name, dynamic widget) {
+  try {
+    return switch (name) {
+      'FilledButton' ||
+      'OutlinedButton' ||
+      'TextButton' ||
+      'ElevatedButton' ||
+      'MaterialButton' ||
+      'CupertinoButton' ||
+      'PopupMenuButton' ||
+      'PopupMenuItem' =>
+        widget.enabled == true,
+      'IconButton' ||
+      'FloatingActionButton' ||
+      'InputChip' ||
+      'ActionChip' =>
+        widget.onPressed != null,
+      'DropdownButton' ||
+      'Checkbox' ||
+      'Switch' ||
+      'CupertinoSwitch' ||
+      'CheckboxListTile' ||
+      'SwitchListTile' ||
+      'Slider' ||
+      'RangeSlider' ||
+      'CupertinoSlider' =>
+        widget.onChanged != null,
+      'FilterChip' || 'ChoiceChip' => widget.onSelected != null,
+      _ => true,
+    };
+  } on NoSuchMethodError {
+    return false;
+  }
 }

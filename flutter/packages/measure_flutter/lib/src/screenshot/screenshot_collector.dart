@@ -56,6 +56,7 @@ class DefaultScreenshotCollector extends ScreenshotCollector {
         renderObject,
         context as Element,
         configProvider.screenshotMaskLevel,
+        configProvider.widgetFilter,
       );
 
       ui.Image image = await renderObject.toImage(pixelRatio: 1);

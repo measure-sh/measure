@@ -19,6 +19,7 @@ class ScreenshotMask {
     RenderRepaintBoundary boundary,
     Element rootElement,
     ScreenshotMaskLevel level,
+    Map<Type, String>? widgetFilter,
   ) {
     final rects = <Rect>[];
     final masked = <RenderObject>{};
@@ -28,7 +29,8 @@ class ScreenshotMask {
       if (_isHidden(renderObject)) return;
 
       final widget = element.widget;
-      final isClickable = clickable || getClickableWidgetName(widget) != null;
+      final isClickable =
+          clickable || getClickableWidgetName(widget, widgetFilter) != null;
 
       if (renderObject is RenderBox &&
           renderObject.hasSize &&

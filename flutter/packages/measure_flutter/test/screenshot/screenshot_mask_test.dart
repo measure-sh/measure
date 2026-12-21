@@ -67,6 +67,7 @@ void main() {
       keys.boundary.currentContext!.findRenderObject() as RenderRepaintBoundary,
       keys.boundary.currentContext! as Element,
       level,
+      const {ElevatedButton: 'ElevatedButton', TextField: 'TextField'},
     );
   }
 
@@ -145,6 +146,7 @@ void main() {
         boundary,
         boundaryKey.currentContext! as Element,
         ScreenshotMaskLevel.sensitiveFieldsOnly,
+        null,
       );
 
       final box = tester.renderObject<RenderBox>(find.byKey(wrappedKey));
@@ -175,6 +177,7 @@ void main() {
         boundary,
         boundaryKey.currentContext! as Element,
         ScreenshotMaskLevel.allText,
+        null,
       );
 
       final text = tester.renderObject<RenderBox>(find.byKey(textKey));
@@ -213,6 +216,7 @@ void main() {
         boundary,
         boundaryKey.currentContext! as Element,
         ScreenshotMaskLevel.sensitiveFieldsOnly,
+        null,
       );
 
       final box = tester.renderObject<RenderBox>(find.byKey(wrappedKey));
