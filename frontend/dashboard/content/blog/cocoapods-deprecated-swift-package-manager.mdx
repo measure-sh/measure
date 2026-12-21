@@ -1,0 +1,111 @@
+---
+title: "So long CocoaPods and thanks for all the pods"
+description: "CocoaPods is deprecated and has been read-only since December 2, 2026. What it got right, what drove us mad and the road ahead with Swift Package Manager."
+date: "2026-12-21"
+image: /blog/assets/cocoapods-deprecated-swift-package-manager-hero.png
+author:
+  name: Abhay Sood
+  avatar: /images/profile_pics/profile_abhay.webp
+tags:
+  - ios
+---
+
+![A Podfile under a glass bell jar on a museum pedestal, with a brass label reading CocoaPods, read-only since December 2026](/blog/assets/cocoapods-deprecated-swift-package-manager-hero.png)
+
+On December 2, 2026, CocoaPods trunk went read-only. Every existing pod can still be downloaded, but no new pods or updates will ever land there again.
+
+Library authors used `pod trunk push` to publish their pods for twelve years. Running it from December 2 onwards prints this:
+
+```console
+$ pod trunk push
+
+[!] CocoaPods Trunk became read-only on December 2nd 2026
+and no longer accepts new Podspecs.
+
+Existing pods and builds are not affected, everything already
+on Trunk stays available. For new releases, Swift Package
+Manager is the way forward.
+```
+
+We've all run `pod install` more times than we can count (and a few of those were just to see if it would fix something). Measure's iOS SDK has been on CocoaPods since day one. Before we all migrate to Swift Package Manager, it felt right to give CocoaPods a proper send-off.
+
+## Life before the Podfile
+
+If you wrote iPhone OS apps in the early days, pulling in a library like ASIHTTPRequest or Three20 was a lot of manual work. We copied the source files straight into our project or wrestled with a git submodule. Then we followed its README to link the right frameworks and set build flags by hand.
+
+Updating a dependency meant redoing that entire ritual and hoping the README had not drifted out of date.
+
+[Eloy Durán](https://github.com/alloy) started CocoaPods in August 2011 to put an end to that pain. He borrowed the workflow from Bundler and RubyGems in the Ruby world. We declared our dependencies in a `Podfile`. CocoaPods then fetched the right versions and wired up the Xcode workspace for us.
+
+Publishing got simpler too, though it relied on a very human bottleneck at first. Library authors wrote a `.podspec` and opened a pull request against the central Specs repo on GitHub. For a long stretch, maintainer Keith Smiley acted as a human CI pipeline, reviewing and merging those pull requests into master himself. On May 20, 2014, CocoaPods Trunk replaced that whole queue with a single `pod trunk push`.
+
+## What pod install did for us
+
+Building other people's code is the hardest part of writing a package manager. Every library has its own build settings and often depends on other libraries. CocoaPods sidestepped all of that by letting Xcode do the building.
+
+When we ran `pod install`, CocoaPods put our pods into a `Pods.xcodeproj` and placed it in a workspace next to our app. Xcode then built the pods like any other project.
+
+That's what made adding a library a one-line change in the `Podfile`. It's also why CocoaPods became, in [Orta Therox](https://orta.io)'s words, "the de-facto way to share code in the iOS and Mac community".
+
+CocoaPods wasn't perfect, though. A few things about it frustrated us for years.
+
+## CocoaPods had to keep up with Xcode
+
+Our pods lived in their own Xcode project, but CocoaPods also edited our app's project file. It added build phases that ran its own scripts, for example to copy frameworks into the app. When a new Xcode release changed how those scripts ran, our builds broke until CocoaPods shipped a fix. That happened with both Xcode 14.3 and Xcode 15.
+
+We all got into the habit of running the same three commands whenever a build broke for no clear reason:
+
+```sh
+rm -rf Pods ~/Library/Caches/CocoaPods ~/Library/Developer/Xcode/DerivedData
+pod deintegrate
+pod install
+```
+
+## Our iOS builds needed Ruby
+
+CocoaPods is written in Ruby. Before we could install a single pod, every Mac on the team and in CI needed a working Ruby setup. The CocoaPods website told us to start with `sudo gem install cocoapods`. Most of us ran it even though we knew we shouldn't use `sudo` for that.
+
+Ruby also made CocoaPods hard to maintain. When Orta [announced that CocoaPods was going into maintenance mode](https://blog.cocoapods.org/CocoaPods-Support-Plans/), he wrote that the overlap between people who understand Xcode projects and people who understand complex Ruby projects is "pretty slim".
+
+## When GitHub was the CDN
+
+For years, every podspec ever published lived in a single git repo on GitHub. Running `pod repo update` fetched the latest changes to that repo. Older versions of CocoaPods did that on every `pod install` too. If you set up a new Mac back then, you probably remember waiting on this line for minutes while the first `pod install` cloned the whole repo:
+
+```console
+$ pod install
+Setting up CocoaPods master repo
+```
+
+As the repo grew to hundreds of thousands of commits, `pod repo update` became a good time to make coffee.
+
+By 2016, those fetches kept more than five of GitHub's server CPUs busy around the clock. A GitHub engineer told the maintainers, "Using GitHub as your CDN is not ideal, for anybody involved."
+
+CocoaPods 1.8 fixed most of this in 2019. Instead of cloning the whole repo, `pod install` started downloading only the podspecs our app needed from a CDN.
+
+## Swift Package Manager took the long way round
+
+Apple announced Swift Package Manager in December 2015, when it open-sourced Swift. It's the official package manager for Swift. At first it was a command-line tool that built for macOS and Linux, with no support for iOS apps.
+
+Swift Package Manager builds packages itself instead of handing generated projects to Xcode. Apple spent four years building that whole system into Xcode before iOS apps could use it in 2019, with Xcode 11.
+
+Since then, it has been catching up on the things CocoaPods could already do:
+
+- **Resources and binaries (Swift 5.3, 2020).** Packages can include images and storyboards. They can also ship closed-source SDKs as prebuilt XCFrameworks.
+- **Plugins (Swift 5.6, 2022).** Packages can run tools like code generators during the build. CocoaPods did this with script phases.
+- **Traits (Swift 6.1, 2025).** Packages can offer optional features that each app turns on. CocoaPods did something similar with subspecs.
+
+The one thing still missing is a central registry like CocoaPods trunk. Xcode fetches every package straight from its git repository. Apple is now building one together with the [Swift Package Index](https://swiftpackageindex.com) team.
+
+## Moving Measure's SDKs to Swift Package Manager
+
+Version 0.18.0 is the last release of Measure's iOS SDK on CocoaPods. Measure recommends upgrading to these versions or later:
+
+| SDK | Version | Requires |
+| --- | --- | --- |
+| iOS | 0.19.0 | iOS 15 |
+| Flutter | 0.10.1 | Flutter 3.41 and iOS 15 |
+| React Native | 0.7.0 | React Native 0.75 and iOS 15 |
+
+The setup guides for [iOS](/docs/getting-started/ios), [Flutter](/docs/getting-started/flutter), [React Native](/docs/getting-started/react-native) and [Kotlin Multiplatform](/docs/getting-started/kotlin-multiplatform) have the full steps.
+
+So long CocoaPods and thanks for all the pods 👋
