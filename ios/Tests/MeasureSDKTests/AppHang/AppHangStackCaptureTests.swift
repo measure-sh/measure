@@ -79,6 +79,93 @@ final class AppHangStackCaptureTests: XCTestCase {
         XCTAssertEqual(starts.count, Set(starts).count, "The same image must not be reported twice.")
     }
 
+    private func address(of symbol: String) throws -> uintptr_t {
+        let pointer = try XCTUnwrap(dlsym(UnsafeMutableRawPointer(bitPattern: -2), symbol), "\(symbol) not found")
+        return UInt(bitPattern: pointer)
+    }
+
+    private func unresolvedAddresses() throws -> [uintptr_t] {
+        let page = mmap(nil, Int(getpagesize()), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0)
+        XCTAssertNotEqual(page, MAP_FAILED)
+        addTeardownBlock { munmap(page, Int(getpagesize())) }
+        let anonymous = UInt(bitPattern: try XCTUnwrap(page))
+        return [0x10, 0x1000, anonymous, anonymous + 0x20]
+    }
+
+    private func resolvedAddresses() throws -> [uintptr_t] {
+        try ["strlen", "malloc", "objc_msgSend", "dispatch_async"].map { try address(of: $0) + 4 }
+    }
+
+    func testLeadingUnresolvedFramesAreDropped() throws {
+        let unresolved = try unresolvedAddresses()
+        let resolved = try resolvedAddresses()
+
+        let stack = try XCTUnwrap(capture.makeStack(addresses: [unresolved[0], unresolved[2], resolved[0], resolved[1]][...]))
+
+        XCTAssertEqual(stack.frames.map(\.symbolAddress), [resolved[0], resolved[1]].map { String(format: "%016llx", UInt64($0)) })
+        XCTAssertEqual(stack.frames.map(\.frameIndex), [0, 1])
+        XCTAssertNotNil(stack.frames.first?.binaryName)
+        XCTAssertNotNil(stack.frames.first?.binaryAddress)
+    }
+
+    func testUnresolvedFramesAfterAResolvedFrameAreKept() throws {
+        let unresolved = try unresolvedAddresses()
+        let resolved = try resolvedAddresses()
+
+        let stack = try XCTUnwrap(capture.makeStack(addresses: [resolved[0], unresolved[2], resolved[1]][...]))
+
+        XCTAssertEqual(stack.frames.count, 3)
+        XCTAssertEqual(stack.frames.map(\.frameIndex), [0, 1, 2])
+        XCTAssertNil(stack.frames[1].binaryName)
+        XCTAssertNil(stack.frames[1].binaryAddress)
+    }
+
+    func testStackIsNilWhenNoFrameResolves() throws {
+        XCTAssertNil(capture.makeStack(addresses: try unresolvedAddresses()[...]))
+        XCTAssertTrue(logger.logs.contains { $0.contains("no captured frame resolved") })
+    }
+
+    func testStackIsNilForNoAddresses() {
+        XCTAssertNil(capture.makeStack(addresses: [][...]))
+    }
+
+    func testMakeStackFuzz() throws {
+        let seed = ProcessInfo.processInfo.environment["MSR_FUZZ_SEED"].flatMap(UInt64.init) ?? UInt64.random(in: 1...UInt64.max)
+        print("AppHangStackCaptureTests fuzz seed: \(seed)")
+        var rng = SeededGenerator(seed: seed)
+        let unresolved = try unresolvedAddresses()
+        let resolved = try resolvedAddresses()
+        let resolvedSet = Set(resolved)
+
+        for iteration in 0..<500 {
+            let count = Int.random(in: 0...AppHangConstants.maxFrames, using: &rng)
+            let leadingUnresolvedBias = Double.random(in: 0...1, using: &rng)
+            let addresses = (0..<count).map { _ in
+                Double.random(in: 0...1, using: &rng) < leadingUnresolvedBias
+                    ? unresolved.randomElement(using: &rng)!
+                    : resolved.randomElement(using: &rng)!
+            }
+            let context = "seed \(seed), iteration \(iteration), addresses \(addresses.map { String($0, radix: 16) })"
+            let expected = Array(addresses.drop { !resolvedSet.contains($0) })
+
+            guard let stack = capture.makeStack(addresses: addresses[...]) else {
+                XCTAssertTrue(expected.isEmpty, "Stack was nil although an address resolved. \(context)")
+                continue
+            }
+
+            XCTAssertEqual(stack.frames.map(\.symbolAddress), expected.map { String(format: "%016llx", UInt64($0)) }, context)
+            XCTAssertEqual(stack.frames.map(\.frameIndex), expected.indices.map { Number($0) }, context)
+            XCTAssertNotNil(stack.frames.first?.binaryAddress, "Frame 0 must resolve to an image. \(context)")
+            for frame in stack.frames {
+                XCTAssertEqual(frame.binaryAddress == nil, !resolvedSet.contains(UInt(frame.symbolAddress!, radix: 16)!), context)
+            }
+            let imageStarts = Set(stack.binaryImages.compactMap(\.startAddress))
+            for case let binaryAddress? in stack.frames.map(\.binaryAddress) {
+                XCTAssertTrue(imageStarts.contains(binaryAddress), context)
+            }
+        }
+    }
+
     /// The test host is not the app under measurement, so nothing here should be flagged in-app.
     /// This mostly guards against `inApp` defaulting to true.
     func testSystemFramesAreNotMarkedInApp() throws {
