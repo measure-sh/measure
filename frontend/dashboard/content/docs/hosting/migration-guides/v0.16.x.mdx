@@ -41,7 +41,7 @@ git checkout <git-tag>
 
 ## 2. Drain the queue
 
-This stops accepting new sessions & waits for queued sessions to be processed. Measure services other than ingestion keep running. The script exits successfully once the queue is empty.
+This stops accepting new sessions & waits for queued sessions to be processed. Measure services other than ingestion keep running. The script exits successfully once the queue is empty. Measure must be running on the previous version when you run it. If it isn't, the script fails & prints how to start it.
 
 ```sh
 cd ~/measure/self-host
