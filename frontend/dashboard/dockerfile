@@ -72,7 +72,7 @@ RUN mkdir -p /empty-cache
 # ============================================
 # Production Runner (distroless: no shell or package manager, runs as nonroot)
 # ============================================
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:98f3e55809fbef854a14bbcfc7a83e70906ff818643b60ff1c997a1c9ff49ac9 AS runtime-production
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS runtime-production
 WORKDIR /app
 
 # Copy standalone output (this is the key for small images)
@@ -92,7 +92,7 @@ CMD ["server.js"]
 # ============================================
 # Debug runner (next dev, busybox shell available)
 # ============================================
-FROM gcr.io/distroless/nodejs26-debian13:debug-nonroot@sha256:8e300741892e02063d075fb6a525e21c98ede8d2c5f6e050ae5ed9ddec82e91f AS runtime-debug
+FROM gcr.io/distroless/nodejs26-debian13:debug-nonroot@sha256:1c7362037d3f97c9d77c4954e8a4ac527242478237e13190f36244c518ed1f57 AS runtime-debug
 WORKDIR /app
 
 COPY --from=deps --chown=65532:65532 /app/node_modules ./node_modules
