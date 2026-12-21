@@ -12,8 +12,8 @@ github.com/ClickHouse/clickhouse-go/v2 v2.52.0 h1:9KWqAOLCEchM0NYS+zO65nJglrR8Dd
 github.com/ClickHouse/clickhouse-go/v2 v2.52.0/go.mod h1:OtxyO7m9lEoPc25aUPCFJ8REeke4iNymUBp8dKuTKjo=
 github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERoyfY=
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
-github.com/amacneil/dbmate/v2 v2.38.2 h1:TO9c2ypiLurRdUNtKnNM+Bo4Vkg3H7xrqSeG4NVlPyU=
-github.com/amacneil/dbmate/v2 v2.38.2/go.mod h1:A9s4IFmSZiep19DUKYrNh8IbF9FcSEwVlIp3EKbki6Q=
+github.com/amacneil/dbmate/v2 v2.39.0 h1:ZADLq6Chg4Bq54P5CJujBmihXY69fcyvcQ5Yt7s7AXc=
+github.com/amacneil/dbmate/v2 v2.39.0/go.mod h1:A9s4IFmSZiep19DUKYrNh8IbF9FcSEwVlIp3EKbki6Q=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/aws/aws-sdk-go-v2 v1.49.1 h1:JzGbKNAFBhJKsO0zT6XjHwOGtKpWU2WoQBA9frs/8Qg=
