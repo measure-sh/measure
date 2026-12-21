@@ -30,6 +30,24 @@ class Container extends StatelessWidget {
 }
 ''';
 
+// Stands in for a Material library. The SDK's Material library and the
+// material_ui package declare classes with the same names.
+const mockDesignLibrary = '''
+import 'package:flutter/widgets.dart';
+
+class Scaffold extends StatelessWidget {
+  const Scaffold();
+  @override
+  Widget build(Object context) => this;
+}
+
+class TextField extends StatelessWidget {
+  const TextField();
+  @override
+  Widget build(Object context) => this;
+}
+''';
+
 void main() {
   group('WidgetAnalyzerBuilder', () {
     test('detects StatelessWidget subclass', () async {
@@ -272,13 +290,17 @@ void main() {
         },
         outputs: {
           'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg7|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('// GENERATED CODE - DO NOT MODIFY BY HAND'),
-            contains('// ignore_for_file: unused_import, implementation_imports'),
-            contains('const Map<Type, String> widgetFilter = {'),
-            contains("TestWidget: 'TestWidget',"),
-            contains('};'),
-          ])),
+          'test_pkg7|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: implementation_imports, deprecated_member_use
+
+import 'package:test_pkg7/my_widget.dart' as i0;
+
+const Map<Type, String> widgetFilter = {
+  i0.TestWidget: 'TestWidget',
+};
+'''
+              .trimLeft()),
         },
 
       );
@@ -313,6 +335,167 @@ void main() {
           ])),
         },
 
+      );
+    });
+
+    test('adds the design widgets of every imported design library', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'flutter|lib/material.dart': mockDesignLibrary,
+          'material_ui|lib/material_ui.dart': mockDesignLibrary,
+          'test_pkg9|lib/old_screen.dart': '''
+            import 'package:flutter/material.dart';
+
+            Object oldScreen() => const Scaffold();
+          ''',
+          'test_pkg9|lib/new_screen.dart': '''
+            import 'package:material_ui/material_ui.dart';
+
+            Object newScreen() => const Scaffold();
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'material_ui|lib/msr_widgets.g.dart': anything,
+          'test_pkg9|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: implementation_imports, deprecated_member_use
+
+import 'package:flutter/material.dart' as material;
+import 'package:material_ui/material_ui.dart' as material_ui;
+
+const Map<Type, String> widgetFilter = {
+  material.Scaffold: 'Scaffold',
+  material_ui.Scaffold: 'Scaffold',
+  material.TextField: 'TextField',
+  material_ui.TextField: 'TextField',
+};
+'''
+              .trimLeft()),
+        },
+      );
+    });
+
+    test('leaves out a design library the app does not import', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'flutter|lib/material.dart': mockDesignLibrary,
+          'material_ui|lib/material_ui.dart': mockDesignLibrary,
+          'test_pkg10|lib/new_screen.dart': '''
+            import 'package:material_ui/material_ui.dart';
+
+            Object newScreen() => const Scaffold();
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'material_ui|lib/msr_widgets.g.dart': anything,
+          'test_pkg10|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: implementation_imports, deprecated_member_use
+
+import 'package:material_ui/material_ui.dart' as material_ui;
+
+const Map<Type, String> widgetFilter = {
+  material_ui.Scaffold: 'Scaffold',
+  material_ui.TextField: 'TextField',
+};
+'''
+              .trimLeft()),
+        },
+      );
+    });
+
+    test('adds the type arguments a generic widget is used with', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg11|lib/picker.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class Fruit {}
+
+            class Picker<T> extends StatelessWidget {
+              const Picker();
+              @override
+              Widget build(Object context) => this;
+            }
+
+            Object stringPicker() => const Picker<String>();
+
+            Object fruitPicker() => const Picker<Fruit?>();
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'test_pkg11|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: implementation_imports, deprecated_member_use
+
+import 'package:test_pkg11/picker.dart' as i0;
+
+const Map<Type, String> widgetFilter = {
+  i0.Picker<String>: 'Picker',
+  i0.Picker<i0.Fruit?>: 'Picker',
+};
+'''
+              .trimLeft()),
+        },
+      );
+    });
+
+    test('reads a file that uses a dot shorthand', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg12|lib/main.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class Banner extends StatelessWidget {
+              const Banner();
+              @override
+              Widget build(Object context) => Container();
+            }
+
+            Banner root() => const .new();
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'test_pkg12|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: implementation_imports, deprecated_member_use
+
+import 'package:test_pkg12/main.dart' as i0;
+
+const Map<Type, String> widgetFilter = {
+  i0.Banner: 'Banner',
+};
+'''
+              .trimLeft()),
+        },
       );
     });
   });

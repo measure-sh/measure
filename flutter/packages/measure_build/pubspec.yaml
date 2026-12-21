@@ -6,12 +6,13 @@ description: A build package for generating code used by the measure_flutter SDK
 version: 0.1.0
 
 environment:
-  sdk: '>=3.5.0 <4.0.0'
+  sdk: '>=3.11.0 <4.0.0'
 dependencies:
-  build: ^2.4.1
-  analyzer: ^5.13.0
+  build: '>=4.0.0 <6.0.0'
+  analyzer: '>=10.0.0 <15.0.0'
   glob: ^2.1.0
+  path: ^1.9.0
 
 dev_dependencies:
-  build_test: ^2.2.2
+  build_test: ^3.5.0
   test: ^1.25.0
