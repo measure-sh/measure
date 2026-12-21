@@ -5,6 +5,243 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-21
+
+### :sparkles: New features
+
+- (**backend**): Add layout snapshot settings to sdk config (#5050) by @abhaysood
+- (**frontend**): Add layout snapshot switches to sdk config (#5050) by @abhaysood
+
+### :bug: Bug fixes
+
+- (**backend**): Fail drain when iggy is stopped with old queue data by @detj in #5253
+- (**backend**): Create apps from the name only by @anupcowkur in #5230
+- (**backend**): Hide banner while a top-up still has data by @anupcowkur in #5220
+- (**backend**): Group cleanup deletes by retention threshold by @detj in #5163
+- (**backend**): Enforce ingest timestamp window by @detj in #5134
+- (**backend**): Bound stale attachment deletes to day windows by @detj in #5133
+- (**backend**): Hide launch-only sessions from sessions list & plot by @detj in #5122
+- (**backend**): Rename attachment upload metadata key to `attachment-name` by @detj in #5053
+- (**backend**): Use hyphenated attachment metadata key by @detj
+- (**backend**): Keep incoming mapping files on transient failures by @detj in #5011
+- (**backend**): Continue cleanup past failed alert & conversation deletes by @detj in #5008
+- (**backend**): Report cleanup failure count & skip partial reads by @detj in #4998
+- (**backend**): Fail cleanup when attachment deletion fails by @detj in #4997
+- (**backend**): Drop poison batches after recovered panics in ingest by @detj
+- (**backend**): Guard Dart exception location against empty units by @detj in #4994
+- (**backend**): Reject PREWHERE & tighten agent SQL primer by @detj in #4980
+- (**backend**): Reject events with a null payload instead of panicking by @KuljeetSinghXDA in #4975
+- (**frontend**): Hide the network timeline slider when it cannot move by @anupcowkur
+- (**frontend**): Show toasts above open dialogs by @anupcowkur in #5221
+- (**frontend**): Wrap long unbroken text in tooltips by @anupcowkur in #5218
+- (**frontend**): Tidy the funnel header, delete dialog and reorder toast by @anupcowkur
+- (**frontend**): Send auth error source as posthog event property by @detj in #5161
+- (**frontend**): Identify signing up users in posthog after consent by @detj in #5158
+
+### :hammer: Misc
+
+- (**backend**): Raise the compaction threshold by @anupcowkur
+- (**backend**): Add eval judge reasoning effort and concurrency cap by @anupcowkur
+- (**backend**): Track dashboard team creation by @anupcowkur in #5210
+- (**backend**): Track app creation and team joins by @anupcowkur
+- (**backend**): Test PostHog events by @anupcowkur
+- (**backend**): Bump Go to 1.27.4 by @detj in #5091
+- (**backend**): Add ttid_trace_enabled to sdk config (#5038) by @abhaysood
+- (**backend**): Configure dependabot config by @detj in #5032
+- (**backend**): Use `libs/objstore` for all S3 & GCS clients by @detj in #5004
+- (**backend**): Mark otel trace as direct dependency by @detj in #4996
+- (**backend**): Validate null payloads inside each event type block by @detj in #4978
+- (**backend**): Upgrade iggy to 0.10.0 by @detj
+- (**deps**): Bump github.com/aws/smithy-go in /self-host/sessionator by @dependabot[bot] in #5257
+- (**deps**): Bump the dashboard group across 1 directory with 13 updates by @dependabot[bot] in #5242
+- (**deps**): Bump next by @dependabot[bot] in #5234
+- (**deps**): Bump the e2e group in /e2e-tests with 6 updates by @dependabot[bot] in #5237
+- (**deps**): Bump github.com/amacneil/dbmate/v2 in /backend/testinfra by @dependabot[bot] in #5252
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #5251
+- (**deps**): Bump github.com/klauspost/compress in /backend/libs by @dependabot[bot] in #5250
+- (**deps**): Bump github.com/moby/moby/api in /backend/ingest-worker by @dependabot[bot] in #5249
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #5248
+- (**deps**): Bump cloud.google.com/go/auth in /backend/ingest-worker by @dependabot[bot] in #5247
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/service/s3 by @dependabot[bot] in #5246
+- (**deps**): Bump subosito/flutter-action by @dependabot[bot] in #5243
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2 in /backend/cleanup by @dependabot[bot] in #5244
+- (**deps**): Bump google.golang.org/grpc in /backend/agent by @dependabot[bot] in #5241
+- (**deps**): Bump google.golang.org/api in /backend/agent by @dependabot[bot] in #5240
+- (**deps**): Bump golang.org/x/image in /backend/agent by @dependabot[bot] in #5239
+- (**deps**): Bump go.opentelemetry.io/otel/sdk in /backend/libs by @dependabot[bot] in #5238
+- (**deps**): Bump github.com/modelcontextprotocol/go-sdk by @dependabot[bot] in #5236
+- (**deps**): Bump github.com/google/jsonschema-go in /backend/agent by @dependabot[bot] in #5235
+- (**deps**): Bump clickhouse/clickstack-local by @dependabot[bot] in #5233
+- (**deps**): Bump distroless/nodejs26-debian13 in /frontend/dashboard by @dependabot[bot] in #5232
+- (**deps**): Fix dependabot alerts by @adwinross in #5245
+- (**deps**): Bump semver from 7.8.0 to 7.8.6 in /e2e-tests by @dependabot[bot] in #5212
+- (**deps**): Bump the dashboard group across 1 directory with 27 updates by @dependabot[bot]
+- (**deps**): Bump semver from 6.3.1 to 6.3.2 in /frontend/dashboard by @dependabot[bot] in #5209
+- (**deps**): Bump next by @dependabot[bot] in #5167
+- (**deps**): Bump github.com/tidwall/sjson in /self-host/sessionator by @dependabot[bot] in #5195
+- (**deps**): Bump github.com/tidwall/gjson in /self-host/sessionator by @dependabot[bot] in #5194
+- (**deps**): Bump github.com/aws/smithy-go in /self-host/sessionator by @dependabot[bot] in #5193
+- (**deps**): Bump github.com/charmbracelet/lipgloss by @dependabot[bot] in #5192
+- (**deps**): Bump github.com/charmbracelet/bubbletea by @dependabot[bot] in #5191
+- (**deps**): Bump github.com/charmbracelet/bubbles by @dependabot[bot] in #5190
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #5189
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #5188
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/service/s3 by @dependabot[bot] in #5183
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2 in /backend/cleanup by @dependabot[bot] in #5182
+- (**deps**): Bump go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp by @dependabot[bot] in #5177
+- (**deps**): Bump go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc by @dependabot[bot] in #5176
+- (**deps**): Bump go.opentelemetry.io/otel/exporters/otlp/otlptrace by @dependabot[bot] in #5175
+- (**deps**): Bump go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc by @dependabot[bot] in #5174
+- (**deps**): Bump go.opentelemetry.io/otel in /backend/libs by @dependabot[bot] in #5185
+- (**deps**): Bump go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin by @dependabot[bot] in #5172
+- (**deps**): Bump github.com/golang-jwt/jwt/v5 in /backend/agent by @dependabot[bot] in #5171
+- (**deps**): Tidy symboloader go.mod by @detj in #5170
+- (**deps**): Bump github.com/ClickHouse/clickhouse-go/v2 by @dependabot[bot]
+- (**deps**): Bump cloud.google.com/go/cloudsqlconn in /backend/agent by @dependabot[bot] in #5169
+- (**deps**): Bump the e2e group in /e2e-tests with 2 updates by @dependabot[bot] in #5168
+- (**deps**): Bump amacneil/dbmate in /self-host in the self-host group by @dependabot[bot] in #5166
+- (**deps**): Bump lint-staged by @dependabot[bot] in #5165
+- (**deps**): Bump distroless/nodejs26-debian13 in /frontend/dashboard by @dependabot[bot] in #5164
+- (**deps**): Bump the dashboard group across 1 directory with 16 updates by @dependabot[bot] in #5160
+- (**deps**): Bump @testing-library/jest-dom in /frontend/dashboard by @dependabot[bot] in #5147
+- (**deps**): Bump posthog-node in /frontend/dashboard by @dependabot[bot] in #5146
+- (**deps**): Bump @types/react by @dependabot[bot] in #5140
+- (**deps**): Bump github.com/tidwall/gjson in /self-host/sessionator by @dependabot[bot] in #5155
+- (**deps**): Bump github.com/shirou/gopsutil/v4 by @dependabot[bot] in #5154
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #5152
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #5151
+- (**deps**): Bump cloud.google.com/go/auth in /backend/ingest-worker by @dependabot[bot] in #5150
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/service/s3 by @dependabot[bot] in #5149
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2 in /backend/cleanup by @dependabot[bot] in #5148
+- (**deps**): Tidy backend/alerts go.mod by @detj in #5144
+- (**deps**): Bump cloud.google.com/go/storage in /backend/cleanup by @dependabot[bot]
+- (**deps**): Bump google.golang.org/api in /backend/agent by @dependabot[bot] in #5143
+- (**deps**): Bump github.com/modelcontextprotocol/go-sdk by @dependabot[bot] in #5142
+- (**deps**): Bump cloud.google.com/go/cloudsqlconn in /backend/agent by @dependabot[bot] in #5141
+- (**deps**): Bump the e2e group in /e2e-tests with 3 updates by @dependabot[bot] in #5139
+- (**deps**): Bump clickhouse/clickstack-local by @dependabot[bot] in #5137
+- (**deps**): Bump minimatch from 11.0.9 to 11.0.10 in /e2e-tests by @dependabot[bot] in #5135
+- (**deps**): Bump the root-tooling group with 3 updates by @dependabot[bot] in #5138
+- (**deps**): Bump distroless/nodejs26-debian13 in /frontend/dashboard by @dependabot[bot] in #5136
+- (**deps**): Bump cross-spawn by @dependabot[bot] in #5088
+- (**deps**): Bump cross-spawn from 7.0.6 to 7.1.2 in /e2e-tests by @dependabot[bot] in #5087
+- (**deps**): Bump terser from 5.51.2 to 5.51.4 in /frontend/dashboard by @dependabot[bot] in #5102
+- (**deps**): Bump cross-spawn from 7.0.6 to 7.1.2 in /frontend/dashboard by @dependabot[bot] in #5086
+- (**deps**): Bump typescript-eslint in /e2e-tests in the e2e group by @dependabot[bot] in #5066
+- (**deps**): Bump github.com/tidwall/sjson in /self-host/sessionator by @dependabot[bot] in #5076
+- (**deps**): Bump github.com/tidwall/gjson in /self-host/sessionator by @dependabot[bot] in #5075
+- (**deps**): Bump github.com/amacneil/dbmate/v2 in /backend/testinfra by @dependabot[bot] in #5074
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #5073
+- (**deps**): Bump github.com/klauspost/compress in /backend/libs by @dependabot[bot] in #5072
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #5071
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/service/s3 by @dependabot[bot] in #5070
+- (**deps**): Bump google.golang.org/api in /backend/agent by @dependabot[bot] in #5068
+- (**deps**): Bump the dashboard group by @dependabot[bot] in #5069
+- (**deps**): Tidy migrator go.mod by @detj in #5067
+- (**deps**): Bump github.com/valkey-io/valkey-go in /backend/agent by @dependabot[bot]
+- (**deps**): Bump distroless/nodejs24-debian13 in /frontend/dashboard by @dependabot[bot] in #5065
+- (**deps**): Bump lint-staged by @dependabot[bot] in #5064
+- (**deps**): Bump clickhouse/clickstack-local by @dependabot[bot] in #5063
+- (**deps**): Bump the dashboard group across 1 directory with 14 updates by @dependabot[bot]
+- (**deps**): Bump github.com/tidwall/gjson in /self-host/sessionator by @dependabot[bot] in #5031
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #5030
+- (**deps**): Bump github.com/posthog/posthog-go in /backend/libs by @dependabot[bot] in #5029
+- (**deps**): Bump github.com/moby/moby/api in /backend/ingest-worker by @dependabot[bot] in #5028
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #5027
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/service/s3 by @dependabot[bot] in #5026
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2 in /backend/cleanup by @dependabot[bot] in #5025
+- (**deps**): Tidy backend/alerts go.mod by @detj in #5024
+- (**deps**): Bump cloud.google.com/go/storage in /backend/cleanup by @dependabot[bot]
+- (**deps**): Bump the e2e group in /e2e-tests with 4 updates by @dependabot[bot] in #5017
+- (**deps**): Bump google.golang.org/api in /backend/agent by @dependabot[bot] in #5022
+- (**deps**): Bump github.com/jackc/pgx/v5 in /backend/agent by @dependabot[bot] in #5021
+- (**deps**): Bump github.com/AfterShip/clickhouse-sql-parser by @dependabot[bot] in #5020
+- (**deps**): Bump cloud.google.com/go/pubsub/v2 in /backend/agent by @dependabot[bot] in #5019
+- (**deps**): Bump cloud.google.com/go/cloudsqlconn in /backend/agent by @dependabot[bot] in #5018
+- (**deps**): Bump lint-staged by @dependabot[bot] in #5016
+- (**deps**): Bump the self-host group in /self-host with 2 updates by @dependabot[bot] in #5015
+- (**deps**): Bump distroless/nodejs24-debian13 in /frontend/dashboard by @dependabot[bot] in #5014
+- (**deps**): Bump distroless/static-debian13 in /backend/agent by @dependabot[bot] in #5013
+- (**deps**): Bump github.com/testcontainers/testcontainers-go/modules/valkey by @dependabot[bot] in #4991
+- (**deps**): Bump github.com/tidwall/sjson in /self-host/sessionator by @dependabot[bot] in #4990
+- (**deps**): Bump github.com/tidwall/gjson in /self-host/sessionator by @dependabot[bot] in #4989
+- (**deps**): Bump github.com/shirou/gopsutil/v4 by @dependabot[bot] in #4988
+- (**deps**): Bump github.com/aws/smithy-go in /self-host/sessionator by @dependabot[bot] in #4987
+- (**deps**): Bump github.com/testcontainers/testcontainers-go/modules/postgres by @dependabot[bot] in #4986
+- (**deps**): Bump github.com/testcontainers/testcontainers-go/modules/minio by @dependabot[bot] in #4985
+- (**deps**): Bump github.com/amacneil/dbmate/v2 in /backend/testinfra by @dependabot[bot] in #4984
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #4983
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #4981
+- (**deps**): Bump golang.org/x/oauth2 in /backend/symboloader by @dependabot[bot] in #4972
+- (**deps**): Bump github.com/amacneil/dbmate/v2 in /backend/testinfra by @dependabot[bot] in #4971
+- (**deps**): Bump github.com/testcontainers/testcontainers-go/modules/clickhouse by @dependabot[bot] in #4969
+- (**deps**): Bump github.com/klauspost/compress in /backend/libs by @dependabot[bot] in #4968
+- (**deps**): Tidy symboloader go.mod by @detj in #4967
+- (**deps**): Bump github.com/ClickHouse/clickhouse-go/v2 by @dependabot[bot]
+- (**deps**): Bump the dashboard group by @dependabot[bot] in #4970
+- (**deps**): Ignore iggy go client in dependabot by @detj in #4966
+- (**deps**): Bump the dashboard group by @dependabot[bot] in #4952
+- (**deps**): Bump github.com/posthog/posthog-go in /backend/libs by @dependabot[bot] in #4963
+- (**deps**): Bump github.com/bodgit/sevenzip in /backend/symboloader by @dependabot[bot] in #4964
+- (**deps**): Bump github.com/klauspost/compress in /backend/libs by @dependabot[bot] in #4962
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager by @dependabot[bot] in #4960
+- (**deps**): Bump github.com/testcontainers/testcontainers-go by @dependabot[bot] in #4959
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/credentials by @dependabot[bot] in #4958
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2/service/s3 by @dependabot[bot] in #4957
+- (**deps**): Bump cloud.google.com/go/auth in /backend/ingest-worker by @dependabot[bot] in #4956
+- (**deps**): Bump cloud.google.com/go/iam in /backend/ingest by @dependabot[bot] in #4955
+- (**deps**): Bump github.com/aws/aws-sdk-go-v2 in /backend/cleanup by @dependabot[bot] in #4954
+- (**deps**): Bump cloud.google.com/go/storage in /backend/cleanup by @dependabot[bot] in #4953
+- (**deps**): Bump @playwright/test in /e2e-tests in the e2e group by @dependabot[bot] in #4946
+- (**deps**): Bump golang.org/x/sync in /backend/api by @dependabot[bot] in #4951
+- (**deps**): Bump github.com/svix/svix-webhooks in /backend/api by @dependabot[bot] in #4950
+- (**deps**): Bump github.com/wneessen/go-mail in /backend/alerts by @dependabot[bot] in #4949
+- (**deps**): Bump google.golang.org/api in /backend/agent by @dependabot[bot] in #4947
+- (**deps**): Bump distroless/nodejs24-debian13 in /frontend/dashboard by @dependabot[bot] in #4945
+- (**deps**): Bump the self-host group in /self-host with 2 updates by @dependabot[bot] in #4944
+- (**deps**): Bump distroless/static-debian13 in /backend/agent by @dependabot[bot] in #4943
+- (**frontend**): Reorganize sidebar by @anupcowkur in #5227
+- (**frontend**): Upgrade fumadocs to 17 by @anupcowkur in #5226
+- (**frontend**): Rename the overview analytics event by @anupcowkur
+- (**frontend**): Move dashboard images to Node 26 & distroless by @detj in #5090
+- (**frontend**): Drop the podfile step from flutter and rn onboarding by @adwinross in #5085
+- (**frontend**): Add screen load spans switch to sdk config (#5038) by @abhaysood
+- (**frontend**): Show endpoint search help under the title (#5042) by @abhaysood in #5046
+- (**frontend**): Format apps page with Prettier 3.10.1 by @anupcowkur in #5023
+- (**frontend**): Clarify usage banner thresholds by @anupcowkur in #5035
+- Add blog so long cocoapods and thanks for all the pods by @abhaysood in #5132
+- Validate app names at 256 characters by @anupcowkur in #5219
+- Drop the retry hint from the query limit message by @anupcowkur
+- Clarify the error type and memory error filter descriptions by @anupcowkur
+- Remove deprecated string event by @abhaysood in #5061
+- Remove deprecated navigation event by @abhaysood
+- Update blog title by @Astrodevil
+- Add fix production android bugs coding agent blog by @Astrodevil
+
+### :recycle: Refactor
+
+- (**backend**): Generalize the MCP list, id and write access helpers by @anupcowkur
+- (**backend**): Share the pins lock between features by @anupcowkur
+- (**backend**): Move shared filter expression code to dynamicquery by @anupcowkur
+- (**backend**): Remove unused event constants & apply gopls hints by @detj in #4995
+- (**frontend**): Replace Radix UI with base-ui by @anupcowkur in #5224
+- (**frontend**): Move the query inputs into dynamic_query by @anupcowkur
+
+### :books: Documentation
+
+- (**frontend**): Warn data loss & add app name check to v0.16.x guide by @detj in #5254
+- (**frontend**): Describe sdk behavior when stopped by @abhaysood in #5126
+- (**frontend**): Document setting adaptive capture values (#5040) by @abhaysood in #5043
+- (**frontend**): Document proxy config for underscore headers by @detj
+- Update .all-contributorsrc by @allcontributors[bot] in #5231
+- Update README.md by @allcontributors[bot]
+- Update .all-contributorsrc by @allcontributors[bot] in #4999
+- Update README.md by @allcontributors[bot]
+- Update .all-contributorsrc by @allcontributors[bot] in #4979
+- Update README.md by @allcontributors[bot]
+- Update .all-contributorsrc by @allcontributors[bot] in #4942
+- Update README.md by @allcontributors[bot]
+
 ## [0.15.2] - 2026-11-14
 
 ### :bug: Bug fixes
@@ -3458,6 +3695,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - (**webapp**): Replace team/:id/invite docs with /auth/invite docs by @anupcowkur in #367
 - (**webapp**): Add API docs for crash & ANR groups APIs by @anupcowkur in #350
 
+[0.16.0]: https://github.com/measure-sh/measure/compare/v0.15.2..v0.16.0
 [0.15.2]: https://github.com/measure-sh/measure/compare/v0.15.1..v0.15.2
 [0.15.1]: https://github.com/measure-sh/measure/compare/v0.15.0..v0.15.1
 [0.15.0]: https://github.com/measure-sh/measure/compare/v0.14.0..v0.15.0
