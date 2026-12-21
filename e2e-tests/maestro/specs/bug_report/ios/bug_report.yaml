@@ -16,9 +16,22 @@ appId: ${APP_ID}
     text: "Photo, .*"
     index: 0
 - tapOn:
-    text: "Choose"
+    text: "Choose|Add"
     optional: true
+# The picked image is attached a moment after the picker closes. Each
+# attachment has its own Close button next to the screen's one, so the third
+# Close means the gallery image is in.
+- extendedWaitUntil:
+    visible:
+      text: "Close"
+      index: 2
+    timeout: 10000
+# Attaching the image can re-focus the description field. The first Send tap
+# then only resigns that focus, and a second one submits.
 - tapOn: "Send"
+- tapOn:
+    text: "Send"
+    optional: true
 
 - extendedWaitUntil:
     visible:

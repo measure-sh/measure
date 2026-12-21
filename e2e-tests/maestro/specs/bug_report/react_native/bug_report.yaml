@@ -28,7 +28,7 @@ appId: ${APP_ID}
           text: "Photo taken on.*"
           index: 0
       - tapOn:
-          text: "Done"
+          text: "Done|Add \\(\\d+\\)"
           optional: true
       - tapOn: "Send"
 - runFlow:
@@ -41,16 +41,24 @@ appId: ${APP_ID}
       - tapOn:
           text: "Photo, .*"
           index: 0
-      # Confirms the crop on the Move-and-Scale screen when allowsEditing is on.
+      # Confirms the picked photo; the button label depends on the picker.
       - tapOn:
-          text: "Choose"
+          text: "Choose|Add"
           optional: true
-      # Returning from the iOS gallery picker re-focuses the description field
-      # (unlike the native iOS flow). The first Send tap only resigns that focus;
-      # the second actually submits. Native iOS isn't focused here, so it sends
-      # on one tap.
+      # The picked image is attached a moment after the picker closes. Each
+      # attachment has its own Close button next to the screen's one, so the
+      # third Close means the gallery image is in.
+      - extendedWaitUntil:
+          visible:
+            text: "Close"
+            index: 2
+          timeout: 10000
+      # Attaching the image can re-focus the description field. The first Send
+      # tap then only resigns that focus, and a second one submits.
       - tapOn: "Send"
-      - tapOn: "Send"
+      - tapOn:
+          text: "Send"
+          optional: true
 
 - pressKey: "Home"
 - launchApp:

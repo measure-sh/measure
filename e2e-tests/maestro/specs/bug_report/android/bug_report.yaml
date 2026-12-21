@@ -17,7 +17,7 @@ appId: ${APP_ID}
     text: "Photo taken on.*"
     index: 0
 - tapOn:
-    text: "Done"
+    text: "Done|Add \\(\\d+\\)"
     optional: true
 - tapOn: "Send"
 

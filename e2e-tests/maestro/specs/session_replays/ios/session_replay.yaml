@@ -54,11 +54,14 @@ appId: ${APP_ID}
     file: ../send_logs.yaml
 - tapOn: "Info"
 - tapOn: "Track Console Log"
-# Close the log modal, then leave the React Native screen. On iOS the first
-# Back tap off the RN screen is absorbed by the RN view; the second navigates.
+# Close the log modal, then leave the React Native screen. The RN view can
+# absorb the first Back tap off the RN screen, so a further tap is sometimes
+# needed.
 - tapOn: "Back"
 - tapOn: "Back"
-- tapOn: "Back"
+- tapOn:
+    text: "Back"
+    optional: true
 
 - extendedWaitUntil:
     visible: "Flutter"

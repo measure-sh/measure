@@ -61,4 +61,14 @@ appId: ${APP_ID}
     optional: true
 - launchApp:
     stopApp: false
+# A low-memory device destroys the backgrounded activity while the service
+# keeps the process alive, so the app can reopen on its first screen.
+- runFlow:
+    when:
+      visible: "Kotlin + Jetpack Compose"
+    commands:
+      - tapOn: "Native Android"
+- scrollUntilVisible:
+    element:
+      text: "Foreground Service Memory"
 - tapOn: "Foreground Service Memory"
