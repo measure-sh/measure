@@ -48,6 +48,9 @@ iggy_image() {
   $DOCKER_COMPOSE ps --format '{{.Image}}' iggy 2>/dev/null | head -n 1
 }
 
+# Reports whether the docker volume exists
+has_volume() { docker volume inspect "$1" >/dev/null 2>&1; }
+
 # Runs one drain check, prints the lag to stderr
 check_drained() {
   $DOCKER_COMPOSE exec -T iggy bash -s <<<"$DRAIN_CHECK" 2>&1
@@ -80,8 +83,23 @@ set_docker_compose
 
 # kick things off
 image=$(iggy_image)
-if [[ "$image" != *iggy:0.7.* ]]; then
-  echo "  ✔ Iggy 0.7.x is not running, nothing to drain"
+if [[ "$image" != *iggy:0.7.* && -n "$image" ]]; then
+  echo "  ✔ Iggy is already upgraded, nothing to drain"
+  exit 0
+fi
+
+if [[ -z "$image" ]] && has_volume measure_iggy-data && ! has_volume measure_iggy-store; then
+  echo "  ✗ Old queue data found but Iggy is not running."
+  echo "  Start the previous version again:"
+  echo "    1. git checkout <previous version tag>"
+  echo "    2. sudo ./install.sh"
+  echo "    3. git checkout <new version tag>"
+  echo "    4. Run this script again"
+  exit 1
+fi
+
+if [[ -z "$image" ]]; then
+  echo "  ✔ Iggy 0.7.x is not running & no old queue data found, nothing to drain"
   exit 0
 fi
 
