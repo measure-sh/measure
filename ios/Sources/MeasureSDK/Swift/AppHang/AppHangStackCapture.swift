@@ -59,22 +59,27 @@ final class BaseAppHangStackCapture: AppHangStackCapture {
             return nil
         }
 
+        return makeStack(addresses: frameBuffer[0..<frameCount])
+    }
+
+    func makeStack(addresses: ArraySlice<uintptr_t>) -> AppHangStack? {
         var frames: [StackFrame] = []
-        frames.reserveCapacity(frameCount)
+        frames.reserveCapacity(addresses.count)
 
         var imageHeaders: [UInt64: UnsafeRawPointer] = [:]
         var imageNames: [UInt64: String] = [:]
 
-        for index in 0..<frameCount {
-            let address = frameBuffer[index]
+        for address in addresses {
             var info = Dl_info()
 
             guard ksdl_dladdr(address, &info) else {
-                frames.append(makeFrame(index: index, address: address, info: nil))
+                if !frames.isEmpty {
+                    frames.append(makeFrame(index: frames.count, address: address, info: nil))
+                }
                 continue
             }
 
-            frames.append(makeFrame(index: index, address: address, info: info))
+            frames.append(makeFrame(index: frames.count, address: address, info: info))
 
             if let base = info.dli_fbase {
                 let baseAddress = UInt64(UInt(bitPattern: base))
@@ -83,6 +88,11 @@ final class BaseAppHangStackCapture: AppHangStackCapture {
                     imageNames[baseAddress] = info.dli_fname.map { String(cString: $0) } ?? ""
                 }
             }
+        }
+
+        guard !frames.isEmpty else {
+            logger.internalLog(level: .error, message: "AppHang: no captured frame resolved to a loaded image.", error: nil, data: nil)
+            return nil
         }
 
         let binaryImages = imageHeaders.compactMap { baseAddress, header -> BinaryImage? in
