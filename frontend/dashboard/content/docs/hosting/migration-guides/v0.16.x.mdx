@@ -14,6 +14,12 @@ Steps mentioned in this document will cause downtime.
 
 Follow these steps when upgrading to `0.16.x`. `v0.16.x` upgrades the message queue to a version that cannot read the old queue data. Queued sessions must be processed before the upgrade, otherwise they are lost. There is some downtime involved. During the downtime SDKs would receive a `503 Service Unavailable` when sending sessions. Once the upgrade is complete, ingestion should resume normally. SDKs will retry sending unsent sessions automatically.
 
+<Callout type="error">
+
+`v0.16.x` permanently removes data of the deprecated `navigation` & `string` events. These events no longer appear in session timelines & session search no longer matches their text. Use [log events](/docs/logs) instead of `string` events. This cannot be undone, even by going back to an older version.
+
+</Callout>
+
 ## 1. Fetch the upgrade
 
 Measure keeps running during this step.
@@ -39,7 +45,21 @@ git fetch --tags
 git checkout <git-tag>
 ```
 
-## 2. Drain the queue
+## 2. Check app names
+
+`v0.16.x` limits app names to 256 characters. Check for longer names before upgrading.
+
+```sh
+cd ~/measure/self-host
+```
+
+```sh
+sudo docker compose exec postgres psql -U postgres -d measure -c "select app_name from measure.apps where char_length(app_name) > 256;"
+```
+
+If it lists any apps, rename them to 256 characters or fewer from the dashboard, then continue.
+
+## 3. Drain the queue
 
 This stops accepting new sessions & waits for queued sessions to be processed. Measure services other than ingestion keep running. The script exits successfully once the queue is empty. Measure must be running on the previous version when you run it. If it isn't, the script fails & prints how to start it.
 
@@ -57,19 +77,19 @@ If the queue does not empty within 10 minutes, the script fails. Make sure all s
 sudo DRAIN_TIMEOUT=1800 ./migrations/v0.16.x-drain-iggy.sh
 ```
 
-## 3. Shutdown all Measure services
+## 4. Shutdown all Measure services
 
 ```sh
 sudo docker compose -f compose.yml -f compose.prod.yml --profile migrate down --remove-orphans
 ```
 
-## 4. Start Measure services
+## 5. Start Measure services
 
 ```sh
 sudo ./install.sh
 ```
 
-## 5. Remove the old queue data
+## 6. Remove the old queue data
 
 Once Measure is healthy & ingesting sessions, remove the old queue data.
 
@@ -79,6 +99,6 @@ sudo docker volume rm measure_iggy-data
 
 ## Rollback
 
-Until you remove the old queue data, you can go back to the previous version. Checkout the previous tag & run `sudo ./install.sh` again.
+You can go back to the previous version only before step 5, "Start Measure services". Checkout the previous tag & run `sudo ./install.sh` again.
 
-Sessions received after the upgrade are not available in the previous version's queue.
+Once `v0.16.x` starts, its database changes cannot be reverted & the previous version no longer works.
