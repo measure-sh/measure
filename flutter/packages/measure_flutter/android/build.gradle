@@ -20,7 +20,12 @@ allprojects {
 }
 
 apply plugin: "com.android.library"
-apply plugin: "kotlin-android"
+
+// Flutter 3.44 and later set up Kotlin for plugins. Older versions leave it
+// to the plugin.
+if (extensions.findByName("kotlin") == null) {
+    pluginManager.apply("kotlin-android")
+}
 
 android {
     namespace = "sh.measure.flutter"
@@ -30,10 +35,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11
     }
 
     sourceSets {
@@ -62,4 +63,8 @@ android {
             }
         }
     }
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
 }
