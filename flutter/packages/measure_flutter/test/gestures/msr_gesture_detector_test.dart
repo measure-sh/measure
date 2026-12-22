@@ -1,3 +1,5 @@
+// Most apps still use the Material library that ships with Flutter.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/click_data.dart';
