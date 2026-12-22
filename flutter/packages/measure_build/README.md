@@ -1,8 +1,16 @@
 # measure_build
 
-`measure_build` scans your Flutter project and generates a map of all widget types that extend from
-Flutter's base `Widget` class. This generated map is used by the Measure SDK to capture layout
-snapshots with proper widget type information.
+`measure_build` scans your Flutter project and generates a map of the widget types the Measure SDK
+should know by name. The SDK uses this map to capture layout snapshots and click events with proper
+widget type information, including in builds that use `--obfuscate`.
+
+The map contains:
+
+* Every public widget your project declares.
+* The Material and Cupertino widgets the SDK tracks, such as `ElevatedButton`, `ListTile` and
+  `CupertinoButton`. They are taken from the Flutter SDK and from the `material_ui` and
+  `cupertino_ui` packages, whichever your app depends on.
+* The type arguments your code uses for generic widgets, such as `DropdownButton<String>`.
 
 * [Usage](#usage)
 * [Configuration](#configuration)
@@ -25,7 +33,8 @@ dev_dependencies:
 dart run build_runner build
 ```
 
-This generates `lib/msr_widgets.g.dart` containing a map named `widgetFilter`.
+This generates `lib/msr_widgets.g.dart` containing a map named `widgetFilter`. Run it again after you
+add new widget types or move to the `material_ui` or `cupertino_ui` packages.
 
 ### 3. Use in Measure SDK initialization
 
