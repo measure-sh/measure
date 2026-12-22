@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { cn } from "../utils/shadcn_utils";
+import { SEARCH_DEBOUNCE_MS } from "../utils/use_debounced_search";
 import { Input } from "./input";
 
 interface DebounceTextInputProps {
@@ -27,22 +28,17 @@ const DebounceTextInput: React.FC<DebounceTextInputProps> = ({
     setInputValue(initialValue);
   }
 
-  const handleInputChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      setInputValue(event.target.value);
-    },
-    [],
-  );
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Cancel the pending timer when initialValue changes and resets the field,
+  // or when the component unmounts, so the old text is not reported.
+  useEffect(() => () => clearTimeout(timer.current), [initialValue]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      onChange(inputValue);
-    }, 500);
-
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [inputValue, onChange]);
+  const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const text = event.target.value;
+    setInputValue(text);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onChange(text), SEARCH_DEBOUNCE_MS);
+  };
 
   return (
     <Input

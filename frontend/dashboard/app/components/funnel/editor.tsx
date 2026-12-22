@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowUp, ChevronsUpDown, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { type SubmitEventHandler, useEffect, useState } from "react";
+import { type SubmitEventHandler, useState } from "react";
 import type { Funnel, FunnelDraft } from "../../api/api_calls";
 import {
   useFunnelEventNamesQuery,
@@ -10,6 +10,7 @@ import {
 } from "../../query/hooks";
 import { CONVERSION_WINDOW_UNITS, splitConversionWindow } from "./format";
 import { underlineLinkStyle } from "../../utils/shared_styles";
+import { useDebouncedSearch } from "../../utils/use_debounced_search";
 import { Button } from "../button";
 import {
   Command,
@@ -49,11 +50,7 @@ function EventPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 500);
-    return () => clearTimeout(timer);
-  }, [search]);
+  const debouncedSearch = useDebouncedSearch(search.trim());
   const eventNamesQuery = useFunnelEventNamesQuery(appId, debouncedSearch);
 
   const changeOpen = (open: boolean) => {

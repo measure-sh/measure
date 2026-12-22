@@ -16,10 +16,11 @@ import {
   type RecentSearchEntry,
 } from "@/app/utils/network_recent_searches";
 import { cn } from "@/app/utils/shadcn_utils";
+import { useDebouncedSearch } from "@/app/utils/use_debounced_search";
 import { Command as CommandPrimitive } from "cmdk";
 import { History, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 const MAX_VISIBLE_RECENT_SEARCHES = 3;
 
@@ -63,32 +64,27 @@ export default function NetworkEndpointSearch({
     () => getRecentSearches(teamId),
   );
 
-  const [debouncedQuery, setDebouncedQuery] = useState(query);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query), 300);
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  const normalizedDebouncedQuery = normalizeEndpointSearch(debouncedQuery);
+  const normalizedQuery = normalizeEndpointSearch(query);
+  const debouncedQuery = useDebouncedSearch(normalizedQuery);
   const endpointsQuery = useNetworkEndpointsQuery(
     filterParams,
-    normalizedDebouncedQuery,
+    debouncedQuery,
     open,
   );
   const trimmed = query.trim();
   const isWildcardSearch = trimmed.includes("*");
   const isWaitingForCurrentQuery =
-    query !== debouncedQuery || endpointsQuery.isFetching;
+    normalizedQuery !== debouncedQuery || endpointsQuery.isFetching;
   const endpoints = isWaitingForCurrentQuery ? [] : (endpointsQuery.data ?? []);
   const matchingRecentEndpoints = useMemo(() => {
-    const normalizedQuery = normalizeEndpointSearch(trimmed).toLowerCase();
+    const loweredQuery = normalizedQuery.toLowerCase();
     return recentEndpoints
       .filter(({ domain, path }) => {
         const endpoint = `${domain}${path}`;
-        return endpoint.toLowerCase().includes(normalizedQuery);
+        return endpoint.toLowerCase().includes(loweredQuery);
       })
       .slice(0, MAX_VISIBLE_RECENT_SEARCHES);
-  }, [recentEndpoints, trimmed]);
+  }, [recentEndpoints, normalizedQuery]);
 
   const applySelection = (
     domain: string,

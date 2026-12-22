@@ -63,7 +63,7 @@ const renderSearch = () =>
 async function settleSearch(value: string) {
   fireEvent.change(box(), { target: { value } });
   await act(async () => {
-    jest.advanceTimersByTime(300);
+    jest.advanceTimersByTime(500);
   });
 }
 

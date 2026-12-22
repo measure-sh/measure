@@ -494,12 +494,17 @@ describe("FunnelsOverview search", () => {
     ]);
   });
 
-  it("keeps the page when the input reports the search it started with", () => {
+  it("keeps the current page when the search is restored", () => {
     jest.useFakeTimers();
     mockSearchParams = new URLSearchParams({ q: "check" });
     mockFilterPage = readyFilterPage({ paginationOffset: 10 });
     renderOverview();
 
+    for (const value of ["checks", "check"]) {
+      fireEvent.change(screen.getByPlaceholderText("Search funnels..."), {
+        target: { value },
+      });
+    }
     act(() => {
       jest.advanceTimersByTime(500);
     });
