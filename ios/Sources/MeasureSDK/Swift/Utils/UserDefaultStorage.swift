@@ -29,6 +29,8 @@ protocol UserDefaultStorage {
     func setConfigCacheControl(_ duration: Number)
     func hasRunOrphanAttachmentCleanup() -> Bool
     func setHasRunOrphanAttachmentCleanup(_ value: Bool)
+    func getFoldableDeviceModel() -> String?
+    func setFoldableDeviceModel(_ model: String)
 }
 
 final class BaseUserDefaultStorage: UserDefaultStorage {
@@ -150,5 +152,13 @@ final class BaseUserDefaultStorage: UserDefaultStorage {
 
     func setHasRunOrphanAttachmentCleanup(_ value: Bool) {
         userDefaults.set(value, forKey: orphanCleanupKey)
+    }
+
+    func getFoldableDeviceModel() -> String? {
+        userDefaults.string(forKey: foldableDeviceModelKey)
+    }
+
+    func setFoldableDeviceModel(_ model: String) {
+        userDefaults.set(model, forKey: foldableDeviceModelKey)
     }
 }
