@@ -1,9 +1,10 @@
 "use client";
 
 import { ChevronLeft, Parentheses, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { FilterKey } from "@/app/api/filter_types";
 import { useFilterKeysQuery, useTileFieldsQuery } from "@/app/query/hooks";
+import { useDebouncedSearch } from "@/app/utils/use_debounced_search";
 import { Button } from "../button";
 import { Input } from "../input";
 import { Skeleton } from "../skeleton";
@@ -128,11 +129,7 @@ function KeyList<Key extends FilterKey>({
   const term = search.trim();
   const searching = term !== "";
 
-  const [debouncedTerm, setDebouncedTerm] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedTerm(term), 500);
-    return () => clearTimeout(timer);
-  }, [term]);
+  const debouncedTerm = useDebouncedSearch(term);
 
   // When opened from a condition key, start with that key's group.
   // Without a selected key, start with the first group.

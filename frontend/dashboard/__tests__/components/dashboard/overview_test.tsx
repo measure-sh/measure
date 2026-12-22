@@ -608,11 +608,16 @@ describe("DashboardsOverview search", () => {
     ]);
   });
 
-  it("keeps the page when the search text has not changed", () => {
+  it("keeps the current page when the search is restored", () => {
     mockSearchParams = new URLSearchParams("q=cra");
     mockPaginationOffset = 5;
     render(<DashboardsOverview teamId="team-1" />);
 
+    for (const value of ["cras", "cra"]) {
+      fireEvent.change(screen.getByPlaceholderText("Search dashboards..."), {
+        target: { value },
+      });
+    }
     act(() => {
       jest.advanceTimersByTime(500);
     });

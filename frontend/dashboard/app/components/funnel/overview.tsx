@@ -112,9 +112,9 @@ export default function FunnelsOverview({ teamId }: { teamId: string }) {
   const noFunnels =
     funnels?.length === 0 && search === "" && paginationOffset === 0;
 
-  // DebounceTextInput calls onChange with its initial value once its debounce
-  // ends after mount. Resetting the offset on that call would send a user who
-  // opened a later page back to the first page.
+  // A user can type and then undo it before the debounce ends, so
+  // handleSearch gets the search already in the URL. Resetting the offset
+  // would send a user on a later page back to the first page.
   const handleSearch = (text: string) => {
     if (text === search) {
       return;

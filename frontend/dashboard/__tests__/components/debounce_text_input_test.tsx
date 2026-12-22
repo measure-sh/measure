@@ -67,12 +67,6 @@ describe("DebounceTextInput", () => {
         />,
       );
 
-      // Clear initial mount call
-      act(() => {
-        jest.advanceTimersByTime(500);
-      });
-      onChange.mockClear();
-
       fireEvent.change(screen.getByRole("textbox"), {
         target: { value: "test" },
       });
@@ -89,11 +83,6 @@ describe("DebounceTextInput", () => {
           onChange={onChange}
         />,
       );
-
-      act(() => {
-        jest.advanceTimersByTime(500);
-      });
-      onChange.mockClear();
 
       fireEvent.change(screen.getByRole("textbox"), {
         target: { value: "test" },
@@ -115,11 +104,6 @@ describe("DebounceTextInput", () => {
           onChange={onChange}
         />,
       );
-
-      act(() => {
-        jest.advanceTimersByTime(500);
-      });
-      onChange.mockClear();
 
       fireEvent.change(screen.getByRole("textbox"), { target: { value: "a" } });
       act(() => {
@@ -143,7 +127,7 @@ describe("DebounceTextInput", () => {
       expect(onChange).toHaveBeenCalledWith("ab");
     });
 
-    it("fires onChange on mount with initial value", () => {
+    it("does not report changes before the user types", () => {
       const onChange = jest.fn();
       render(
         <DebounceTextInput
@@ -157,7 +141,31 @@ describe("DebounceTextInput", () => {
       act(() => {
         jest.advanceTimersByTime(500);
       });
-      expect(onChange).toHaveBeenCalledWith("init");
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("discards pending text when the initial value changes", () => {
+      const onChange = jest.fn();
+      const input = (initialValue: string) => (
+        <DebounceTextInput
+          id="search"
+          placeholder=""
+          initialValue={initialValue}
+          onChange={onChange}
+        />
+      );
+      const { rerender } = render(input("old"));
+
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "typed" },
+      });
+      rerender(input("new"));
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+
+      expect(screen.getByRole("textbox")).toHaveValue("new");
+      expect(onChange).not.toHaveBeenCalled();
     });
   });
 
