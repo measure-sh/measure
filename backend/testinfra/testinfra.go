@@ -31,6 +31,12 @@ const (
 	testDBUser      = "test"
 	testDBPassword  = "test"
 	testDBName      = "measure"
+
+	// ClickHouse test users created by init-clickhouse.sh.
+	testCHAdminUser    = "test_admin"
+	testCHOperatorUser = "test_operator"
+	testCHReaderUser   = "test_reader"
+	testCHAgentSQLUser = "test_agent_sql"
 )
 
 // repoRoot returns the absolute path to the repository root.
@@ -127,15 +133,40 @@ func SetupPostgres(ctx context.Context) (*pgxpool.Pool, func()) {
 	return pool, cleanup
 }
 
-// SetupClickHouse starts a ClickHouse container, creates the measure
-// database, runs all migrations from self-host/clickhouse/, and returns
-// a driver.Conn plus a cleanup function.
-func SetupClickHouse(ctx context.Context) (driver.Conn, func()) {
+// ClickHouseConns holds connections for the ClickHouse users under test.
+type ClickHouseConns struct {
+	// Admin bypasses row policies and is used for seeding and cleanup.
+	Admin driver.Conn
+	// Reader is restricted by the team_isolation row policy.
+	Reader driver.Conn
+	// AgentSQL is restricted by the agent_team_isolation row policy.
+	AgentSQL driver.Conn
+}
+
+// SetupClickHouse starts a ClickHouse container, creates users, roles, and
+// row policies with init-clickhouse.sh, runs migrations from
+// self-host/clickhouse/, and returns the connections and cleanup function.
+func SetupClickHouse(ctx context.Context) (ClickHouseConns, func()) {
+	chDir := filepath.Join(repoRoot(), "self-host", "clickhouse")
+
 	container, err := chmodule.Run(ctx,
 		clickhouseImage,
 		chmodule.WithDatabase(testDBName),
 		chmodule.WithUsername(testDBUser),
 		chmodule.WithPassword(testDBPassword),
+		chmodule.WithConfigFile(filepath.Join(chDir, "config", "config.xml")),
+		chmodule.WithInitScripts(filepath.Join(chDir, "init-clickhouse.sh")),
+		testcontainers.WithEnv(map[string]string{
+			"CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT": "1",
+			"CLICKHOUSE_ADMIN_USER":                testCHAdminUser,
+			"CLICKHOUSE_ADMIN_PASSWORD":            testDBPassword,
+			"CLICKHOUSE_OPERATOR_USER":             testCHOperatorUser,
+			"CLICKHOUSE_OPERATOR_PASSWORD":         testDBPassword,
+			"CLICKHOUSE_READER_USER":               testCHReaderUser,
+			"CLICKHOUSE_READER_PASSWORD":           testDBPassword,
+			"CLICKHOUSE_AGENT_SQL_USER":            testCHAgentSQLUser,
+			"CLICKHOUSE_AGENT_SQL_PASSWORD":        testDBPassword,
+		}),
 	)
 	if err != nil {
 		log.Fatalf("failed to start clickhouse container: %v", err)
@@ -149,7 +180,6 @@ func SetupClickHouse(ctx context.Context) (driver.Conn, func()) {
 	// Run all ClickHouse migrations using dbmate. With async_insert=1, each
 	// insert into schema_migrations waits for a buffer flush. Disable it on
 	// the migration connection.
-	migDir := filepath.Join(repoRoot(), "self-host", "clickhouse")
 	migURL, err := url.Parse(connStr)
 	if err != nil {
 		log.Fatalf("failed to parse clickhouse URL for migrations: %v", err)
@@ -157,28 +187,42 @@ func SetupClickHouse(ctx context.Context) (driver.Conn, func()) {
 	q := migURL.Query()
 	q.Set("async_insert", "0")
 	migURL.RawQuery = q.Encode()
-	runMigrations(migURL.String(), migDir)
+	runMigrations(migURL.String(), chDir)
 
+	conns := ClickHouseConns{
+		Admin:    openClickHouse(ctx, connStr, testDBUser),
+		Reader:   openClickHouse(ctx, connStr, testCHReaderUser),
+		AgentSQL: openClickHouse(ctx, connStr, testCHAgentSQLUser),
+	}
+
+	cleanup := func() {
+		conns.Admin.Close()
+		conns.Reader.Close()
+		conns.AgentSQL.Close()
+		terminate(container)
+	}
+
+	return conns, cleanup
+}
+
+// openClickHouse connects to the ClickHouse server at connStr as user.
+func openClickHouse(ctx context.Context, connStr, user string) driver.Conn {
 	opts, err := clickhouse.ParseDSN(connStr)
 	if err != nil {
 		log.Fatalf("failed to parse clickhouse DSN: %v", err)
 	}
+	opts.Auth.Username = user
 
 	conn, err := clickhouse.Open(opts)
 	if err != nil {
-		log.Fatalf("failed to open clickhouse connection: %v", err)
+		log.Fatalf("failed to open clickhouse connection as %s: %v", user, err)
 	}
 
 	if err := conn.Ping(ctx); err != nil {
-		log.Fatalf("failed to ping clickhouse: %v", err)
+		log.Fatalf("failed to ping clickhouse as %s: %v", user, err)
 	}
 
-	cleanup := func() {
-		conn.Close()
-		terminate(container)
-	}
-
-	return conn, cleanup
+	return conn
 }
 
 // SetupValkey starts a Valkey container and returns a valkey.Client
@@ -256,8 +300,8 @@ func Start(ctx context.Context, services Services) *Stack {
 	}
 	if services.ClickHouse {
 		wg.Go(func() {
-			conn, cleanup := SetupClickHouse(ctx)
-			stack.ChConn = conn
+			conns, cleanup := SetupClickHouse(ctx)
+			stack.ChConn = conns.Admin
 			addCleanup(cleanup)
 		})
 	}
