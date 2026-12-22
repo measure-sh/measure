@@ -324,9 +324,7 @@ describe("FunnelEditor", () => {
           "app-1",
           "pur",
         );
-        // The listed names are the server's, so typing alone does not narrow
-        // them.
-        expect(options()).toEqual(EVENTS);
+        expect(screen.queryAllByRole("option")).toHaveLength(0);
 
         act(() => {
           jest.advanceTimersByTime(1);
@@ -336,6 +334,21 @@ describe("FunnelEditor", () => {
           "pur",
         );
         expect(options()).toEqual(["purchase"]);
+      });
+
+      it("picks the first search result when Enter is pressed", () => {
+        renderEditor();
+        openPicker(0);
+        typeSearch("i");
+        act(() => {
+          jest.advanceTimersByTime(500);
+        });
+        expect(options()).toEqual(["view_item"]);
+
+        fireEvent.keyDown(screen.getByPlaceholderText("Search events..."), {
+          key: "Enter",
+        });
+        expect(stepEvents()[0]).toBe("view_item");
       });
 
       it("starts the next opening with no search", () => {
