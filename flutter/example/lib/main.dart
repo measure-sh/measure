@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 import 'package:measure_flutter_example/src/screen_main.dart';
 

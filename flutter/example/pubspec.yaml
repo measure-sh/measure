@@ -17,6 +17,8 @@ dependencies:
   dio: ^5.8.0+1
   cupertino_icons: ^1.0.8
   stack_trace: ^1.11.1
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   integration_test:
