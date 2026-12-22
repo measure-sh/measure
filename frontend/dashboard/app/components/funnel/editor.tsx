@@ -50,8 +50,16 @@ function EventPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const debouncedSearch = useDebouncedSearch(search.trim());
+  const term = search.trim();
+  const debouncedSearch = useDebouncedSearch(term);
   const eventNamesQuery = useFunnelEventNamesQuery(appId, debouncedSearch);
+  // While the next search loads, the query retains the previous response, which
+  // may not match the current search text.
+  const loading =
+    debouncedSearch !== term ||
+    eventNamesQuery.isPending ||
+    eventNamesQuery.isPlaceholderData;
+  const eventNames = loading ? [] : (eventNamesQuery.data?.results ?? []);
 
   const changeOpen = (open: boolean) => {
     setOpen(open);
@@ -87,7 +95,7 @@ function EventPicker({
             placeholder="Search events..."
             className="h-10 p-1 border-0 rounded-md focus:ring-0 font-body text-sm"
           />
-          {eventNamesQuery.isPending ? (
+          {loading ? (
             <div className="flex flex-col gap-2 p-2">
               <Skeleton className="h-5 w-full" />
               <Skeleton className="h-5 w-full" />
@@ -116,7 +124,7 @@ function EventPicker({
           )}
           <CommandList className="max-h-72 overflow-auto">
             <CommandGroup>
-              {(eventNamesQuery.data?.results ?? []).map((name) => (
+              {eventNames.map((name) => (
                 <CommandItem
                   key={name}
                   value={name}
@@ -131,10 +139,9 @@ function EventPicker({
               ))}
             </CommandGroup>
           </CommandList>
-          {eventNamesQuery.data?.truncated && (
+          {!loading && eventNamesQuery.data?.truncated && (
             <p className="font-body text-xs text-muted-foreground border-t px-3 py-2">
-              Showing the first {eventNamesQuery.data.results.length}. Keep
-              typing to narrow
+              Showing the first {eventNames.length}. Keep typing to narrow
             </p>
           )}
         </Command>
