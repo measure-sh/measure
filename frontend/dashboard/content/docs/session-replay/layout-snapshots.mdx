@@ -45,17 +45,31 @@ Clicks and screen views are throttled separately, each to one snapshot every 750
 
 A screen can hold thousands of widgets, so snapshots include only common widget types by default and skip the rest:
 
-| Category        | Widgets                                                                                                                              |
-|-----------------|--------------------------------------------------------------------------------------------------------------------------------------|
-| Buttons         | `FilledButton`, `OutlinedButton`, `TextButton`, `ElevatedButton`, `CupertinoButton`, `ButtonStyleButton`, `MaterialButton`, `IconButton`, `FloatingActionButton` |
-| Menus and lists | `ListTile`, `PopupMenuButton`, `PopupMenuItem`, `DropdownButton`, `DropdownMenuItem`, `ExpansionTile`                                  |
-| Structure       | `Scaffold`, `CupertinoPageScaffold`, `MaterialApp`, `CupertinoApp`, `Container`, `Row`, `Column`, `Card`                               |
-| Scrolling       | `ListView`, `PageView`, `SingleChildScrollView`, `ScrollView`                                                                          |
-| Text            | `Text`, `RichText`                                                                                                                     |
+| Category          | Widgets                                                                                                                              |
+|-------------------|--------------------------------------------------------------------------------------------------------------------------------------|
+| Buttons           | `FilledButton`, `OutlinedButton`, `TextButton`, `ElevatedButton`, `CupertinoButton`, `MaterialButton`, `IconButton`, `FloatingActionButton` |
+| Menus and lists   | `ListTile`, `PopupMenuButton`, `PopupMenuItem`, `DropdownButton`, `DropdownMenuItem`, `ExpansionTile`, `Stepper`                       |
+| Toggles           | `Checkbox`, `CheckboxListTile`, `Switch`, `SwitchListTile`, `CupertinoSwitch`, `Radio`, `RadioListTile`                                |
+| Chips             | `ActionChip`, `ChoiceChip`, `FilterChip`, `InputChip`                                                                                  |
+| Sliders           | `Slider`, `RangeSlider`, `CupertinoSlider`                                                                                             |
+| Text fields       | `TextField`, `TextFormField`, `CupertinoTextField`                                                                                     |
+| Structure         | `Scaffold`, `CupertinoPageScaffold`, `MaterialApp`, `CupertinoApp`, `Container`, `Row`, `Column`, `Card`                               |
+| Scrolling         | `ListView`, `PageView`, `SingleChildScrollView`, `ScrollView`                                                                          |
+| Text              | `Text`, `RichText`                                                                                                                     |
+
+Material and Cupertino widgets are recognized whether they come from the Flutter SDK or from the `material_ui` and `cupertino_ui` packages.
+
+<Callout type="warn">
+
+Material and Cupertino widgets are matched by class name, so a build with `--obfuscate` loses them unless you pass a widget map. Generate one with the steps below before you ship an obfuscated build.
+
+</Callout>
 
 ### Include your own widgets
 
-If your app is built from custom widgets, the default list won't say much about your UI. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package scans your project and generates a map of every widget type your code declares or uses, including widgets from packages you depend on, so snapshots show your real widget names. Private widgets (names starting with `_`) are left out.
+If your app is built from custom widgets, the default list won't say much about your UI. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package scans your project and generates a map of every widget your code declares, so snapshots show your real widget names. Private widgets (names starting with `_`) are left out.
+
+The map also holds the Material and Cupertino widgets from the table above, taken from whichever libraries your app depends on. That keeps them in snapshots and click events when the build is obfuscated.
 
 1. **Add the dev dependencies** in `pubspec.yaml`:
 
