@@ -21,6 +21,7 @@ final class MockUserDefaultStorage: UserDefaultStorage {
     var configFetchTimestamp: Number?
     var configCacheControl: Number?
     var hasRunOrphanAttachmentCleanupBool: Bool = false
+    var foldableDeviceModel: String?
 
     func getInstallationId() -> String? {
         return installationId
@@ -110,6 +111,14 @@ final class MockUserDefaultStorage: UserDefaultStorage {
 
     func setHasRunOrphanAttachmentCleanup(_ value: Bool) {
         hasRunOrphanAttachmentCleanupBool = value
+    }
+
+    func getFoldableDeviceModel() -> String? {
+        return foldableDeviceModel
+    }
+
+    func setFoldableDeviceModel(_ model: String) {
+        foldableDeviceModel = model
     }
     
 }

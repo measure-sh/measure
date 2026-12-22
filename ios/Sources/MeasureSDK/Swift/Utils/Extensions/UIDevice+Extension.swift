@@ -8,16 +8,24 @@
 import UIKit
 
 extension UIDevice {
-    static let modelName: String = {
+    static let modelName: String = mapToDevice(identifier: machineIdentifier)
+
+    static let modelIdentifier: String = {
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machineIdentifier
+        #else
+        return machineIdentifier
+        #endif
+    }()
+
+    private static let machineIdentifier: String = {
         var systemInfo = utsname()
         uname(&systemInfo)
         let machineMirror = Mirror(reflecting: systemInfo.machine)
-        let identifier = machineMirror.children.reduce("") { identifier, element in
+        return machineMirror.children.reduce("") { identifier, element in
             guard let value = element.value as? Int8, value != 0 else { return identifier }
             return identifier + String(UnicodeScalar(UInt8(value)))
         }
-
-        return mapToDevice(identifier: identifier)
     }()
 
     static func mapToDevice(identifier: String) -> String { // swiftlint:disable:this cyclomatic_complexity function_body_length
@@ -74,6 +82,7 @@ extension UIDevice {
         case "iPhone18,5":                                    return "iPhone 17e"
         case "iPhone19,2":                                    return "iPhone 18 Pro"
         case "iPhone19,3", "iPhone19,7":                      return "iPhone 18 Pro Max"
+        case "iPhone19,4":                                    return "iPhone Duo"
         case "iPhone8,4":                                     return "iPhone SE"
         case "iPhone12,8":                                    return "iPhone SE (2nd generation)"
         case "iPhone14,6":                                    return "iPhone SE (3rd generation)"

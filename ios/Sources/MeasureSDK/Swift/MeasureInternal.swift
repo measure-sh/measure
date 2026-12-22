@@ -41,6 +41,9 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
     private var deviceAttributeProcessor: DeviceAttributeProcessor {
         return measureInitializer.deviceAttributeProcessor
     }
+    private var foldableDetector: FoldableDetector {
+        return measureInitializer.foldableDetector
+    }
     private var installationIdAttributeProcessor: InstallationIdAttributeProcessor {
         return measureInitializer.installationIdAttributeProcessor
     }
@@ -223,6 +226,7 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
         previousSessionCrashed = crashReportManager.hasPendingCrashReport
         self.crashDataPersistence.sessionId = sessionManager.sessionId
         let group = DispatchGroup()
+        startFoldableDetection()
         if configProvider.autoStart {
             start()
         }
@@ -250,6 +254,17 @@ final class MeasureInternal { // swiftlint:disable:this type_body_length
             self.exporter.export()
             if self.isStarted && UIApplication.shared.applicationState != .background {
                 self.periodicExporter.start()
+            }
+        }
+    }
+
+    private func startFoldableDetection() {
+        if Thread.isMainThread {
+            foldableDetector.start()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.foldableDetector.start()
             }
         }
     }

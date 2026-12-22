@@ -20,6 +20,7 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
     let userDefaultStorage: UserDefaultStorage
     let appAttributeProcessor: AppAttributeProcessor
     let deviceAttributeProcessor: DeviceAttributeProcessor
+    let foldableDetector: FoldableDetector
     let installationIdAttributeProcessor: InstallationIdAttributeProcessor
     let networkStateAttributeProcessor: NetworkStateAttributeProcessor
     let userAttributeProcessor: UserAttributeProcessor
@@ -129,6 +130,7 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
          httpEventCollector: HttpEventCollector? = nil,
          appAttributeProcessor: AppAttributeProcessor? = nil,
          deviceAttributeProcessor: DeviceAttributeProcessor? = nil,
+         foldableDetector: FoldableDetector? = nil,
          installationIdAttributeProcessor: InstallationIdAttributeProcessor? = nil,
          networkStateAttributeProcessor: NetworkStateAttributeProcessor? = nil,
          sessionAttributeProcessor: SessionAttributeProcessor? = nil,
@@ -199,7 +201,9 @@ final class MockMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
         self.periodicExporter = periodicExporter
         self.appAttributeProcessor = appAttributeProcessor ?? AppAttributeProcessor()
         self.sysCtl = sysCtl ?? BaseSysCtl()
-        self.deviceAttributeProcessor = deviceAttributeProcessor ?? DeviceAttributeProcessor(sysCtl: self.sysCtl)
+        self.foldableDetector = foldableDetector ?? MockFoldableDetector()
+        self.deviceAttributeProcessor = deviceAttributeProcessor ?? DeviceAttributeProcessor(sysCtl: self.sysCtl,
+                                                                                             foldableDetector: self.foldableDetector)
         self.installationIdAttributeProcessor = installationIdAttributeProcessor ?? InstallationIdAttributeProcessor(userDefaultStorage: self.userDefaultStorage,
                                                                                  idProvider: self.idProvider)
         self.networkStateAttributeProcessor = networkStateAttributeProcessor ?? NetworkStateAttributeProcessor(measureDispatchQueue: self.measureDispatchQueue)

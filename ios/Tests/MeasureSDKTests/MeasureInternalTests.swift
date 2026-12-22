@@ -32,6 +32,14 @@ final class MeasureInternalTests: XCTestCase {
         XCTAssertTrue(logger.logs.contains("MeasureInternal: Initializing Measure SDK"))
     }
 
+    func testInitialization_startsFoldableDetectorWithoutAutoStart() {
+        guard let detector = mockMeasureInitializer.foldableDetector as? MockFoldableDetector else {
+            XCTFail("Unexpected foldable detector type.")
+            return
+        }
+        XCTAssertEqual(detector.startCount, 1)
+    }
+
     func testStart_logsStartMessage() {
         measureInternal.start()
         guard let logger = mockMeasureInitializer.logger as? MockLogger else {

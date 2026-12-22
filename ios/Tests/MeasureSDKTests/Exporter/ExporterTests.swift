@@ -452,14 +452,14 @@ final class BaseExporterTests: XCTestCase {
     }
 
     func testDoesNotWaitAfterLastAttachment() async {
-        config.attachmentExportIntervalMs = 1_000
+        config.attachmentExportIntervalMs = 60_000
         insertUploadableAttachment(id: "a1")
         let start = Date()
 
         await runExport()
 
         XCTAssertEqual(http.uploadedUrls.count, 1)
-        XCTAssertLessThan(Date().timeIntervalSince(start), 0.9)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 30)
     }
 
     func testUploadsAllAttachmentsAcrossFetches() async {

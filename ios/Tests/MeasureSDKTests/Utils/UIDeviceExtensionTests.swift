@@ -46,6 +46,7 @@ final class UIDeviceExtensionTests: XCTestCase {
         XCTAssertEqual(UIDevice.mapToDevice(identifier: "iPhone19,2"), "iPhone 18 Pro")
         XCTAssertEqual(UIDevice.mapToDevice(identifier: "iPhone19,3"), "iPhone 18 Pro Max")
         XCTAssertEqual(UIDevice.mapToDevice(identifier: "iPhone19,7"), "iPhone 18 Pro Max")
+        XCTAssertEqual(UIDevice.mapToDevice(identifier: "iPhone19,4"), "iPhone Duo")
     }
 
     func testMapToDevice_mapsNewIPadModels() {
