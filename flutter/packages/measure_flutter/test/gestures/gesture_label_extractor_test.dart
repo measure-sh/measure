@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/gesture_label_extractor.dart';
+import 'package:measure_flutter/src/screenshot/msr_mask.dart';
 
 void main() {
   group('extractGestureLabels', () {
@@ -77,6 +78,22 @@ void main() {
         tester.element(find.byKey(const Key('field'))),
         const {TextField: 'TextField'},
       );
+
+      expect(labels.label, isNull);
+    });
+
+    testWidgets('does not capture text inside MsrMask', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ElevatedButton(
+            onPressed: () {},
+            child: const MsrMask(child: Text('4242 4242 4242 4242')),
+          ),
+        ),
+      );
+
+      final labels = extractGestureLabels(
+          tester.element(find.byType(ElevatedButton)), null);
 
       expect(labels.label, isNull);
     });
