@@ -230,7 +230,9 @@ void main() {
         expect(httpData.requestBody, null);
       });
 
-      test('tracks request body and headers when URL is configured for tracking', () {
+      test(
+          'tracks request body and headers when URL is configured for tracking',
+          () {
         configProvider.shouldTrackHttpRequestBodyResult = true;
         collector.register();
 
@@ -268,7 +270,9 @@ void main() {
         expect(httpData.responseBody, null);
       });
 
-      test('tracks response body and headers when URL is configured for tracking', () {
+      test(
+          'tracks response body and headers when URL is configured for tracking',
+          () {
         configProvider.shouldTrackHttpResponseBodyResult = true;
         collector.register();
 

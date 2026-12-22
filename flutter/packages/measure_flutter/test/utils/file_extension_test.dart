@@ -12,8 +12,8 @@ void main() {
     });
 
     test('returns empty when there is no dot', () {
-      expect(fileExtensionOf('0191f3f9-8e0a-7000-8000-000000000000'),
-          equals(''));
+      expect(
+          fileExtensionOf('0191f3f9-8e0a-7000-8000-000000000000'), equals(''));
     });
 
     test('returns empty for a dotfile', () {

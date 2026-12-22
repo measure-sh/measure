@@ -8,8 +8,8 @@ void main() {
 
   group('MsrMethodChannel.internalAddLog', () {
     const channel = MethodChannel('measure_flutter');
-    final messenger = TestDefaultBinaryMessengerBinding
-        .instance.defaultBinaryMessenger;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
     tearDown(() {
       messenger.setMockMethodCallHandler(channel, null);

@@ -48,8 +48,10 @@ class _IconPainter extends CustomPainter {
           paint,
         );
       case BugReportIconKind.close:
-        canvas.drawLine(Offset(s * 0.25, s * 0.25), Offset(s * 0.75, s * 0.75), paint);
-        canvas.drawLine(Offset(s * 0.75, s * 0.25), Offset(s * 0.25, s * 0.75), paint);
+        canvas.drawLine(
+            Offset(s * 0.25, s * 0.25), Offset(s * 0.75, s * 0.75), paint);
+        canvas.drawLine(
+            Offset(s * 0.75, s * 0.25), Offset(s * 0.25, s * 0.75), paint);
       case BugReportIconKind.photo:
         final frame = RRect.fromRectAndRadius(
           Rect.fromLTRB(s * 0.1, s * 0.18, s * 0.9, s * 0.82),
@@ -70,7 +72,8 @@ class _IconPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_IconPainter old) => old.kind != kind || old.color != color;
+  bool shouldRepaint(_IconPainter old) =>
+      old.kind != kind || old.color != color;
 }
 
 /// A spinning arc shown while images load.
@@ -118,8 +121,8 @@ class _ArcPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final stroke = size.width * 0.14;
     canvas.drawArc(
-      Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke,
-          size.height - stroke),
+      Rect.fromLTWH(
+          stroke / 2, stroke / 2, size.width - stroke, size.height - stroke),
       0,
       math.pi * 1.5,
       false,

@@ -36,8 +36,10 @@ void main() {
   group('isValidAttributeValue', () {
     test('rejects string values over the maximum length', () {
       final max = configProvider.maxUserDefinedAttributeValueLength;
-      expect(isValidAttributeValue(StringAttr('v' * max), configProvider), isTrue);
-      expect(isValidAttributeValue(StringAttr('v' * (max + 1)), configProvider), isFalse);
+      expect(
+          isValidAttributeValue(StringAttr('v' * max), configProvider), isTrue);
+      expect(isValidAttributeValue(StringAttr('v' * (max + 1)), configProvider),
+          isFalse);
     });
 
     test('checks raw span values', () {

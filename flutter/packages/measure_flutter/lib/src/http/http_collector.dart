@@ -62,7 +62,7 @@ class HttpCollector {
     if (requestHeaders != null) {
       filteredRequestHeaders = Map.from(requestHeaders)
         ..removeWhere(
-              (key, value) => !configProvider.shouldTrackHttpHeader(key),
+          (key, value) => !configProvider.shouldTrackHttpHeader(key),
         );
     }
 
@@ -70,7 +70,7 @@ class HttpCollector {
     if (responseHeaders != null) {
       filteredResponseHeaders = Map.from(responseHeaders)
         ..removeWhere(
-              (key, value) => !configProvider.shouldTrackHttpHeader(key),
+          (key, value) => !configProvider.shouldTrackHttpHeader(key),
         );
     }
 

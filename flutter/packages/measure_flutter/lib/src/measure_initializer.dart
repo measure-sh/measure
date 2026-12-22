@@ -77,7 +77,8 @@ final class MeasureInitializer {
 
   GestureCollector get gestureCollector => _gestureCollector;
 
-  LayoutSnapshotCollector get layoutSnapshotCollector => _layoutSnapshotCollector;
+  LayoutSnapshotCollector get layoutSnapshotCollector =>
+      _layoutSnapshotCollector;
 
   ScreenshotCollector get screenshotCollector => _screenshotCollector;
 
@@ -128,7 +129,10 @@ final class MeasureInitializer {
         widgetFilter: inputConfig.widgetFilter,
       ),
     );
-    _signalProcessor = DefaultSignalProcessor(logger: logger, channel: _methodChannel, configProvider: _configProvider);
+    _signalProcessor = DefaultSignalProcessor(
+        logger: logger,
+        channel: _methodChannel,
+        configProvider: _configProvider);
     _screenshotCollector = DefaultScreenshotCollector(
       logger: logger,
       idProvider: _idProvider,

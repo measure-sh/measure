@@ -27,7 +27,8 @@ void main() {
     testWidgets('survives one detector replacing another', (tester) async {
       await tester.pumpWidget(measureApp(detectorKey: const ValueKey('first')));
 
-      await tester.pumpWidget(measureApp(detectorKey: const ValueKey('second')));
+      await tester
+          .pumpWidget(measureApp(detectorKey: const ValueKey('second')));
 
       expect(layoutSnapshotRootElement,
           equals(tester.element(find.byType(MsrGestureDetector))));

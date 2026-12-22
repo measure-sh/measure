@@ -108,24 +108,24 @@ class DynamicConfig implements IDynamicConfig {
 
   /// Creates a [DynamicConfig] with default values.
   factory DynamicConfig.defaults() => const DynamicConfig(
-    traceSamplingRate: 100,
-    screenshotMaskLevel: ScreenshotMaskLevel.allTextAndMedia,
-    logMinSeverity: 16,
-    logIgnorePatterns: [],
-    layoutSnapshotClickEnabled: true,
-    layoutSnapshotScreenViewEnabled: true,
-    httpDisableEventForUrls: [],
-    httpTrackRequestForUrls: [],
-    httpTrackResponseForUrls: [],
-    httpBlockedHeaders: [
-      'Authorization',
-      'Cookie',
-      'Set-Cookie',
-      'Proxy-Authorization',
-      'WWW-Authenticate',
-      'X-Api-Key',
-    ],
-  );
+        traceSamplingRate: 100,
+        screenshotMaskLevel: ScreenshotMaskLevel.allTextAndMedia,
+        logMinSeverity: 16,
+        logIgnorePatterns: [],
+        layoutSnapshotClickEnabled: true,
+        layoutSnapshotScreenViewEnabled: true,
+        httpDisableEventForUrls: [],
+        httpTrackRequestForUrls: [],
+        httpTrackResponseForUrls: [],
+        httpBlockedHeaders: [
+          'Authorization',
+          'Cookie',
+          'Set-Cookie',
+          'Proxy-Authorization',
+          'WWW-Authenticate',
+          'X-Api-Key',
+        ],
+      );
 
   @visibleForTesting
   DynamicConfig copyWith({
@@ -145,11 +145,16 @@ class DynamicConfig implements IDynamicConfig {
       screenshotMaskLevel: screenshotMaskLevel ?? this.screenshotMaskLevel,
       logMinSeverity: logMinSeverity ?? this.logMinSeverity,
       logIgnorePatterns: logIgnorePatterns ?? this.logIgnorePatterns,
-      layoutSnapshotClickEnabled: layoutSnapshotClickEnabled ?? this.layoutSnapshotClickEnabled,
-      layoutSnapshotScreenViewEnabled: layoutSnapshotScreenViewEnabled ?? this.layoutSnapshotScreenViewEnabled,
-      httpDisableEventForUrls: httpDisableEventForUrls ?? this.httpDisableEventForUrls,
-      httpTrackRequestForUrls: httpTrackRequestForUrls ?? this.httpTrackRequestForUrls,
-      httpTrackResponseForUrls: httpTrackResponseForUrls ?? this.httpTrackResponseForUrls,
+      layoutSnapshotClickEnabled:
+          layoutSnapshotClickEnabled ?? this.layoutSnapshotClickEnabled,
+      layoutSnapshotScreenViewEnabled: layoutSnapshotScreenViewEnabled ??
+          this.layoutSnapshotScreenViewEnabled,
+      httpDisableEventForUrls:
+          httpDisableEventForUrls ?? this.httpDisableEventForUrls,
+      httpTrackRequestForUrls:
+          httpTrackRequestForUrls ?? this.httpTrackRequestForUrls,
+      httpTrackResponseForUrls:
+          httpTrackResponseForUrls ?? this.httpTrackResponseForUrls,
       httpBlockedHeaders: httpBlockedHeaders ?? this.httpBlockedHeaders,
     );
   }

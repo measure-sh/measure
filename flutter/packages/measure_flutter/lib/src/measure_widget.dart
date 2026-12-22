@@ -58,9 +58,10 @@ class _MeasureWidgetState extends State<MeasureWidget> {
     return RepaintBoundary(
       key: _repaintBoundaryKey,
       child: MsrGestureDetector(
-        layoutSnapshotWidgetFilter: Measure.instance.getLayoutSnapshotWidgetFilter(),
-        onClick: (clickData, snapshot, timestamp) =>
-            Measure.instance.trackClick(clickData, snapshot, timestamp: timestamp),
+        layoutSnapshotWidgetFilter:
+            Measure.instance.getLayoutSnapshotWidgetFilter(),
+        onClick: (clickData, snapshot, timestamp) => Measure.instance
+            .trackClick(clickData, snapshot, timestamp: timestamp),
         onLongClick: (longClickData, snapshot, timestamp) => Measure.instance
             .trackLongClick(longClickData, snapshot, timestamp: timestamp),
         onScroll: (scrollData) => Measure.instance.trackScroll(scrollData),

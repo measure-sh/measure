@@ -17,16 +17,22 @@ class ConfigLoader {
   Future<DynamicConfig?> loadDynamicConfig() async {
     final content = await fileStorage.getDynamicConfigPath();
     if (content == null) {
-      logger.log(LogLevel.info, 'ConfigLoader: No dynamic config found, using defaults');
+      logger.log(LogLevel.info,
+          'ConfigLoader: No dynamic config found, using defaults');
       return null;
     }
 
     try {
       final json = jsonDecode(content) as Map<String, dynamic>;
-      logger.log(LogLevel.debug, "ConfigLoader: Dynamic config loaded successfully");
+      logger.log(
+          LogLevel.debug, "ConfigLoader: Dynamic config loaded successfully");
       return DynamicConfig.fromJson(json);
     } catch (e, stacktrace) {
-      logger.log(LogLevel.error, 'ConfigLoader: Error parsing dynamic config, using defaults', e, stacktrace);
+      logger.log(
+          LogLevel.error,
+          'ConfigLoader: Error parsing dynamic config, using defaults',
+          e,
+          stacktrace);
       return null;
     }
   }

@@ -75,7 +75,8 @@ abstract class MeasureFlutterPlatform extends PlatformInterface {
   }
 
   Future<String?> getDynamicConfigPath() {
-    throw UnimplementedError('getDynamicConfigPath() has not been implemented.');
+    throw UnimplementedError(
+        'getDynamicConfigPath() has not been implemented.');
   }
 
   Future<Uint8List?> encodeWebP({

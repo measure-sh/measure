@@ -959,7 +959,8 @@ class Measure implements MeasureApi {
         attributes: attributes,
       );
     } else {
-      developer.log('Failed to open bug report, Measure SDK is not initialized');
+      developer
+          .log('Failed to open bug report, Measure SDK is not initialized');
       return SizedBox.shrink(key: key);
     }
   }

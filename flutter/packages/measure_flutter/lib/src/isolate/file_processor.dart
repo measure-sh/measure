@@ -35,10 +35,12 @@ class FileProcessingResult {
   const FileProcessingResult({this.filePath, this.error, this.size});
 }
 
-Future<FileProcessingResult> writeJsonToFileInIsolate(WriteLayoutSnapshotParams params) async {
+Future<FileProcessingResult> writeJsonToFileInIsolate(
+    WriteLayoutSnapshotParams params) async {
   final worker = _sharedWorker;
   if (worker == null) {
-    return const FileProcessingResult(error: 'File processing isolate not initialized');
+    return const FileProcessingResult(
+        error: 'File processing isolate not initialized');
   }
   return worker.processLayoutSnapshotWrite(
     params.snapshot,
@@ -48,7 +50,8 @@ Future<FileProcessingResult> writeJsonToFileInIsolate(WriteLayoutSnapshotParams 
   );
 }
 
-Future<String> _writeFile(Uint8List data, String fileName, String rootPath) async {
+Future<String> _writeFile(
+    Uint8List data, String fileName, String rootPath) async {
   final file = File('$rootPath/$fileName');
   await file.writeAsBytes(data);
   return file.path;

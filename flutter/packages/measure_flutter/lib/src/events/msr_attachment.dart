@@ -145,4 +145,3 @@ class MsrAttachment {
     return 'MsrAttachment{id: $id, type: $type, name: $name, size: $size, path: $path, bytes: $bytes}';
   }
 }
-

@@ -39,7 +39,8 @@ class FakeConfigProvider implements ConfigProvider {
 
   // Getters
   @override
-  List<String> get defaultHttpContentTypeAllowlist => _defaultHttpContentTypeAllowlist;
+  List<String> get defaultHttpContentTypeAllowlist =>
+      _defaultHttpContentTypeAllowlist;
 
   @override
   List<String> get defaultHttpHeadersBlocklist => _defaultHttpHeadersBlocklist;
@@ -75,7 +76,8 @@ class FakeConfigProvider implements ConfigProvider {
   String get customEventNameRegex => _customEventNameRegex;
 
   @override
-  int get maxUserDefinedAttributeValueLength => _maxUserDefinedAttributeValueLength;
+  int get maxUserDefinedAttributeValueLength =>
+      _maxUserDefinedAttributeValueLength;
 
   @override
   int get maxUserDefinedAttributeKeyLength => _maxUserDefinedAttributeKeyLength;
@@ -161,9 +163,11 @@ class FakeConfigProvider implements ConfigProvider {
   }
 
   // Setters
-  set defaultHttpContentTypeAllowlist(List<String> value) => _defaultHttpContentTypeAllowlist = value;
+  set defaultHttpContentTypeAllowlist(List<String> value) =>
+      _defaultHttpContentTypeAllowlist = value;
 
-  set defaultHttpHeadersBlocklist(List<String> value) => _defaultHttpHeadersBlocklist = value;
+  set defaultHttpHeadersBlocklist(List<String> value) =>
+      _defaultHttpHeadersBlocklist = value;
 
   set enableLogging(bool value) => _enableLogging = value;
 
@@ -180,32 +184,40 @@ class FakeConfigProvider implements ConfigProvider {
 
   set autoStart(bool value) => _autoStart = value;
 
-  set maxAttachmentsInBugReport(int value) => _maxAttachmentsInBugReport = value;
+  set maxAttachmentsInBugReport(int value) =>
+      _maxAttachmentsInBugReport = value;
 
-  set maxDescriptionLengthInBugReport(int value) => _maxDescriptionLengthInBugReport = value;
+  set maxDescriptionLengthInBugReport(int value) =>
+      _maxDescriptionLengthInBugReport = value;
 
-  set screenshotCompressionQuality(int value) => _screenshotCompressionQuality = value;
+  set screenshotCompressionQuality(int value) =>
+      _screenshotCompressionQuality = value;
 
   set customEventNameRegex(String value) => _customEventNameRegex = value;
 
   set maxEventNameLength(int value) => _maxEventNameLength = value;
 
-  set maxUserDefinedAttributeValueLength(int value) => _maxUserDefinedAttributeValueLength = value;
+  set maxUserDefinedAttributeValueLength(int value) =>
+      _maxUserDefinedAttributeValueLength = value;
 
-  set maxUserDefinedAttributeKeyLength(int value) => _maxUserDefinedAttributeKeyLength = value;
+  set maxUserDefinedAttributeKeyLength(int value) =>
+      _maxUserDefinedAttributeKeyLength = value;
 
-  set maxUserDefinedAttributesPerEvent(int value) => _maxUserDefinedAttributesPerEvent = value;
+  set maxUserDefinedAttributesPerEvent(int value) =>
+      _maxUserDefinedAttributesPerEvent = value;
 
   set maxLogBodyLength(int value) => _maxLogBodyLength = value;
 
-  set layoutSnapshotClickEnabled(bool value) => _layoutSnapshotClickEnabled = value;
+  set layoutSnapshotClickEnabled(bool value) =>
+      _layoutSnapshotClickEnabled = value;
 
   set layoutSnapshotScreenViewEnabled(bool value) =>
       _layoutSnapshotScreenViewEnabled = value;
 
   set traceSamplingRate(double value) => _traceSamplingRate = value;
 
-  set screenshotMaskLevel(ScreenshotMaskLevel value) => _screenshotMaskLevel = value;
+  set screenshotMaskLevel(ScreenshotMaskLevel value) =>
+      _screenshotMaskLevel = value;
 
   set logMinSeverity(int value) => _logMinSeverity = value;
 

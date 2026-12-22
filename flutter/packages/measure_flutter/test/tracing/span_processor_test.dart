@@ -227,7 +227,8 @@ void main() {
         startTime: timeProvider.now() - 1000,
       );
       spanProcessor.onStart(span);
-      final longCheckpointName = "s" * (configProvider.maxCheckpointNameLength + 1);
+      final longCheckpointName =
+          "s" * (configProvider.maxCheckpointNameLength + 1);
       span.setCheckpoint(longCheckpointName);
       span.end();
 
@@ -236,7 +237,9 @@ void main() {
       expect(signalProcessor.trackedSpans.first.checkpoints.length, 0);
     });
 
-    test("discards checkpoints to keep them within max checkpoints per span limit", () {
+    test(
+        "discards checkpoints to keep them within max checkpoints per span limit",
+        () {
       final span = MsrSpan(
         logger: logger,
         spanProcessor: spanProcessor,
@@ -305,14 +308,21 @@ void main() {
       );
       spanProcessor.onStart(span);
 
-      final longKey = "k" * (configProvider.maxUserDefinedAttributeKeyLength + 1);
+      final longKey =
+          "k" * (configProvider.maxUserDefinedAttributeKeyLength + 1);
       span.setAttributeString(longKey, "value");
       span.setAttributeString("valid-key", "value");
       span.end();
 
       expect(signalProcessor.trackedSpans.length, 1);
-      expect(signalProcessor.trackedSpans.first.userDefinedAttrs.containsKey(longKey), false);
-      expect(signalProcessor.trackedSpans.first.userDefinedAttrs.containsKey("valid-key"), true);
+      expect(
+          signalProcessor.trackedSpans.first.userDefinedAttrs
+              .containsKey(longKey),
+          false);
+      expect(
+          signalProcessor.trackedSpans.first.userDefinedAttrs
+              .containsKey("valid-key"),
+          true);
     });
 
     test("removes invalid user-defined attributes by value length", () {
@@ -331,14 +341,21 @@ void main() {
       );
       spanProcessor.onStart(span);
 
-      final longValue = "v" * (configProvider.maxUserDefinedAttributeValueLength + 1);
+      final longValue =
+          "v" * (configProvider.maxUserDefinedAttributeValueLength + 1);
       span.setAttributeString("invalid-value-key", longValue);
       span.setAttributeString("valid-key", "value");
       span.end();
 
       expect(signalProcessor.trackedSpans.length, 1);
-      expect(signalProcessor.trackedSpans.first.userDefinedAttrs.containsKey("invalid-value-key"), false);
-      expect(signalProcessor.trackedSpans.first.userDefinedAttrs.containsKey("valid-key"), true);
+      expect(
+          signalProcessor.trackedSpans.first.userDefinedAttrs
+              .containsKey("invalid-value-key"),
+          false);
+      expect(
+          signalProcessor.trackedSpans.first.userDefinedAttrs
+              .containsKey("valid-key"),
+          true);
     });
 
     test("limits number of user-defined attributes per span", () {
@@ -358,7 +375,9 @@ void main() {
       spanProcessor.onStart(span);
 
       // Add more attributes than allowed
-      for (int i = 0; i < configProvider.maxUserDefinedAttributesPerEvent + 5; i++) {
+      for (int i = 0;
+          i < configProvider.maxUserDefinedAttributesPerEvent + 5;
+          i++) {
         span.setAttributeString("key-$i", "value-$i");
       }
       span.end();
@@ -451,8 +470,14 @@ void main() {
       span.end();
 
       expect(signalProcessor.trackedSpans.length, 1);
-      expect(signalProcessor.trackedSpans.first.userDefinedAttrs.containsKey("bad key!"), false);
-      expect(signalProcessor.trackedSpans.first.userDefinedAttrs.containsKey("valid-key"), true);
+      expect(
+          signalProcessor.trackedSpans.first.userDefinedAttrs
+              .containsKey("bad key!"),
+          false);
+      expect(
+          signalProcessor.trackedSpans.first.userDefinedAttrs
+              .containsKey("valid-key"),
+          true);
     });
   });
 }

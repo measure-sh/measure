@@ -33,7 +33,8 @@ void main() {
 
   group('shouldTrackHttpEvent', () {
     test('returns true when no URLs are blocked', () {
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/data'), isTrue);
+      expect(provider.shouldTrackHttpEvent('https://api.example.com/data'),
+          isTrue);
     });
 
     test('returns false for exact match in block list', () {
@@ -42,7 +43,8 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/data'), isFalse);
+      expect(provider.shouldTrackHttpEvent('https://api.example.com/data'),
+          isFalse);
     });
 
     test('returns false for wildcard match', () {
@@ -51,8 +53,10 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/users'), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/data/123'), isFalse);
+      expect(provider.shouldTrackHttpEvent('https://api.example.com/users'),
+          isFalse);
+      expect(provider.shouldTrackHttpEvent('https://api.example.com/data/123'),
+          isFalse);
     });
 
     test('returns true when URL does not match wildcard pattern', () {
@@ -61,7 +65,8 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://other.example.com/data'), isTrue);
+      expect(provider.shouldTrackHttpEvent('https://other.example.com/data'),
+          isTrue);
     });
 
     test('handles wildcard in between path', () {
@@ -70,8 +75,12 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/data/users'), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/data/nomatch'), isTrue);
+      expect(
+          provider.shouldTrackHttpEvent('https://api.example.com/data/users'),
+          isFalse);
+      expect(
+          provider.shouldTrackHttpEvent('https://api.example.com/data/nomatch'),
+          isTrue);
     });
 
     test('handles multiple wildcard patterns', () {
@@ -83,9 +92,13 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://analytics.example.com/event'), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://tracking.example.com/ping'), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/data'), isTrue);
+      expect(
+          provider.shouldTrackHttpEvent('https://analytics.example.com/event'),
+          isFalse);
+      expect(provider.shouldTrackHttpEvent('https://tracking.example.com/ping'),
+          isFalse);
+      expect(provider.shouldTrackHttpEvent('https://api.example.com/data'),
+          isTrue);
     });
 
     test('wildcard at beginning of pattern matches', () {
@@ -94,8 +107,10 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://example.com/api/v1/health'), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://other.com/api/v1/health'), isFalse);
+      expect(provider.shouldTrackHttpEvent('https://example.com/api/v1/health'),
+          isFalse);
+      expect(provider.shouldTrackHttpEvent('https://other.com/api/v1/health'),
+          isFalse);
     });
 
     test('wildcard in middle of pattern matches', () {
@@ -104,7 +119,8 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://example.com/api/health'), isFalse);
+      expect(provider.shouldTrackHttpEvent('https://example.com/api/health'),
+          isFalse);
     });
 
     test('pattern with special regex characters is escaped properly', () {
@@ -113,15 +129,23 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/path?query=value'), isFalse);
+      expect(
+          provider
+              .shouldTrackHttpEvent('https://api.example.com/path?query=value'),
+          isFalse);
       // The ? should be literal, not regex "match 0 or 1"
-      expect(provider.shouldTrackHttpEvent('https://api.example.com/pathquery=value'), isTrue);
+      expect(
+          provider
+              .shouldTrackHttpEvent('https://api.example.com/pathquery=value'),
+          isTrue);
     });
   });
 
   group('shouldTrackHttpRequestBody', () {
     test('returns false when no URLs are configured', () {
-      expect(provider.shouldTrackHttpRequestBody('https://api.example.com/data'), isFalse);
+      expect(
+          provider.shouldTrackHttpRequestBody('https://api.example.com/data'),
+          isFalse);
     });
 
     test('returns true for request URL match', () {
@@ -130,7 +154,9 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpRequestBody('https://api.example.com/users'), isTrue);
+      expect(
+          provider.shouldTrackHttpRequestBody('https://api.example.com/users'),
+          isTrue);
     });
 
     test('returns false when URL not in request list', () {
@@ -139,13 +165,17 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpRequestBody('https://other.example.com/data'), isFalse);
+      expect(
+          provider.shouldTrackHttpRequestBody('https://other.example.com/data'),
+          isFalse);
     });
   });
 
   group('shouldTrackHttpResponseBody', () {
     test('returns false when no URLs are configured', () {
-      expect(provider.shouldTrackHttpResponseBody('https://api.example.com/data'), isFalse);
+      expect(
+          provider.shouldTrackHttpResponseBody('https://api.example.com/data'),
+          isFalse);
     });
 
     test('returns true for response URL match', () {
@@ -154,7 +184,9 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpResponseBody('https://api.example.com/users'), isTrue);
+      expect(
+          provider.shouldTrackHttpResponseBody('https://api.example.com/users'),
+          isTrue);
     });
 
     test('returns false when URL not in response list', () {
@@ -163,7 +195,10 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpResponseBody('https://other.example.com/data'), isFalse);
+      expect(
+          provider
+              .shouldTrackHttpResponseBody('https://other.example.com/data'),
+          isFalse);
     });
   });
 
@@ -176,16 +211,33 @@ void main() {
       provider.setDynamicConfig(dynamicConfig);
 
       // Request URL only matches request tracking
-      expect(provider.shouldTrackHttpRequestBody('https://request.example.com/data'), isTrue);
-      expect(provider.shouldTrackHttpResponseBody('https://request.example.com/data'), isFalse);
+      expect(
+          provider
+              .shouldTrackHttpRequestBody('https://request.example.com/data'),
+          isTrue);
+      expect(
+          provider
+              .shouldTrackHttpResponseBody('https://request.example.com/data'),
+          isFalse);
 
       // Response URL only matches response tracking
-      expect(provider.shouldTrackHttpRequestBody('https://response.example.com/data'), isFalse);
-      expect(provider.shouldTrackHttpResponseBody('https://response.example.com/data'), isTrue);
+      expect(
+          provider
+              .shouldTrackHttpRequestBody('https://response.example.com/data'),
+          isFalse);
+      expect(
+          provider
+              .shouldTrackHttpResponseBody('https://response.example.com/data'),
+          isTrue);
 
       // Unrelated URL matches neither
-      expect(provider.shouldTrackHttpRequestBody('https://other.example.com/data'), isFalse);
-      expect(provider.shouldTrackHttpResponseBody('https://other.example.com/data'), isFalse);
+      expect(
+          provider.shouldTrackHttpRequestBody('https://other.example.com/data'),
+          isFalse);
+      expect(
+          provider
+              .shouldTrackHttpResponseBody('https://other.example.com/data'),
+          isFalse);
     });
   });
 
@@ -199,7 +251,8 @@ void main() {
       expect(provider.shouldTrackHttpHeader('X-Api-Key'), isFalse);
     });
 
-    test('returns false for default blocked headers after dynamic config load', () {
+    test('returns false for default blocked headers after dynamic config load',
+        () {
       final dynamicConfig = DynamicConfig.defaults().copyWith(
         httpBlockedHeaders: ['New-Header-Key'],
       );
@@ -256,7 +309,9 @@ void main() {
 
       // Both should be blocked
       expect(provider.shouldTrackHttpEvent(measureUrl), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://analytics.example.com/event'), isFalse);
+      expect(
+          provider.shouldTrackHttpEvent('https://analytics.example.com/event'),
+          isFalse);
     });
   });
 
@@ -279,9 +334,16 @@ void main() {
       );
       provider.setDynamicConfig(newConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://blocked.example.com/api'), isFalse);
-      expect(provider.shouldTrackHttpRequestBody('https://track-request.example.com/api'), isTrue);
-      expect(provider.shouldTrackHttpResponseBody('https://track-response.example.com/api'), isTrue);
+      expect(provider.shouldTrackHttpEvent('https://blocked.example.com/api'),
+          isFalse);
+      expect(
+          provider.shouldTrackHttpRequestBody(
+              'https://track-request.example.com/api'),
+          isTrue);
+      expect(
+          provider.shouldTrackHttpResponseBody(
+              'https://track-response.example.com/api'),
+          isTrue);
       expect(provider.shouldTrackHttpHeader('X-Custom-Auth'), isFalse);
     });
   });
@@ -290,17 +352,23 @@ void main() {
     test('returns default config values', () {
       expect(provider.enableLogging, equals(defaultConfig.enableLogging));
       expect(provider.autoStart, equals(defaultConfig.autoStart));
-      expect(provider.defaultHttpContentTypeAllowlist, equals(defaultConfig.defaultHttpContentTypeAllowlist));
-      expect(provider.defaultHttpHeadersBlocklist, equals(defaultConfig.defaultHttpHeadersBlocklist));
+      expect(provider.defaultHttpContentTypeAllowlist,
+          equals(defaultConfig.defaultHttpContentTypeAllowlist));
+      expect(provider.defaultHttpHeadersBlocklist,
+          equals(defaultConfig.defaultHttpHeadersBlocklist));
     });
   });
 
   group('dynamic config properties', () {
     test('returns default dynamic config values initially', () {
-      expect(provider.traceSamplingRate, equals(DynamicConfig.defaults().traceSamplingRate));
-      expect(provider.screenshotMaskLevel, equals(DynamicConfig.defaults().screenshotMaskLevel));
-      expect(provider.layoutSnapshotClickEnabled, equals(DynamicConfig.defaults().layoutSnapshotClickEnabled));
-      expect(provider.layoutSnapshotScreenViewEnabled, equals(DynamicConfig.defaults().layoutSnapshotScreenViewEnabled));
+      expect(provider.traceSamplingRate,
+          equals(DynamicConfig.defaults().traceSamplingRate));
+      expect(provider.screenshotMaskLevel,
+          equals(DynamicConfig.defaults().screenshotMaskLevel));
+      expect(provider.layoutSnapshotClickEnabled,
+          equals(DynamicConfig.defaults().layoutSnapshotClickEnabled));
+      expect(provider.layoutSnapshotScreenViewEnabled,
+          equals(DynamicConfig.defaults().layoutSnapshotScreenViewEnabled));
     });
 
     test('lists are unmodifiable', () {
@@ -323,9 +391,12 @@ void main() {
       );
       provider.setDynamicConfig(dynamicConfig);
 
-      expect(provider.shouldTrackHttpEvent('https://API.example.com/users'), isFalse);
-      expect(provider.shouldTrackHttpEvent('https://api.EXAMPLE.com/data'), isFalse);
-      expect(provider.shouldTrackHttpEvent('HTTPS://api.example.com/path'), isFalse);
+      expect(provider.shouldTrackHttpEvent('https://API.example.com/users'),
+          isFalse);
+      expect(provider.shouldTrackHttpEvent('https://api.EXAMPLE.com/data'),
+          isFalse);
+      expect(provider.shouldTrackHttpEvent('HTTPS://api.example.com/path'),
+          isFalse);
     });
   });
 

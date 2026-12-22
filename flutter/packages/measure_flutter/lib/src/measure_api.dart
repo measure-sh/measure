@@ -21,10 +21,12 @@ abstract class MeasureApi {
   });
 
   /// Tracks a log with [LogSeverity.debug]. See [log] for details.
-  void logDebug(String body, {Map<String, AttributeValue> attributes = const {}});
+  void logDebug(String body,
+      {Map<String, AttributeValue> attributes = const {}});
 
   /// Tracks a log with [LogSeverity.info]. See [log] for details.
-  void logInfo(String body, {Map<String, AttributeValue> attributes = const {}});
+  void logInfo(String body,
+      {Map<String, AttributeValue> attributes = const {}});
 
   /// Tracks a log with [LogSeverity.warning]. See [log] for details.
   void logWarning(String body,

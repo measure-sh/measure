@@ -38,11 +38,11 @@ class MsrSpanProcessor implements SpanProcessor {
   bool _enabled = false;
 
   MsrSpanProcessor(
-      this._logger,
-      this._signalProcessor,
-      this._configProvider,
-      this._sampler,
-      );
+    this._logger,
+    this._signalProcessor,
+    this._configProvider,
+    this._sampler,
+  );
 
   @override
   void register() {
@@ -166,7 +166,7 @@ class MsrSpanProcessor implements SpanProcessor {
     // Remove invalid checkpoints
     final initialSize = spanData.checkpoints.length;
     spanData.checkpoints.removeWhere((checkpoint) =>
-    checkpoint.name.length > _configProvider.maxCheckpointNameLength);
+        checkpoint.name.length > _configProvider.maxCheckpointNameLength);
 
     if (spanData.checkpoints.length < initialSize) {
       _logger.log(

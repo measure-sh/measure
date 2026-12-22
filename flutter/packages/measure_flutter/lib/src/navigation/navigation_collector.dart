@@ -59,12 +59,11 @@ class NavigationCollector {
       screenName = screenName.substring(0, ValidationLimits.screenViewName);
     }
     final eventTimestamp = timestamp ?? timeProvider.now();
-    final attachment =
-        captureLayoutSnapshot &&
-                configProvider.layoutSnapshotScreenViewEnabled &&
-                layoutSnapshotThrottler.shouldTakeSnapshot()
-            ? await layoutSnapshotCollector.captureAttachmentAfterNextFrame()
-            : null;
+    final attachment = captureLayoutSnapshot &&
+            configProvider.layoutSnapshotScreenViewEnabled &&
+            layoutSnapshotThrottler.shouldTakeSnapshot()
+        ? await layoutSnapshotCollector.captureAttachmentAfterNextFrame()
+        : null;
     return signalProcessor.trackEvent(
       data: ScreenViewData(name: screenName),
       type: EventType.screenView,

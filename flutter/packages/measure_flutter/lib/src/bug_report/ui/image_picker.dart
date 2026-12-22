@@ -41,7 +41,8 @@ class ImagePickerWrapper {
       }
       return attachments;
     } catch (e, stacktrace) {
-      _logger.log(LogLevel.error, "Failed to pick image from gallery", e, stacktrace);
+      _logger.log(
+          LogLevel.error, "Failed to pick image from gallery", e, stacktrace);
       return [];
     }
   }

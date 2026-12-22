@@ -11,12 +11,15 @@ class LayoutSnapshotPage extends StatelessWidget {
 
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
-        backgroundColor:
-            brightness == Brightness.dark ? CupertinoColors.darkBackgroundGray : CupertinoColors.systemBackground,
+        backgroundColor: brightness == Brightness.dark
+            ? CupertinoColors.darkBackgroundGray
+            : CupertinoColors.systemBackground,
         middle: Text(
           'Grid Test Widget',
           style: TextStyle(
-            color: brightness == Brightness.dark ? CupertinoColors.white : CupertinoColors.black,
+            color: brightness == Brightness.dark
+                ? CupertinoColors.white
+                : CupertinoColors.black,
           ),
         ),
       ),
@@ -29,7 +32,8 @@ class LayoutSnapshotPage extends StatelessWidget {
             const double totalItemSize = squareSize + (padding * 2);
 
             // Calculate how many items can fit per row
-            final int crossAxisCount = (constraints.maxWidth / totalItemSize).floor();
+            final int crossAxisCount =
+                (constraints.maxWidth / totalItemSize).floor();
 
             // Fixed total of 5000 items
             const int totalItems = 5000;

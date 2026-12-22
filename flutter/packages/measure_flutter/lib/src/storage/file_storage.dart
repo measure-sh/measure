@@ -29,7 +29,8 @@ class FileStorage {
       final file = File(dynamicConfigPath);
       return await file.readAsString();
     } catch (e, stacktrace) {
-      _logger.log(LogLevel.error, 'Error loading dynamic config', e, stacktrace);
+      _logger.log(
+          LogLevel.error, 'Error loading dynamic config', e, stacktrace);
       return null;
     }
   }

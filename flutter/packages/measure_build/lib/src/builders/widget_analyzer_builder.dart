@@ -19,7 +19,8 @@ const String _kSyntheticInputSuffix = r'lib/$lib$';
 const String _kGeneratedFilePattern = '.g.dart';
 const String _kDartFileGlob = '/**.dart';
 
-const String _kGeneratedFileHeader = '// GENERATED CODE - DO NOT MODIFY BY HAND';
+const String _kGeneratedFileHeader =
+    '// GENERATED CODE - DO NOT MODIFY BY HAND';
 const String _kGeneratedFileIgnoreDirective =
     '// ignore_for_file: implementation_imports, deprecated_member_use';
 
@@ -35,7 +36,10 @@ const _FlutterLibrary _kWidgetsLibrary = _FlutterLibrary(
   package: 'flutter',
   path: 'lib/widgets.dart',
   prefix: 'widgets',
-  sourcePrefixes: ['package:flutter/widgets.dart', 'package:flutter/src/widgets/'],
+  sourcePrefixes: [
+    'package:flutter/widgets.dart',
+    'package:flutter/src/widgets/',
+  ],
 );
 
 /// The Material and Cupertino libraries an app can have. The libraries shipped
@@ -58,13 +62,19 @@ const List<_FlutterLibrary> _kDesignLibraries = [
     package: 'flutter',
     path: 'lib/material.dart',
     prefix: 'material',
-    sourcePrefixes: ['package:flutter/material.dart', 'package:flutter/src/material/'],
+    sourcePrefixes: [
+      'package:flutter/material.dart',
+      'package:flutter/src/material/',
+    ],
   ),
   _FlutterLibrary(
     package: 'flutter',
     path: 'lib/cupertino.dart',
     prefix: 'cupertino',
-    sourcePrefixes: ['package:flutter/cupertino.dart', 'package:flutter/src/cupertino/'],
+    sourcePrefixes: [
+      'package:flutter/cupertino.dart',
+      'package:flutter/src/cupertino/',
+    ],
   ),
 ];
 
@@ -128,7 +138,8 @@ class _FlutterLibrary {
 
   AssetId get assetId => AssetId(package, path);
 
-  String get importUri => 'package:$package/${path.substring(kLibPrefixLength)}';
+  String get importUri =>
+      'package:$package/${path.substring(kLibPrefixLength)}';
 }
 
 /// Finds the widgets an app can show and writes them to a dart file as a map
@@ -202,7 +213,8 @@ class WidgetAnalyzerBuilder extends Builder {
     for (final directory in scanDirectories) {
       final dartFiles = Glob('$directory$_kDartFileGlob');
       await for (final input in buildStep.findAssets(dartFiles)) {
-        if (input.path.contains(_kGeneratedFilePattern) || input.path == outputPath) {
+        if (input.path.contains(_kGeneratedFilePattern) ||
+            input.path == outputPath) {
           continue;
         }
         if (!await resolver.isLibrary(input)) {
@@ -214,7 +226,10 @@ class WidgetAnalyzerBuilder extends Builder {
             widgetTypes.add(classElement.thisType);
           }
         }
-        final visitor = _GenericWidgetUseVisitor(widgetTypes, buildStep.inputId.package);
+        final visitor = _GenericWidgetUseVisitor(
+          widgetTypes,
+          buildStep.inputId.package,
+        );
         for (final fragment in library.fragments) {
           final unit = await resolver.astNodeFor(fragment, resolve: true);
           unit?.accept(visitor);
@@ -224,13 +239,19 @@ class WidgetAnalyzerBuilder extends Builder {
 
     // The design libraries have to be picked before their entry points are
     // resolved below, or every installed one would count as imported.
-    final importedUris = await resolver.libraries.map((library) => library.uri.toString()).toList();
+    final importedUris = await resolver.libraries
+        .map((library) => library.uri.toString())
+        .toList();
     final flutterLibraries = <_FlutterLibrary, LibraryElement>{};
     if (await buildStep.canRead(_kWidgetsLibrary.assetId)) {
-      flutterLibraries[_kWidgetsLibrary] = await resolver.libraryFor(_kWidgetsLibrary.assetId);
+      flutterLibraries[_kWidgetsLibrary] = await resolver.libraryFor(
+        _kWidgetsLibrary.assetId,
+      );
     }
     for (final designLibrary in _kDesignLibraries) {
-      final isImported = importedUris.any((uri) => designLibrary.sourcePrefixes.any(uri.startsWith));
+      final isImported = importedUris.any(
+        (uri) => designLibrary.sourcePrefixes.any(uri.startsWith),
+      );
       if (isImported && await buildStep.canRead(designLibrary.assetId)) {
         final library = await resolver.libraryFor(designLibrary.assetId);
         flutterLibraries[designLibrary] = library;
@@ -243,8 +264,15 @@ class WidgetAnalyzerBuilder extends Builder {
       }
     }
 
-    final dartCode = _generateDartFile(widgetTypes, flutterLibraries, buildStep.inputId.package);
-    await buildStep.writeAsString(AssetId(buildStep.inputId.package, outputPath), dartCode);
+    final dartCode = _generateDartFile(
+      widgetTypes,
+      flutterLibraries,
+      buildStep.inputId.package,
+    );
+    await buildStep.writeAsString(
+      AssetId(buildStep.inputId.package, outputPath),
+      dartCode,
+    );
   }
 
   String _generateDartFile(
@@ -297,7 +325,8 @@ class WidgetAnalyzerBuilder extends Builder {
   }
 
   bool _isExcluded(InterfaceElement element) {
-    return _kExcludedWidgets.contains(element.name) && _isInFlutterPackage(element);
+    return _kExcludedWidgets.contains(element.name) &&
+        _isInFlutterPackage(element);
   }
 }
 
@@ -311,7 +340,8 @@ bool _isWidget(InterfaceElement element) {
     return false;
   }
   return element.allSupertypes.any((supertype) {
-    return supertype.element.name == 'Widget' && _isInFlutterPackage(supertype.element);
+    return supertype.element.name == 'Widget' &&
+        _isInFlutterPackage(supertype.element);
   });
 }
 
@@ -340,7 +370,9 @@ class _GenericWidgetUseVisitor extends GeneralizingAstVisitor<void> {
     if (type is! InterfaceType) {
       return;
     }
-    if (type.typeArguments.isNotEmpty && _isWidget(type.element) && _isListed(type.element)) {
+    if (type.typeArguments.isNotEmpty &&
+        _isWidget(type.element) &&
+        _isListed(type.element)) {
       widgetTypes.add(type);
     }
     for (final typeArgument in type.typeArguments) {
@@ -350,11 +382,14 @@ class _GenericWidgetUseVisitor extends GeneralizingAstVisitor<void> {
 
   bool _isListed(InterfaceElement element) {
     final uri = element.library.uri;
-    if (uri.scheme == 'asset' || (uri.scheme == 'package' && uri.pathSegments.first == packageName)) {
+    if (uri.scheme == 'asset' ||
+        (uri.scheme == 'package' && uri.pathSegments.first == packageName)) {
       return true;
     }
     return _kDesignWidgets.contains(element.name) &&
-        _kDesignLibraries.any((library) => library.sourcePrefixes.any(uri.toString().startsWith));
+        _kDesignLibraries.any(
+          (library) => library.sourcePrefixes.any(uri.toString().startsWith),
+        );
   }
 }
 
@@ -421,7 +456,8 @@ class _Imports {
       }
       buffer.write('<${typeArguments.join(', ')}>');
     }
-    if (withNullability && type.nullabilitySuffix == NullabilitySuffix.question) {
+    if (withNullability &&
+        type.nullabilitySuffix == NullabilitySuffix.question) {
       buffer.write('?');
     }
     return buffer.toString();
@@ -429,11 +465,13 @@ class _Imports {
 
   String? _prefixFor(InterfaceElement element) {
     final name = element.name!;
-    for (final MapEntry(key: flutterLibrary, value: library) in flutterLibraries.entries) {
+    for (final MapEntry(key: flutterLibrary, value: library)
+        in flutterLibraries.entries) {
       // Compared by library because the analyzer can hand out a new element
       // for the same class each time a library is resolved.
       final exported = library.exportNamespace.get2(name);
-      if (exported is InterfaceElement && exported.library.uri == element.library.uri) {
+      if (exported is InterfaceElement &&
+          exported.library.uri == element.library.uri) {
         _prefixByUri[flutterLibrary.importUri] = flutterLibrary.prefix;
         return flutterLibrary.prefix;
       }

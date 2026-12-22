@@ -11,13 +11,18 @@ class Config implements InternalConfig, IMeasureConfig {
     this.maxSpanNameLength = DefaultConfig.maxSpanNameLength,
     this.maxCheckpointsPerSpan = DefaultConfig.maxCheckpointsPerSpan,
     this.maxAttachmentsInBugReport = DefaultConfig.maxAttachmentsInBugReport,
-    this.maxDescriptionLengthInBugReport = DefaultConfig.maxDescriptionLengthInBugReport,
-    this.screenshotCompressionQuality = DefaultConfig.screenshotCompressionQuality,
+    this.maxDescriptionLengthInBugReport =
+        DefaultConfig.maxDescriptionLengthInBugReport,
+    this.screenshotCompressionQuality =
+        DefaultConfig.screenshotCompressionQuality,
     this.maxEventNameLength = DefaultConfig.maxEventNameLength,
     this.customEventNameRegex = DefaultConfig.customEventNameRegex,
-    this.maxUserDefinedAttributeKeyLength = DefaultConfig.maxUserDefinedAttributeKeyLength,
-    this.maxUserDefinedAttributeValueLength = DefaultConfig.maxUserDefinedAttributeValueLength,
-    this.maxUserDefinedAttributesPerEvent = DefaultConfig.maxUserDefinedAttributesPerEvent,
+    this.maxUserDefinedAttributeKeyLength =
+        DefaultConfig.maxUserDefinedAttributeKeyLength,
+    this.maxUserDefinedAttributeValueLength =
+        DefaultConfig.maxUserDefinedAttributeValueLength,
+    this.maxUserDefinedAttributesPerEvent =
+        DefaultConfig.maxUserDefinedAttributesPerEvent,
     this.maxLogBodyLength = DefaultConfig.maxLogBodyLength,
     this.widgetFilter = DefaultConfig.widgetFilter,
   });
@@ -56,7 +61,8 @@ class Config implements InternalConfig, IMeasureConfig {
   final Map<Type, String> widgetFilter;
 
   @override
-  List<String> get defaultHttpContentTypeAllowlist => const ["application/json"];
+  List<String> get defaultHttpContentTypeAllowlist =>
+      const ["application/json"];
 
   @override
   List<String> get defaultHttpHeadersBlocklist => const [

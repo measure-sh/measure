@@ -40,7 +40,8 @@ class AddImageButton extends StatelessWidget {
                 if (isLoading)
                   BugReportSpinner(color: palette.primary)
                 else
-                  BugReportIcon(BugReportIconKind.photo, color: palette.primary),
+                  BugReportIcon(BugReportIconKind.photo,
+                      color: palette.primary),
                 const SizedBox(width: 8),
                 Text(
                   text,

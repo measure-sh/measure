@@ -133,9 +133,11 @@ class FakeMeasure implements MeasureApi {
 
   void clear() => trackedHttp.clear();
 
-  void setShouldTrackHttpRequestBody(bool value) => _shouldTrackHttpRequestBody = value;
+  void setShouldTrackHttpRequestBody(bool value) =>
+      _shouldTrackHttpRequestBody = value;
 
-  void setShouldTrackHttpResponseBody(bool value) => _shouldTrackHttpResponseBody = value;
+  void setShouldTrackHttpResponseBody(bool value) =>
+      _shouldTrackHttpResponseBody = value;
 
   void setShouldTrackHttpHeader(bool value) => _shouldTrackHttpHeader = value;
 

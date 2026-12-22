@@ -13,7 +13,8 @@ void main() {
       expect(result, isNull);
     });
 
-    testWidgets('captures basic widget tree structure', (WidgetTester tester) async {
+    testWidgets('captures basic widget tree structure',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -60,7 +61,8 @@ void main() {
       expect(hasIconButton, isTrue);
     });
 
-    testWidgets('detects clickable widget at position', (WidgetTester tester) async {
+    testWidgets('detects clickable widget at position',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -76,7 +78,8 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final buttonCenter = tester.getCenter(find.byKey(const ValueKey('test-button')));
+      final buttonCenter =
+          tester.getCenter(find.byKey(const ValueKey('test-button')));
 
       final result = LayoutSnapshotCapture.capture(
         element,
@@ -96,7 +99,8 @@ void main() {
       expect(gdSnapshot!.highlighted, isTrue);
     });
 
-    testWidgets('detects scrollable widget at position', (WidgetTester tester) async {
+    testWidgets('detects scrollable widget at position',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -130,7 +134,8 @@ void main() {
       expect(listViewSnapshot!.scrollable, isTrue);
     });
 
-    testWidgets('captures nested widget hierarchy', (WidgetTester tester) async {
+    testWidgets('captures nested widget hierarchy',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -204,8 +209,10 @@ void main() {
       );
 
       final element = tester.element(find.byType(MaterialApp));
-      final button1Rect = tester.getRect(find.byKey(const ValueKey('button-1')));
-      final button2Rect = tester.getRect(find.byKey(const ValueKey('button-2')));
+      final button1Rect =
+          tester.getRect(find.byKey(const ValueKey('button-1')));
+      final button2Rect =
+          tester.getRect(find.byKey(const ValueKey('button-2')));
 
       // Only capture widgets in the top portion of the screen
       final screenBounds = Rect.fromLTWH(0, 0, 400, button1Rect.bottom + 10);
@@ -224,11 +231,13 @@ void main() {
       _collectButtonBounds(result!.snapshot, buttonBounds);
 
       // Button 1 should be in the tree (within bounds) - check overlap with button1Rect
-      final hasButton1 = buttonBounds.any((bounds) => bounds.overlaps(button1Rect));
+      final hasButton1 =
+          buttonBounds.any((bounds) => bounds.overlaps(button1Rect));
       expect(hasButton1, isTrue);
 
       // Button 2 should not be in the tree (outside bounds) - check no overlap with button2Rect
-      final hasButton2 = buttonBounds.any((bounds) => bounds.overlaps(button2Rect));
+      final hasButton2 =
+          buttonBounds.any((bounds) => bounds.overlaps(button2Rect));
       expect(hasButton2, isFalse);
     });
 
@@ -399,7 +408,8 @@ void main() {
       );
 
       expect(result, isNotNull);
-      final buttonSnapshot = _findWidgetByType(result!.snapshot, 'ElevatedButton');
+      final buttonSnapshot =
+          _findWidgetByType(result!.snapshot, 'ElevatedButton');
 
       expect(buttonSnapshot, isNotNull);
       expect(buttonSnapshot!.width, greaterThan(0));
@@ -433,7 +443,9 @@ void main() {
       expect(textSnapshot.height, textRect.height * 3);
     });
 
-    testWidgets('names Material widgets that are not in the widgets filter by their runtime type', (WidgetTester tester) async {
+    testWidgets(
+        'names Material widgets that are not in the widgets filter by their runtime type',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -463,7 +475,8 @@ void main() {
       expect(_containsWidgetType(result.snapshot, 'Column'), isTrue);
     });
 
-    testWidgets('uses widgets in widgets filter if provided', (WidgetTester tester) async {
+    testWidgets('uses widgets in widgets filter if provided',
+        (WidgetTester tester) async {
       // Create a custom widget
       final customWidget = _CustomWidget(key: const ValueKey('custom-widget'));
 
@@ -497,7 +510,8 @@ void main() {
       expect(_containsWidgetType(result!.snapshot, 'CustomWidget'), isTrue);
     });
 
-    testWidgets('filters previous route when dialog is shown', (WidgetTester tester) async {
+    testWidgets('filters previous route when dialog is shown',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -549,7 +563,8 @@ void main() {
       expect(_containsWidgetType(result.snapshot, 'TextButton'), isTrue);
     });
 
-    testWidgets('sets element type for button widgets', (WidgetTester tester) async {
+    testWidgets('sets element type for button widgets',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -577,7 +592,8 @@ void main() {
       );
 
       expect(result, isNotNull);
-      final buttonSnapshot = _findWidgetByType(result!.snapshot, 'ElevatedButton');
+      final buttonSnapshot =
+          _findWidgetByType(result!.snapshot, 'ElevatedButton');
 
       expect(buttonSnapshot, isNotNull);
       expect(buttonSnapshot!.type, equals('button'));
@@ -624,7 +640,8 @@ int _countWidgetType(SnapshotNode snapshot, String widgetType) {
 // Helper function to collect bounds of ElevatedButton widgets
 void _collectButtonBounds(SnapshotNode snapshot, List<Rect> output) {
   if (snapshot.label == 'ElevatedButton') {
-    output.add(Rect.fromLTWH(snapshot.x, snapshot.y, snapshot.width, snapshot.height));
+    output.add(
+        Rect.fromLTWH(snapshot.x, snapshot.y, snapshot.width, snapshot.height));
   }
   for (final child in snapshot.children) {
     _collectButtonBounds(child, output);

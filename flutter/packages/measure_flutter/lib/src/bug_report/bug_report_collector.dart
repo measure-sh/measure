@@ -62,7 +62,8 @@ class BugReportCollector {
       Map<String, AttributeValue> attributes) async {
     if (!isEnabled) return;
     try {
-      final maxDescriptionLength = _configProvider.maxDescriptionLengthInBugReport;
+      final maxDescriptionLength =
+          _configProvider.maxDescriptionLengthInBugReport;
       if (description.length > maxDescriptionLength) {
         _logger.log(
           LogLevel.warning,
@@ -110,7 +111,8 @@ class BugReportCollector {
             height: attachment.height!,
           );
           if (webp == null) {
-            _logger.log(LogLevel.error, 'BugReportCollector: WebP encoding failed');
+            _logger.log(
+                LogLevel.error, 'BugReportCollector: WebP encoding failed');
             continue;
           }
           file = await _fileStorage.writeFile(webp, uuid);
@@ -122,7 +124,8 @@ class BugReportCollector {
         }
 
         if (file == null) {
-          _logger.log(LogLevel.error, 'BugReportCollector: Failed to write attachment');
+          _logger.log(
+              LogLevel.error, 'BugReportCollector: Failed to write attachment');
           continue;
         }
 

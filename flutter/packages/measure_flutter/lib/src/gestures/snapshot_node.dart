@@ -31,5 +31,6 @@ class SnapshotNode {
 
   Map<String, dynamic> toJson() => _$SnapshotNodeToJson(this);
 
-  static SnapshotNode fromJson(Map<String, dynamic> json) => _$SnapshotNodeFromJson(json);
+  static SnapshotNode fromJson(Map<String, dynamic> json) =>
+      _$SnapshotNodeFromJson(json);
 }

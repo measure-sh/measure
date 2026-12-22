@@ -100,7 +100,8 @@ void main() {
         await tester.pumpWidget(
           createTestWidget(
             onClick: (data, snapshot, timestamp) async => clickEvents.add(data),
-            onLongClick: (data, snapshot, timestamp) async => longClickEvents.add(data),
+            onLongClick: (data, snapshot, timestamp) async =>
+                longClickEvents.add(data),
           ),
         );
 
@@ -275,7 +276,8 @@ void main() {
 
         await tester.pumpWidget(createTestWidget(
           onClick: (data, snapshot, timestamp) async => clickEvents.add(data),
-          onLongClick: (data, snapshot, timestamp) async => longClickEvents.add(data),
+          onLongClick: (data, snapshot, timestamp) async =>
+              longClickEvents.add(data),
           onScroll: (data) async => scrollEvents.add(data),
         ));
 

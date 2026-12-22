@@ -108,11 +108,13 @@ final class MeasureInternal {
     await initializer.fileProcessingIsolate.dispose();
   }
 
-  void trackCustomEvent(String name, int? timestamp, Map<String, AttributeValue> attributes) {
+  void trackCustomEvent(
+      String name, int? timestamp, Map<String, AttributeValue> attributes) {
     _customEventCollector.trackCustomEvent(name, timestamp, attributes);
   }
 
-  void log(String body, LogSeverity severity, Map<String, AttributeValue> attributes) {
+  void log(String body, LogSeverity severity,
+      Map<String, AttributeValue> attributes) {
     _logCollector.trackLog(body, severity, attributes);
   }
 
@@ -121,7 +123,8 @@ final class MeasureInternal {
     required ExceptionSeverity severity,
     Map<String, AttributeValue> attributes = const {},
   }) {
-    return _exceptionCollector.trackError(details, severity: severity, attributes: attributes);
+    return _exceptionCollector.trackError(details,
+        severity: severity, attributes: attributes);
   }
 
   void triggerNativeCrash() {
@@ -223,8 +226,11 @@ final class MeasureInternal {
   }
 
   Future<void> trackBugReport(
-      String description, List<MsrAttachment> attachments, Map<String, AttributeValue> attributes) async {
-    await _bugReportCollector.trackBugReport(description, attachments, attributes);
+      String description,
+      List<MsrAttachment> attachments,
+      Map<String, AttributeValue> attributes) async {
+    await _bugReportCollector.trackBugReport(
+        description, attachments, attributes);
   }
 
   Future<MsrAttachment?> captureScreenshot() {
@@ -242,7 +248,8 @@ final class MeasureInternal {
     required BugReportTheme theme,
     required Map<String, AttributeValue>? attributes,
   }) {
-    return _bugReportCollector.createBugReport(key: key, screenshot: screenshot, theme: theme, attributes: attributes);
+    return _bugReportCollector.createBugReport(
+        key: key, screenshot: screenshot, theme: theme, attributes: attributes);
   }
 
   void setShakeListener(Function? onShake) {

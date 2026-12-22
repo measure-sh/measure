@@ -27,7 +27,10 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   @override
   void initState() {
-    Measure.instance.startSpan("AppLaunch").setAttributeString("key", "value").end();
+    Measure.instance
+        .startSpan("AppLaunch")
+        .setAttributeString("key", "value")
+        .end();
     super.initState();
   }
 

@@ -75,7 +75,8 @@ class MsrSpan implements InternalSpan {
     final startTime = timestamp ?? timeProvider.now();
     final spanId = idProvider.spanId();
     final traceId = parentSpan?.traceId ?? idProvider.traceId();
-    final isSampled = parentSpan?.isSampled ?? sampler.shouldSampleTrace(traceId);
+    final isSampled =
+        parentSpan?.isSampled ?? sampler.shouldSampleTrace(traceId);
 
     final span = MsrSpan(
       logger: logger,

@@ -230,7 +230,8 @@ void main() {
 
       // Should either succeed (if it completed before disposal) or return disposal error
       expect(
-        result.error == null || result.error == 'Isolate disposed before request completed',
+        result.error == null ||
+            result.error == 'Isolate disposed before request completed',
         isTrue,
       );
     });

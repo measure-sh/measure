@@ -52,7 +52,9 @@ void main() {
   group('WidgetAnalyzerBuilder', () {
     test('detects StatelessWidget subclass', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -71,20 +73,24 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('// GENERATED CODE - DO NOT MODIFY BY HAND'),
-            contains('MyStatelessWidget'),
-            contains("MyStatelessWidget: 'MyStatelessWidget'"),
-          ])),
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([
+              contains('// GENERATED CODE - DO NOT MODIFY BY HAND'),
+              contains('MyStatelessWidget'),
+              contains("MyStatelessWidget: 'MyStatelessWidget'"),
+            ]),
+          ),
         },
-
       );
     });
 
     test('detects StatefulWidget subclass', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -105,19 +111,25 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg2|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('MyStatefulWidget'),
-            isNot(contains('_MyStatefulWidgetState')), // Private widgets excluded
-          ])),
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg2|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([
+              contains('MyStatefulWidget'),
+              isNot(
+                contains('_MyStatefulWidgetState'),
+              ), // Private widgets excluded
+            ]),
+          ),
         },
-
       );
     });
 
     test('excludes base Flutter widget types', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -136,21 +148,25 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg3|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('MyWidget'),
-            isNot(contains("Widget: 'Widget'")),
-            isNot(contains("StatelessWidget: 'StatelessWidget'")),
-            isNot(contains("StatefulWidget: 'StatefulWidget'")),
-          ])),
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg3|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([
+              contains('MyWidget'),
+              isNot(contains("Widget: 'Widget'")),
+              isNot(contains("StatelessWidget: 'StatelessWidget'")),
+              isNot(contains("StatefulWidget: 'StatefulWidget'")),
+            ]),
+          ),
         },
-
       );
     });
 
     test('handles multiple widgets in single file', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -178,20 +194,24 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg4|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('WidgetA'),
-            contains('WidgetB'),
-            contains('WidgetC'),
-          ])),
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg4|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([
+              contains('WidgetA'),
+              contains('WidgetB'),
+              contains('WidgetC'),
+            ]),
+          ),
         },
-
       );
     });
 
     test('sorts widgets alphabetically', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -221,18 +241,20 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
           'test_pkg5|lib/msr_widgets.g.dart': decodedMatches(
             matches(RegExp(r'AWidget.*MWidget.*ZWidget', dotAll: true)),
           ),
         },
-
       );
     });
 
     test('skips .g.dart files', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -259,19 +281,20 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg6|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('RealWidget'),
-            isNot(contains('GeneratedWidget')),
-          ])),
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg6|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([contains('RealWidget'), isNot(contains('GeneratedWidget'))]),
+          ),
         },
-
       );
     });
 
     test('generates correct file structure', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -289,8 +312,10 @@ void main() {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg7|lib/msr_widgets.g.dart': decodedMatches('''
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg7|lib/msr_widgets.g.dart': decodedMatches(
+            '''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: implementation_imports, deprecated_member_use
 
@@ -300,15 +325,17 @@ const Map<Type, String> widgetFilter = {
   i0.TestWidget: 'TestWidget',
 };
 '''
-              .trimLeft()),
+                .trimLeft(),
+          ),
         },
-
       );
     });
 
     test('supports custom variable name', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
         variableName: 'customWidgetFilter',
       );
 
@@ -327,20 +354,24 @@ const Map<Type, String> widgetFilter = {
           ''',
         },
         outputs: {
-          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
-          'test_pkg8|lib/msr_widgets.g.dart': decodedMatches(allOf([
-            contains('const Map<Type, String> customWidgetFilter = {'),
-            contains("MyCustomWidget: 'MyCustomWidget',"),
-            isNot(contains('widgetFilter = {')),
-          ])),
+          'flutter|lib/msr_widgets.g.dart':
+              anything, // Flutter mock package output
+          'test_pkg8|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([
+              contains('const Map<Type, String> customWidgetFilter = {'),
+              contains("MyCustomWidget: 'MyCustomWidget',"),
+              isNot(contains('widgetFilter = {')),
+            ]),
+          ),
         },
-
       );
     });
 
     test('adds the design widgets of every imported design library', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -363,7 +394,8 @@ const Map<Type, String> widgetFilter = {
         outputs: {
           'flutter|lib/msr_widgets.g.dart': anything,
           'material_ui|lib/msr_widgets.g.dart': anything,
-          'test_pkg9|lib/msr_widgets.g.dart': decodedMatches('''
+          'test_pkg9|lib/msr_widgets.g.dart': decodedMatches(
+            '''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: implementation_imports, deprecated_member_use
 
@@ -377,14 +409,17 @@ const Map<Type, String> widgetFilter = {
   material_ui.TextField: 'TextField',
 };
 '''
-              .trimLeft()),
+                .trimLeft(),
+          ),
         },
       );
     });
 
     test('leaves out a design library the app does not import', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -402,7 +437,8 @@ const Map<Type, String> widgetFilter = {
         outputs: {
           'flutter|lib/msr_widgets.g.dart': anything,
           'material_ui|lib/msr_widgets.g.dart': anything,
-          'test_pkg10|lib/msr_widgets.g.dart': decodedMatches('''
+          'test_pkg10|lib/msr_widgets.g.dart': decodedMatches(
+            '''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: implementation_imports, deprecated_member_use
 
@@ -413,14 +449,17 @@ const Map<Type, String> widgetFilter = {
   material_ui.TextField: 'TextField',
 };
 '''
-              .trimLeft()),
+                .trimLeft(),
+          ),
         },
       );
     });
 
     test('adds the type arguments a generic widget is used with', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -445,7 +484,8 @@ const Map<Type, String> widgetFilter = {
         },
         outputs: {
           'flutter|lib/msr_widgets.g.dart': anything,
-          'test_pkg11|lib/msr_widgets.g.dart': decodedMatches('''
+          'test_pkg11|lib/msr_widgets.g.dart': decodedMatches(
+            '''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: implementation_imports, deprecated_member_use
 
@@ -456,14 +496,17 @@ const Map<Type, String> widgetFilter = {
   i0.Picker<i0.Fruit?>: 'Picker',
 };
 '''
-              .trimLeft()),
+                .trimLeft(),
+          ),
         },
       );
     });
 
     test('reads a file that uses a dot shorthand', () async {
       final builder = WidgetAnalyzerBuilder(
-        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+        buildExtensions: {
+          r'$lib$': ['msr_widgets.g.dart'],
+        },
       );
 
       await testBuilder(
@@ -484,7 +527,8 @@ const Map<Type, String> widgetFilter = {
         },
         outputs: {
           'flutter|lib/msr_widgets.g.dart': anything,
-          'test_pkg12|lib/msr_widgets.g.dart': decodedMatches('''
+          'test_pkg12|lib/msr_widgets.g.dart': decodedMatches(
+            '''
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: implementation_imports, deprecated_member_use
 
@@ -494,7 +538,8 @@ const Map<Type, String> widgetFilter = {
   i0.Banner: 'Banner',
 };
 '''
-              .trimLeft()),
+                .trimLeft(),
+          ),
         },
       );
     });

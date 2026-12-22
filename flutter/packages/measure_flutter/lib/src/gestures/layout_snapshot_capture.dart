@@ -142,7 +142,9 @@ class LayoutSnapshotCapture {
 
     // Hit testing for gesture detection
     var skipHitTestForChildren = skipHitTest;
-    if (!skipHitTest && state.detectionPosition != null && state.detectionMode != null) {
+    if (!skipHitTest &&
+        state.detectionPosition != null &&
+        state.detectionMode != null) {
       final hitTestPassed = _performHitTest(element, state);
       skipHitTestForChildren = !hitTestPassed;
     }
@@ -180,7 +182,8 @@ class LayoutSnapshotCapture {
 
     element.visitChildElements((child) {
       // Traverse child subtree
-      final childResults = _recursiveTraverse(child, state, skipHitTest: skipHitTest);
+      final childResults =
+          _recursiveTraverse(child, state, skipHitTest: skipHitTest);
 
       // Handle BlockSemantics flag at the Overlay level
       if (state.shouldClearSiblings && _isOverlayLevel(element)) {
@@ -216,13 +219,16 @@ class LayoutSnapshotCapture {
   /// Returns true if position is within element bounds.
   static bool _performHitTest(Element element, _CaptureState state) {
     final renderObject = element.renderObject;
-    if (renderObject == null || (renderObject is RenderBox && !renderObject.hasSize)) {
+    if (renderObject == null ||
+        (renderObject is RenderBox && !renderObject.hasSize)) {
       return false;
     }
 
     try {
-      final transform = renderObject.getTransformTo(state.rootElement.renderObject);
-      final transformedBounds = MatrixUtils.transformRect(transform, renderObject.paintBounds);
+      final transform =
+          renderObject.getTransformTo(state.rootElement.renderObject);
+      final transformedBounds =
+          MatrixUtils.transformRect(transform, renderObject.paintBounds);
 
       if (!transformedBounds.contains(state.detectionPosition!)) {
         return false;
@@ -248,7 +254,9 @@ class LayoutSnapshotCapture {
   /// Checks if element has a valid RenderBox with size.
   static bool _hasValidRenderBox(Element element) {
     final renderObject = element.renderObject;
-    return renderObject != null && renderObject is RenderBox && renderObject.hasSize;
+    return renderObject != null &&
+        renderObject is RenderBox &&
+        renderObject.hasSize;
   }
 
   /// Checks if bounds overlap with screen bounds.

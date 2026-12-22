@@ -51,7 +51,8 @@ void main() {
     signalProcessor = FakeSignalProcessor();
     clock = TestClock.create();
     configProvider = FakeConfigProvider();
-    collector = collectorWith(FakeLayoutSnapshotCollector(attachment: attachment));
+    collector =
+        collectorWith(FakeLayoutSnapshotCollector(attachment: attachment));
   });
 
   Future<void> click({int? timestamp}) => collector.trackGestureClick(

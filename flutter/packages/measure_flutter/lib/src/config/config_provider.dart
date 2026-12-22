@@ -5,7 +5,8 @@ import 'config.dart';
 import 'internal_config.dart';
 import 'measure_config.dart';
 
-abstract class ConfigProvider implements IMeasureConfig, InternalConfig, IDynamicConfig {
+abstract class ConfigProvider
+    implements IMeasureConfig, InternalConfig, IDynamicConfig {
   bool shouldTrackHttpEvent(String url);
 
   bool shouldTrackHttpRequestBody(String url);
@@ -52,7 +53,8 @@ class _HttpPatternState {
     return _HttpPatternState(
       disableEventPatterns: disableEventPatterns ?? this.disableEventPatterns,
       trackRequestPatterns: trackRequestPatterns ?? this.trackRequestPatterns,
-      trackResponsePatterns: trackResponsePatterns ?? this.trackResponsePatterns,
+      trackResponsePatterns:
+          trackResponsePatterns ?? this.trackResponsePatterns,
       blockedHeaders: blockedHeaders ?? this.blockedHeaders,
       measureUrl: measureUrl ?? this.measureUrl,
     );
@@ -103,10 +105,12 @@ class ConfigProviderImpl implements ConfigProvider {
   bool get enableDiagnosticMode => _defaultConfig.enableDiagnosticMode;
 
   @override
-  List<String> get defaultHttpContentTypeAllowlist => _defaultConfig.defaultHttpContentTypeAllowlist;
+  List<String> get defaultHttpContentTypeAllowlist =>
+      _defaultConfig.defaultHttpContentTypeAllowlist;
 
   @override
-  List<String> get defaultHttpHeadersBlocklist => _defaultConfig.defaultHttpHeadersBlocklist;
+  List<String> get defaultHttpHeadersBlocklist =>
+      _defaultConfig.defaultHttpHeadersBlocklist;
 
   @override
   int get maxCheckpointsPerSpan => _defaultConfig.maxCheckpointsPerSpan;
@@ -121,10 +125,12 @@ class ConfigProviderImpl implements ConfigProvider {
   int get maxAttachmentsInBugReport => _defaultConfig.maxAttachmentsInBugReport;
 
   @override
-  int get maxDescriptionLengthInBugReport => _defaultConfig.maxDescriptionLengthInBugReport;
+  int get maxDescriptionLengthInBugReport =>
+      _defaultConfig.maxDescriptionLengthInBugReport;
 
   @override
-  int get screenshotCompressionQuality => _defaultConfig.screenshotCompressionQuality;
+  int get screenshotCompressionQuality =>
+      _defaultConfig.screenshotCompressionQuality;
 
   @override
   int get maxEventNameLength => _defaultConfig.maxEventNameLength;
@@ -133,13 +139,16 @@ class ConfigProviderImpl implements ConfigProvider {
   String get customEventNameRegex => _defaultConfig.customEventNameRegex;
 
   @override
-  int get maxUserDefinedAttributeValueLength => _defaultConfig.maxUserDefinedAttributeValueLength;
+  int get maxUserDefinedAttributeValueLength =>
+      _defaultConfig.maxUserDefinedAttributeValueLength;
 
   @override
-  int get maxUserDefinedAttributeKeyLength => _defaultConfig.maxUserDefinedAttributeKeyLength;
+  int get maxUserDefinedAttributeKeyLength =>
+      _defaultConfig.maxUserDefinedAttributeKeyLength;
 
   @override
-  int get maxUserDefinedAttributesPerEvent => _defaultConfig.maxUserDefinedAttributesPerEvent;
+  int get maxUserDefinedAttributesPerEvent =>
+      _defaultConfig.maxUserDefinedAttributesPerEvent;
 
   @override
   int get maxLogBodyLength => _defaultConfig.maxLogBodyLength;
@@ -151,7 +160,8 @@ class ConfigProviderImpl implements ConfigProvider {
   double get traceSamplingRate => _dynamicConfig.traceSamplingRate;
 
   @override
-  ScreenshotMaskLevel get screenshotMaskLevel => _dynamicConfig.screenshotMaskLevel;
+  ScreenshotMaskLevel get screenshotMaskLevel =>
+      _dynamicConfig.screenshotMaskLevel;
 
   @override
   int get logMinSeverity => _dynamicConfig.logMinSeverity;
@@ -160,22 +170,28 @@ class ConfigProviderImpl implements ConfigProvider {
   List<String> get logIgnorePatterns => _dynamicConfig.logIgnorePatterns;
 
   @override
-  bool get layoutSnapshotClickEnabled => _dynamicConfig.layoutSnapshotClickEnabled;
+  bool get layoutSnapshotClickEnabled =>
+      _dynamicConfig.layoutSnapshotClickEnabled;
 
   @override
-  bool get layoutSnapshotScreenViewEnabled => _dynamicConfig.layoutSnapshotScreenViewEnabled;
+  bool get layoutSnapshotScreenViewEnabled =>
+      _dynamicConfig.layoutSnapshotScreenViewEnabled;
 
   @override
-  List<String> get httpDisableEventForUrls => List.unmodifiable(_dynamicConfig.httpDisableEventForUrls);
+  List<String> get httpDisableEventForUrls =>
+      List.unmodifiable(_dynamicConfig.httpDisableEventForUrls);
 
   @override
-  List<String> get httpTrackRequestForUrls => List.unmodifiable(_dynamicConfig.httpTrackRequestForUrls);
+  List<String> get httpTrackRequestForUrls =>
+      List.unmodifiable(_dynamicConfig.httpTrackRequestForUrls);
 
   @override
-  List<String> get httpTrackResponseForUrls => List.unmodifiable(_dynamicConfig.httpTrackResponseForUrls);
+  List<String> get httpTrackResponseForUrls =>
+      List.unmodifiable(_dynamicConfig.httpTrackResponseForUrls);
 
   @override
-  List<String> get httpBlockedHeaders => List.unmodifiable(_dynamicConfig.httpBlockedHeaders);
+  List<String> get httpBlockedHeaders =>
+      List.unmodifiable(_dynamicConfig.httpBlockedHeaders);
 
   @override
   bool shouldTrackHttpEvent(String url) {
@@ -199,7 +215,8 @@ class ConfigProviderImpl implements ConfigProvider {
   bool shouldTrackHttpHeader(String key) {
     final state = _httpPatternState;
     final keyLower = key.toLowerCase();
-    return !defaultHttpHeadersBlocklist.any((h) => h.toLowerCase() == keyLower) &&
+    return !defaultHttpHeadersBlocklist
+            .any((h) => h.toLowerCase() == keyLower) &&
         !state.blockedHeaders.any((h) => h.toLowerCase() == keyLower);
   }
 
@@ -230,8 +247,12 @@ class ConfigProviderImpl implements ConfigProvider {
         dynamicConfig.httpDisableEventForUrls,
         currentMeasureUrl,
       ),
-      trackRequestPatterns: dynamicConfig.httpTrackRequestForUrls.map((pattern) => _compilePattern(pattern)).toList(),
-      trackResponsePatterns: dynamicConfig.httpTrackResponseForUrls.map((pattern) => _compilePattern(pattern)).toList(),
+      trackRequestPatterns: dynamicConfig.httpTrackRequestForUrls
+          .map((pattern) => _compilePattern(pattern))
+          .toList(),
+      trackResponsePatterns: dynamicConfig.httpTrackResponseForUrls
+          .map((pattern) => _compilePattern(pattern))
+          .toList(),
       blockedHeaders: List.unmodifiable(dynamicConfig.httpBlockedHeaders),
       measureUrl: currentMeasureUrl,
     );
@@ -241,7 +262,8 @@ class ConfigProviderImpl implements ConfigProvider {
         .toList();
   }
 
-  List<RegExp> _buildDisableEventPatterns(List<String> configUrls, String? measureUrl) {
+  List<RegExp> _buildDisableEventPatterns(
+      List<String> configUrls, String? measureUrl) {
     final urls = measureUrl != null ? [...configUrls, measureUrl] : configUrls;
     return urls.map((pattern) => _compilePattern(pattern)).toList();
   }
@@ -255,7 +277,8 @@ class ConfigProviderImpl implements ConfigProvider {
   RegExp _compilePattern(String pattern) {
     final String regexPattern;
     if (pattern.contains('*')) {
-      regexPattern = pattern.split('*').map((part) => RegExp.escape(part)).join('.*');
+      regexPattern =
+          pattern.split('*').map((part) => RegExp.escape(part)).join('.*');
     } else {
       regexPattern = RegExp.escape(pattern);
     }
