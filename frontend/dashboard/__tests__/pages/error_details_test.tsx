@@ -713,7 +713,7 @@ describe("ErrorGroupDetails page", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("renders num_code, code, meta, and user_defined_attribute rows when present", async () => {
+  it("renders num_code, code, meta, and custom attributes rows when present", async () => {
     await renderPageWithEvent({
       num_code: 137,
       code: "OUT_OF_MEMORY",
@@ -733,19 +733,17 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.getByText("OUT_OF_MEMORY")).toBeInTheDocument();
     expect(screen.getByText("meta")).toBeInTheDocument();
     expect(screen.getByText(/error_domain/)).toBeInTheDocument();
-    expect(screen.getByText("user_defined_attribute")).toBeInTheDocument();
+    expect(screen.getByText("custom attributes")).toBeInTheDocument();
     expect(screen.getByText(/user_tier/)).toBeInTheDocument();
     expect(screen.getByText(/premium/)).toBeInTheDocument();
   });
 
-  it("omits num_code, code, meta, and user_defined_attribute rows when absent", async () => {
+  it("omits num_code, code, meta, and custom attributes rows when absent", async () => {
     await renderPageWithEvent({});
     expect(screen.queryByText("num_code")).not.toBeInTheDocument();
     expect(screen.queryByText("code")).not.toBeInTheDocument();
     expect(screen.queryByText("meta")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText("user_defined_attribute"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("custom attributes")).not.toBeInTheDocument();
   });
 
   // The events endpoint returns num_code (number or null), code (string), and

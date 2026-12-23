@@ -367,7 +367,7 @@ export const ErrorsDetailsView: React.FC<ErrorsDetailsViewProps> = ({
       Object.keys(firstResult.user_defined_attribute).length > 0
     ) {
       extraAttributeRows.push([
-        "user_defined_attribute",
+        "custom attributes",
         firstResult.user_defined_attribute,
       ]);
     }

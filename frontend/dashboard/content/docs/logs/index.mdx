@@ -1,7 +1,7 @@
 ---
 title: "Logging"
 seoTitle: "Track and collect logs (Android, iOS, Flutter, React Native)"
-description: "Track logs with a severity level, add attributes, and control log collection from the dashboard."
+description: "Track logs with a severity level, add custom attributes, and control log collection from the dashboard."
 ---
 
 Logs record a plain text message at a severity level. A log is free-form, best for context you'll read back while debugging rather than query precisely. Track one yourself, or turn on automatic collection to capture the logs you already write without touching each call site.
@@ -80,9 +80,9 @@ Measure.logFatal("Unrecoverable database error")
 
 A log is free-form text. If you're recording a named thing you'll want to search or chart later, like a user action or feature usage, a [custom event](/docs/api-reference#track-custom-events) is easier to query. To capture an error with its stack trace and grouping, use the [handled error](/docs/error-monitoring) APIs rather than logging it by hand.
 
-## Add attributes
+## Add custom attributes
 
-Attach attributes to a log to record context you can filter on later, like the screen name, an order ID, or a retry count. The extra context is what lets you find one log among thousands.
+Attach custom attributes to a log to record context you can filter on later, like the screen name, an order ID, or a retry count. The extra context is what lets you find one log among thousands.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -137,7 +137,7 @@ Measure.logWarning("Payment failed", attributes)
 </Tab>
 </Tabs>
 
-See [Attribute limits](/docs/api-reference#attribute-limits) for the allowed keys and values.
+See [Custom attribute limits](/docs/api-reference#custom-attribute-limits) for the allowed keys and values.
 
 ## Collect logs automatically
 

@@ -477,13 +477,18 @@ describe("KeyPicker", () => {
     const customKey = key(
       "custom.is_premium",
       "is_premium",
-      "Custom",
+      "Custom Attributes",
       "A user-defined attribute",
     );
-    const foundKey = key("custom.zone", "zone", "Custom", "An attribute");
+    const foundKey = key(
+      "custom.zone",
+      "zone",
+      "Custom Attributes",
+      "An attribute",
+    );
     const withCustom = {
       keys: [...keys, customKey],
-      keyGroups: [...keyGroups, "Custom"],
+      keyGroups: [...keyGroups, "Custom Attributes"],
     };
 
     // Without an app id, the query is disabled and has no data, matching the
@@ -523,10 +528,10 @@ describe("KeyPicker", () => {
       jest.useRealTimers();
     });
 
-    it("shows the Custom tab, and the key by its raw name", () => {
+    it("shows the Custom Attributes tab, and the key by its raw name", () => {
       openPicker(withCustom);
 
-      fireEvent.click(screen.getByTestId("tab-Custom"));
+      fireEvent.click(screen.getByTestId("tab-Custom Attributes"));
 
       expect(screen.getByText("is_premium")).toBeInTheDocument();
       expect(screen.queryByText("custom.is_premium")).not.toBeInTheDocument();
@@ -535,16 +540,16 @@ describe("KeyPicker", () => {
     it("reports the key with its full dotted name when picked", () => {
       const { onSelect } = openPicker(withCustom);
 
-      fireEvent.click(screen.getByTestId("tab-Custom"));
+      fireEvent.click(screen.getByTestId("tab-Custom Attributes"));
       fireEvent.click(screen.getByTestId("filter-key-custom.is_premium"));
 
       expect(onSelect).toHaveBeenCalledWith(customKey);
     });
 
-    it("shows the provided custom keys on the Custom tab without a request", () => {
+    it("shows the provided custom keys on the Custom Attributes tab without a request", () => {
       openPicker(withCustom);
 
-      fireEvent.click(screen.getByTestId("tab-Custom"));
+      fireEvent.click(screen.getByTestId("tab-Custom Attributes"));
 
       expect(screen.getByText("is_premium")).toBeInTheDocument();
       expect(screen.queryByTestId("skeleton")).not.toBeInTheDocument();
@@ -556,7 +561,7 @@ describe("KeyPicker", () => {
       );
     });
 
-    it("does not search the server when the entity has no Custom group", () => {
+    it("does not search the server when the entity has no Custom Attributes group", () => {
       openPicker();
 
       search("premium");
@@ -603,7 +608,9 @@ describe("KeyPicker", () => {
       search("p");
 
       expect(screen.getByText("Patch id")).toBeInTheDocument();
-      expect(screen.getByText("Custom", { selector: "p" })).toBeInTheDocument();
+      expect(
+        screen.getByText("Custom Attributes", { selector: "p" }),
+      ).toBeInTheDocument();
       expect(screen.getAllByTestId("skeleton")).toHaveLength(2);
       expect(screen.queryByText("is_premium")).not.toBeInTheDocument();
     });
@@ -635,7 +642,9 @@ describe("KeyPicker", () => {
       search("p");
       waitOutTheDebounce();
 
-      expect(screen.getByText("Custom", { selector: "p" })).toBeInTheDocument();
+      expect(
+        screen.getByText("Custom Attributes", { selector: "p" }),
+      ).toBeInTheDocument();
       expect(screen.getByText("zone")).toBeInTheDocument();
       expect(screen.queryByText("is_premium")).not.toBeInTheDocument();
       expect(screen.queryByTestId("skeleton")).not.toBeInTheDocument();
@@ -680,7 +689,7 @@ describe("KeyPicker", () => {
 
       expect(screen.queryByText(/Showing the first/)).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByTestId("tab-Custom"));
+      fireEvent.click(screen.getByTestId("tab-Custom Attributes"));
 
       expect(
         screen.getByText(
@@ -707,9 +716,9 @@ describe("KeyPicker", () => {
 
 describe("KeyPicker for tile fields", () => {
   const fieldKey = (name: string) =>
-    key(name, name, "Custom", "A user-defined attribute");
+    key(name, name, "Custom Attributes", "A user-defined attribute");
   const fieldKeys = [...keys, fieldKey("custom.plan")];
-  const fieldGroups = [...keyGroups, "Custom"];
+  const fieldGroups = [...keyGroups, "Custom Attributes"];
 
   beforeEach(() => {
     jest.useFakeTimers();

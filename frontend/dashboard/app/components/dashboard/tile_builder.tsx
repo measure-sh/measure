@@ -805,12 +805,13 @@ function FieldPicker({
   );
 }
 
-// Keep groups with matching fields, and keep Custom so searches can find
-// custom fields.
+// Keep groups with fields, plus Custom Attributes so searches can
+// find custom attribute keys.
 function groupsOf(keys: TileField[], groups: string[]): string[] {
   return groups.filter(
     (group) =>
-      group === "Custom" || keys.some((key) => key.key_group === group),
+      group === "Custom Attributes" ||
+      keys.some((key) => key.key_group === group),
   );
 }
 

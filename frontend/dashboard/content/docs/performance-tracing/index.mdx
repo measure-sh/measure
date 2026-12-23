@@ -1,7 +1,7 @@
 ---
 title: "Performance Tracing"
 seoTitle: "Mobile App Performance Tracing with Spans and Traces"
-description: "Trace any operation in your app with nested spans and attributes across Android, iOS, Flutter, React Native, and Kotlin Multiplatform."
+description: "Trace any operation in your app with nested spans and custom attributes across Android, iOS, Flutter, React Native, and Kotlin Multiplatform."
 ---
 
 Tracing shows how long an operation takes and where the time goes inside it.
@@ -176,9 +176,9 @@ checkout.end()
 </Tab>
 </Tabs>
 
-## Add context with attributes
+## Add context with custom attributes
 
-Attach attributes to a span to record additional context alongside its timing. For example, on a feed-load span, that might be the screen name, how many items are in the feed, or whether the data was served from cache. See [Attribute limits](/docs/api-reference#attribute-limits) for the allowed keys and values.
+Attach custom attributes to a span to record additional context alongside its timing. For example, on a feed-load span, that might be the screen name, how many items are in the feed, or whether the data was served from cache. See [Custom attribute limits](/docs/api-reference#custom-attribute-limits) for the allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">

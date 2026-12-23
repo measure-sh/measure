@@ -12,12 +12,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// CustomKey is the filter key of a user-defined attribute the app reported.
+// CustomKey is the filter key of a custom attribute the app reported.
 func CustomKey(rawName string, valueType dynamicquery.ValueType) Key {
 	return Key{
 		Field:       dynamicquery.CustomField(rawName, valueType),
 		Label:       rawName,
-		Description: fmt.Sprintf("The user-defined attribute %q, set by the app.", rawName),
+		Description: fmt.Sprintf("The custom attribute %q, set by the app.", rawName),
 		KeyGroup:    KeyGroupCustom,
 	}
 }

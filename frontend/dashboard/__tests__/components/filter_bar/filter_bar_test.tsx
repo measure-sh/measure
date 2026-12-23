@@ -262,7 +262,7 @@ const patchKey = {
 const customPremiumKey = {
   name: "custom.is_premium",
   label: "is_premium",
-  key_group: "Custom",
+  key_group: "Custom Attributes",
   description: "A user-defined attribute",
   value_type: "bool",
   value_suggestion_mode: "full_list",
@@ -272,7 +272,7 @@ const customPremiumKey = {
 const customPlanKey = {
   name: "custom.plan",
   label: "plan",
-  key_group: "Custom",
+  key_group: "Custom Attributes",
   description: "A user-defined attribute",
   value_type: "string",
   value_suggestion_mode: "sample",

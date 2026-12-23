@@ -80,7 +80,7 @@ const (
 	KeyGroupDevice    KeyGroup = "Device"
 	KeyGroupNetwork   KeyGroup = "Network"
 	KeyGroupLocation  KeyGroup = "Location"
-	KeyGroupCustom    KeyGroup = "Custom"
+	KeyGroupCustom    KeyGroup = "Custom Attributes"
 )
 
 // keyGroupOrder is the order the filter bar shows groups in.

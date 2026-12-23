@@ -222,7 +222,7 @@ const CopyAgentPrompt: React.FC<CopyAgentPromptProps> = ({
         Object.entries(errorEvent.user_defined_attribute),
       );
       if (userAttributes) {
-        sections.push("## User-defined attributes\n" + userAttributes);
+        sections.push("## Custom attributes\n" + userAttributes);
       }
     }
 

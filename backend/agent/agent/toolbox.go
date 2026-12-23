@@ -428,7 +428,7 @@ func commonTools(cfg *Config) []Tool {
 		// get_filter_keys
 		newTool(&mcpsdk.Tool{
 			Name:        "get_filter_keys",
-			Description: "List the filter keys of an entity (spans, bug_reports, sessions, errors, error_group_events, journeys, network, app_health, memory, devices, funnels, builds or profiles), the vocabulary a filter_expr is written with: each key's name, label, description, key_group, value_type, operators and value_suggestion_mode, plus the key groups present. Custom keys are the app's user-defined attributes. When custom_keys_truncated is true in the result, more custom keys matched than the list contains. Call the tool again with a search string to find a custom key that is not in the list. Call this before writing a filter_expr; get_filter_values lists a key's suggested values.",
+			Description: "List the filter keys of an entity (spans, bug_reports, sessions, errors, error_group_events, journeys, network, app_health, memory, devices, funnels, builds or profiles), the vocabulary a filter_expr is written with: each key's name, label, description, key_group, value_type, operators and value_suggestion_mode, plus the key groups present. Custom keys are the app's custom attributes. When custom_keys_truncated is true in the result, more custom keys matched than the list contains. Call the tool again with a search string to find a custom key that is not in the list. Call this before writing a filter_expr; get_filter_values lists a key's suggested values.",
 			InputSchema: mcpMustInferSchema[mcpGetFilterKeysInput](),
 			Annotations: readOnlyTool,
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetFilterKeysInput) (*mcpsdk.CallToolResult, any, error) {
@@ -1078,7 +1078,7 @@ func commonTools(cfg *Config) []Tool {
 		// get_dashboard_fields
 		newTool(&mcpsdk.Tool{
 			Name:        "get_dashboard_fields",
-			Description: "List the fields shared by every given collection, with each field's value_type and operators. In a tile spec, use a field for breakdowns with breakdown; for sum, avg, min, max or percentile with calculate; for count_distinct with count_distinct; and for controls with control. Every field can be used in filters and where. A field with a name_prefix represents multiple fields: its full name is the prefix followed by a name, such as a header name. Custom fields are the app's user-defined attributes. If custom_fields_truncated is true in the result, more custom fields matched than are listed; call the tool again with a search string to find one. name_errors lists the given names with a name_prefix that a collection cannot use.",
+			Description: "List the fields shared by every given collection, with each field's value_type and operators. In a tile spec, use a field for breakdowns with breakdown; for sum, avg, min, max or percentile with calculate; for count_distinct with count_distinct; and for controls with control. Every field can be used in filters and where. A field with a name_prefix represents multiple fields: its full name is the prefix followed by a name, such as a header name. Custom fields are the app's custom attributes. If custom_fields_truncated is true in the result, more custom fields matched than are listed; call the tool again with a search string to find one. name_errors lists the given names with a name_prefix that a collection cannot use.",
 			InputSchema: mcpMustInferSchema[mcpGetDashboardFieldsInput](),
 			Annotations: readOnlyTool,
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDashboardFieldsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -1221,13 +1221,13 @@ const mcpFilterExprSyntax = "A condition is key:operator:value or key:operator:[
 // mcpFilterExprGrammar is the filter_expr grammar, shared as the filter_expr
 // property's schema description by every tool that takes one. The prose names the
 // entity being narrowed and the example is written in that entity's keys.
-// Custom keys are mentioned only for an entity that stores user-defined
+// Custom keys are mentioned only for an entity that stores custom
 // attributes, since any other entity rejects the custom. prefix as unknown.
 func mcpFilterExprGrammar(entity filter.Entity, example string) string {
 	noun := strings.ReplaceAll(entity.Name, "_", " ")
 	grammar := "Filter expression narrowing the " + noun + ". " + mcpFilterExprSyntax + " Example: " + example + ". "
 	if entity.CustomKeySource != nil {
-		grammar += "User-defined attribute keys appear under the Custom key group and carry the custom. prefix, as in custom.is_premium:eq:true. "
+		grammar += "Custom attribute keys appear in the Custom Attributes key group and use the custom. prefix, as in custom.is_premium:eq:true. "
 	}
 	return grammar + mcpFilterExprToolsHint(entity)
 }

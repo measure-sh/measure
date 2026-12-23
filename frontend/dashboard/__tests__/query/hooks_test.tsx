@@ -389,7 +389,7 @@ describe("useFilterKeysQuery when searching", () => {
   it("includes the search text in the request", async () => {
     mockFetchFilterKeys.mockResolvedValueOnce({
       keys: [{ name: "custom.plan" }],
-      key_groups: ["Custom"],
+      key_groups: ["Custom Attributes"],
       custom_keys_truncated: false,
     });
 

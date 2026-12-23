@@ -305,9 +305,9 @@ try {
 </Tab>
 </Tabs>
 
-### Add attributes
+### Add custom attributes
 
-See [Attribute limits](#attribute-limits) for allowed keys and values.
+See [Custom attribute limits](#custom-attribute-limits) for allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -481,9 +481,9 @@ Measure.trackEvent(name = "event_name", timestamp = Measure.getCurrentTime())
 </Tab>
 </Tabs>
 
-### Add attributes
+### Add custom attributes
 
-See [Attribute limits](#attribute-limits) for allowed keys and values.
+See [Custom attribute limits](#custom-attribute-limits) for allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -592,9 +592,9 @@ Measure.trackScreenView("Home")
 </Tab>
 </Tabs>
 
-### Add attributes
+### Add custom attributes
 
-See [Attribute limits](#attribute-limits) for allowed keys and values.
+See [Custom attribute limits](#custom-attribute-limits) for allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -1019,9 +1019,9 @@ val child = Measure.startSpan("child-span").setParent(parent)
 </Tab>
 </Tabs>
 
-### Add attributes
+### Add custom attributes
 
-Attach key-value context to a span. Add one attribute at a time, several at once with `setAttributes`, or remove one with `removeAttribute`. See [Attribute limits](#attribute-limits) for allowed keys and values.
+Attach key-value context to a span. Add one custom attribute at a time, several at once with `setAttributes`, or remove one with `removeAttribute`. See [Custom attribute limits](#custom-attribute-limits) for allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -1561,9 +1561,9 @@ Measure.trackBugReport(description = "Cart items disappear after reopening the a
 </Tab>
 </Tabs>
 
-### Add attributes
+### Add custom attributes
 
-Attach metadata to a report. Pass attributes when you open the bug report UI or track a report from your own UI. See [Attribute limits](#attribute-limits) for allowed keys and values.
+Attach metadata to a report. Pass custom attributes when you open the bug report UI or track a report from your own UI. See [Custom attribute limits](#custom-attribute-limits) for allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -1767,9 +1767,9 @@ Measure.logFatal("Unrecoverable database error")
 </Tab>
 </Tabs>
 
-### Add attributes
+### Add custom attributes
 
-See [Attribute limits](#attribute-limits) for allowed keys and values.
+See [Custom attribute limits](#custom-attribute-limits) for allowed keys and values.
 
 <Tabs groupId="platform" items={["Android", "iOS", "Flutter", "React Native", "Kotlin Multiplatform"]} persist>
 <Tab value="Android">
@@ -2018,9 +2018,9 @@ MsrMask(
 )
 ```
 
-## Attribute limits
+## Custom attribute limits
 
-Attributes are the key-value pairs you attach to events, spans, logs, bug reports, screen views and errors. They follow the same rules everywhere:
+Custom attributes are the key-value pairs you attach to events, spans, logs, bug reports, screen views and errors. They follow the same rules everywhere:
 
 - Keys are strings, up to 256 characters.
 - Keys can contain only letters, numbers, hyphens and underscores.

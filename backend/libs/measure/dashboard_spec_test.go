@@ -384,8 +384,8 @@ func TestDashboardCustomFieldExpressionAndCalculationByValueType(t *testing.T) {
 	for _, test := range tests {
 		t.Run(string(test.valueType), func(t *testing.T) {
 			field := dashboardCustomField(dynamicquery.CustomField("plan", test.valueType))
-			if field.Expr != test.wantExpr || field.Calculate != test.calculate || !field.Breakdown || field.Label != "plan" || field.Group != "Custom" {
-				t.Errorf("field = %+v; want expression %q, calculate %v, and breakdown label plan in the Custom group", field, test.wantExpr, test.calculate)
+			if field.Expr != test.wantExpr || field.Calculate != test.calculate || !field.Breakdown || field.Label != "plan" || field.Group != "Custom Attributes" {
+				t.Errorf("field = %+v; want expression %q, calculate %v, and breakdown label plan in the Custom Attributes group", field, test.wantExpr, test.calculate)
 			}
 		})
 	}

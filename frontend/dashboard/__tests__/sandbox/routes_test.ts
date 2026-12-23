@@ -356,7 +356,7 @@ const overviewCases: Case[] = [
         "Device",
         "Network",
         "Location",
-        "Custom",
+        "Custom Attributes",
         "App Hang",
       ]);
       for (const [entity, names] of Object.entries(FILTER_KEYS)) {

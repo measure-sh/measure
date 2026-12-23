@@ -619,9 +619,9 @@ describe("CopyAgentPrompt", () => {
       expect(copied).toContain("- device_model: Pixel 7");
     });
 
-    it("includes user-defined attributes", () => {
+    it("includes custom attributes", () => {
       const copied = copiedTextFor(mockCrashEvent());
-      expect(copied).toContain("## User-defined attributes");
+      expect(copied).toContain("## Custom attributes");
       expect(copied).toContain("- screen: checkout");
       expect(copied).toContain("- premium: true");
     });

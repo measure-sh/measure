@@ -2678,7 +2678,7 @@ describe("funnels", () => {
     mockApiClientFetch.mockResolvedValueOnce(
       successResponse({
         keys: [{ name: "custom.plan" }],
-        key_groups: ["Custom"],
+        key_groups: ["Custom Attributes"],
         custom_keys_truncated: true,
       }),
     );
@@ -2686,7 +2686,7 @@ describe("funnels", () => {
     expect(lastFetchUrl()).toBe("/api/apps/app-a/filters/keys?entity=sessions");
     expect(result).toEqual({
       keys: [{ name: "custom.plan" }],
-      key_groups: ["Custom"],
+      key_groups: ["Custom Attributes"],
       custom_keys_truncated: true,
     });
   });
@@ -3346,9 +3346,9 @@ describe("dashboards", () => {
       successResponse({
         fields: [
           { name: "version_name", label: "Version", group: "Version" },
-          { name: "custom.total", label: "total", group: "Custom" },
+          { name: "custom.total", label: "total", group: "Custom Attributes" },
         ],
-        field_groups: ["Version", "Custom"],
+        field_groups: ["Version", "Custom Attributes"],
         custom_fields_truncated: true,
         name_errors: [{ name: "custom.x", message: "unknown" }],
       }),
@@ -3369,9 +3369,13 @@ describe("dashboards", () => {
     expect(result).toEqual({
       keys: [
         { name: "version_name", label: "Version", key_group: "Version" },
-        { name: "custom.total", label: "total", key_group: "Custom" },
+        {
+          name: "custom.total",
+          label: "total",
+          key_group: "Custom Attributes",
+        },
       ],
-      key_groups: ["Version", "Custom"],
+      key_groups: ["Version", "Custom Attributes"],
       custom_keys_truncated: true,
       name_errors: [{ name: "custom.x", message: "unknown" }],
     });

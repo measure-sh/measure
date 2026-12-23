@@ -130,8 +130,8 @@ function customKey(name: string, valueType: string): FilterKey {
   return key(
     CUSTOM_KEY_PREFIX + name,
     name,
-    `The user-defined attribute "${name}", set by the app.`,
-    "Custom",
+    `The custom attribute "${name}", set by the app.`,
+    "Custom Attributes",
     valueType,
     OPERATORS_BY_VALUE_TYPE[valueType],
     valueType === "string"
