@@ -38,26 +38,10 @@ var bugReportStatusCodes = map[string]int{
 	"closed": 1,
 }
 
-var bugReportsTableColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	versionName.Name:          {Expr: "tupleElement(app_version, 1)"},
-	versionCode.Name:          {Expr: "tupleElement(app_version, 2)"},
-	patchVersion.Name:         {Expr: "patch_version"},
-	patchID.Name:              {Expr: "patch_id", Kind: dynamicquery.ColumnUUID},
+var bugReportsTableColumns = dynamicquery.BugReportsColumns.With(map[string]dynamicquery.Column{
 	bugReportStatus.Name:      {Expr: "status", Kind: dynamicquery.ColumnEnumCodes, Codes: bugReportStatusCodes},
-	userID.Name:               {Expr: "user_id"},
 	bugReportDescription.Name: {Expr: "description"},
-	sessionID.Name:            {Expr: "session_id"},
-	osName.Name:               {Expr: "tupleElement(os_version, 1)"},
-	osVersion.Name:            {Expr: "tupleElement(os_version, 2)"},
-	deviceName.Name:           {Expr: "device_name"},
-	deviceModel.Name:          {Expr: "device_model"},
-	deviceManufacturer.Name:   {Expr: "device_manufacturer"},
-	locale.Name:               {Expr: "device_locale"},
-	networkType.Name:          {Expr: "network_type"},
-	networkGeneration.Name:    {Expr: "network_generation"},
-	networkProvider.Name:      {Expr: "network_provider"},
-	country.Name:              {Expr: "country_code"},
-}}
+})
 
 var bugReportFixedKeyValues = dynamicquery.ValueSource{
 	Table:       "bug_reports",

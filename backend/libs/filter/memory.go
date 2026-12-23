@@ -28,23 +28,14 @@ var memoryKeys = []Key{
 	deviceTotalMemory,
 }
 
-var memoryEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	appState.Name:           {Kind: dynamicquery.ColumnPredicates, Predicates: appStatePredicates},
-	versionName.Name:        {Expr: "`attribute.app_version`"},
-	versionCode.Name:        {Expr: "`attribute.app_build`"},
-	patchVersion.Name:       {Expr: "`attribute.patch_version`"},
-	patchID.Name:            {Expr: "`attribute.patch_id`", Kind: dynamicquery.ColumnUUID},
-	osName.Name:             {Expr: "`attribute.os_name`"},
-	osVersion.Name:          {Expr: "`attribute.os_version`"},
-	deviceName.Name:         {Expr: "`attribute.device_name`"},
-	deviceModel.Name:        {Expr: "`attribute.device_model`"},
-	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
-	deviceTotalMemory.Name:  {Kind: dynamicquery.ColumnPredicates, Predicates: devicememory.Predicates("if(type = 'memory_usage_absolute', `memory_usage_absolute.max_memory`, `attribute.device_total_memory`)")},
-}}
+var memoryEventsColumns = dynamicquery.EventsColumns.With(map[string]dynamicquery.Column{
+	appState.Name:          {Kind: dynamicquery.ColumnPredicates, Predicates: appStatePredicates},
+	deviceTotalMemory.Name: {Kind: dynamicquery.ColumnPredicates, Predicates: devicememory.Predicates("if(type = 'memory_usage_absolute', `memory_usage_absolute.max_memory`, `attribute.device_total_memory`)")},
+})
 
 var memoryFixedKeyValues = dynamicquery.ValueSource{
 	Table:       "app_filters",
-	Columns:     appFiltersColumns,
+	Columns:     dynamicquery.AppFiltersColumns,
 	RecencyExpr: "max(end_of_month)",
 }
 

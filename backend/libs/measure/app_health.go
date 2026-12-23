@@ -7,6 +7,7 @@ import (
 
 	"backend/libs/chquery"
 	"backend/libs/config"
+	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
 	"backend/libs/logcomment"
@@ -112,7 +113,7 @@ func (a App) GetHealthPlotInstances(ctx context.Context, rch driver.Conn, flt *f
 		defer stmt.Close()
 
 		if flt.HasFilterExpr() {
-			predicate, predErr := flt.Predicate(filter.AppHealthEventsColumns)
+			predicate, predErr := flt.Predicate(dynamicquery.EventsColumns)
 			if predErr != nil {
 				return predErr
 			}

@@ -32,10 +32,3 @@ var appHealthAppFiltersValues = dynamicquery.ValueSource{
 	Columns:     appHealthMetricsColumns,
 	RecencyExpr: "max(end_of_month)",
 }
-
-// AppHealthEventsColumns rebinds the version keys onto the events table,
-// which the crash and ANR counts of the health plot are read from.
-var AppHealthEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	versionName.Name: {Expr: "`attribute.app_version`"},
-	versionCode.Name: {Expr: "`attribute.app_build`"},
-}}

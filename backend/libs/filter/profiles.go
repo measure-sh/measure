@@ -24,30 +24,21 @@ var profilesKeys = []Key{
 	deviceName,
 }
 
-var profileEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	profileTrigger.Name:     {Expr: "`profile.trigger`"},
-	versionName.Name:        {Expr: "`attribute.app_version`"},
-	versionCode.Name:        {Expr: "`attribute.app_build`"},
-	patchVersion.Name:       {Expr: "`attribute.patch_version`"},
-	patchID.Name:            {Expr: "`attribute.patch_id`", Kind: dynamicquery.ColumnUUID},
-	userID.Name:             {Expr: "`attribute.user_id`"},
-	osVersion.Name:          {Expr: "`attribute.os_version`"},
-	deviceName.Name:         {Expr: "`attribute.device_name`"},
-	deviceModel.Name:        {Expr: "`attribute.device_model`"},
-	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
-}}
+var profileEventsColumns = dynamicquery.EventsColumns.With(map[string]dynamicquery.Column{
+	profileTrigger.Name: {Expr: "`profile.trigger`"},
+})
 
 var profilesAppFiltersValues = dynamicquery.ValueSource{
 	Table:       "app_filters",
-	Columns:     appFiltersColumns,
+	Columns:     dynamicquery.AppFiltersColumns,
 	RecencyExpr: "max(end_of_month)",
 }
 
 var profileEventsValues = dynamicquery.ValueSource{
 	Table: "events",
 	Columns: &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-		profileTrigger.Name: {Expr: "`profile.trigger`"},
-		userID.Name:         {Expr: "`attribute.user_id`"},
+		profileTrigger.Name: profileEventsColumns.ByKey[profileTrigger.Name],
+		userID.Name:         profileEventsColumns.ByKey[userID.Name],
 	}},
 	RecencyExpr: "max(timestamp)",
 	TimeColumn:  "timestamp",

@@ -83,30 +83,15 @@ var memoryErrorPredicates = map[string]string{
 	"false": "not (type = 'exception' and `exception.memory_error` != '')",
 }
 
-var errorEventsColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	errorType.Name:          {Kind: dynamicquery.ColumnPredicates, Predicates: dynamicquery.ErrorTypePredicates},
-	appHangState.Name:       {Kind: dynamicquery.ColumnPredicates, Predicates: appHangStatePredicates},
-	memoryError.Name:        {Kind: dynamicquery.ColumnPredicates, Predicates: memoryErrorPredicates},
-	versionName.Name:        {Expr: "`attribute.app_version`"},
-	versionCode.Name:        {Expr: "`attribute.app_build`"},
-	patchVersion.Name:       {Expr: "`attribute.patch_version`"},
-	patchID.Name:            {Expr: "`attribute.patch_id`", Kind: dynamicquery.ColumnUUID},
-	userID.Name:             {Expr: "`attribute.user_id`"},
-	osName.Name:             {Expr: "`attribute.os_name`"},
-	osVersion.Name:          {Expr: "`attribute.os_version`"},
-	deviceName.Name:         {Expr: "`attribute.device_name`"},
-	deviceModel.Name:        {Expr: "`attribute.device_model`"},
-	deviceManufacturer.Name: {Expr: "`attribute.device_manufacturer`"},
-	locale.Name:             {Expr: "`attribute.device_locale`"},
-	networkType.Name:        {Expr: "`attribute.network_type`"},
-	networkGeneration.Name:  {Expr: "`attribute.network_generation`"},
-	networkProvider.Name:    {Expr: "`attribute.network_provider`"},
-	country.Name:            {Expr: "`inet.country_code`"},
-}}
+var errorEventsColumns = dynamicquery.EventsColumns.With(map[string]dynamicquery.Column{
+	errorType.Name:    {Kind: dynamicquery.ColumnPredicates, Predicates: dynamicquery.ErrorTypePredicates},
+	appHangState.Name: {Kind: dynamicquery.ColumnPredicates, Predicates: appHangStatePredicates},
+	memoryError.Name:  {Kind: dynamicquery.ColumnPredicates, Predicates: memoryErrorPredicates},
+})
 
 var errorsAppFiltersValues = dynamicquery.ValueSource{
 	Table:       "app_filters",
-	Columns:     appFiltersColumns,
+	Columns:     dynamicquery.AppFiltersColumns,
 	RecencyExpr: "max(end_of_month)",
 }
 
@@ -114,7 +99,7 @@ var errorsAppFiltersValues = dynamicquery.ValueSource{
 var errorEventsValues = dynamicquery.ValueSource{
 	Table: "events",
 	Columns: &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-		userID.Name: {Expr: "`attribute.user_id`"},
+		userID.Name: errorEventsColumns.ByKey[userID.Name],
 	}},
 	RecencyExpr: "max(timestamp)",
 	TimeColumn:  "timestamp",

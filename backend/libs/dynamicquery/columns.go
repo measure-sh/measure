@@ -3,6 +3,7 @@ package dynamicquery
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -71,6 +72,14 @@ var uuidAsText = map[Dialect]string{
 type Columns struct {
 	Dialect Dialect
 	ByKey   map[string]Column
+}
+
+// With returns a copy of the column set with the added columns replacing any
+// existing columns with the same keys.
+func (columns *Columns) With(added map[string]Column) *Columns {
+	byKey := maps.Clone(columns.ByKey)
+	maps.Copy(byKey, added)
+	return &Columns{Dialect: columns.Dialect, ByKey: byKey}
 }
 
 // Bind turns one condition into a boolean SQL expression with the values to
