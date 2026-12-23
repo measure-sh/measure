@@ -43,46 +43,15 @@ var spanStatusCodes = map[string]int{
 	"error": 2,
 }
 
-var spansTableColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	versionName.Name:        {Expr: "tupleElement(attribute.app_version, 1)"},
-	versionCode.Name:        {Expr: "tupleElement(attribute.app_version, 2)"},
-	patchVersion.Name:       {Expr: "attribute.patch_version"},
-	patchID.Name:            {Expr: "attribute.patch_id", Kind: dynamicquery.ColumnUUID},
-	spanStatus.Name:         {Expr: "status", Kind: dynamicquery.ColumnEnumCodes, Codes: spanStatusCodes},
-	osName.Name:             {Expr: "tupleElement(attribute.os_version, 1)"},
-	osVersion.Name:          {Expr: "tupleElement(attribute.os_version, 2)"},
-	deviceName.Name:         {Expr: "attribute.device_name"},
-	deviceModel.Name:        {Expr: "attribute.device_model"},
-	deviceManufacturer.Name: {Expr: "attribute.device_manufacturer"},
-	locale.Name:             {Expr: "attribute.device_locale"},
-	networkType.Name:        {Expr: "attribute.network_type"},
-	networkGeneration.Name:  {Expr: "attribute.network_generation"},
-	networkProvider.Name:    {Expr: "attribute.network_provider"},
-	country.Name:            {Expr: "attribute.country_code"},
-}}
-
-var spanFilterColumns = &dynamicquery.Columns{Dialect: dynamicquery.DialectClickHouse, ByKey: map[string]dynamicquery.Column{
-	versionName.Name:        {Expr: "tupleElement(app_version, 1)"},
-	versionCode.Name:        {Expr: "tupleElement(app_version, 2)"},
-	patchVersion.Name:       {Expr: "patch_version"},
-	patchID.Name:            {Expr: "patch_id", Kind: dynamicquery.ColumnUUID},
-	osName.Name:             {Expr: "tupleElement(os_version, 1)"},
-	osVersion.Name:          {Expr: "tupleElement(os_version, 2)"},
-	deviceName.Name:         {Expr: "device_name"},
-	deviceModel.Name:        {Expr: "device_model"},
-	deviceManufacturer.Name: {Expr: "device_manufacturer"},
-	locale.Name:             {Expr: "device_locale"},
-	networkType.Name:        {Expr: "network_type"},
-	networkGeneration.Name:  {Expr: "network_generation"},
-	networkProvider.Name:    {Expr: "network_provider"},
-	country.Name:            {Expr: "country_code"},
-}}
+var spansTableColumns = dynamicquery.SpansColumns.With(map[string]dynamicquery.Column{
+	spanStatus.Name: {Expr: "status", Kind: dynamicquery.ColumnEnumCodes, Codes: spanStatusCodes},
+})
 
 // span_filters keeps one row per attribute combination per month, so values
 // seen in the same month order alphabetically.
 var spanFixedKeyValues = dynamicquery.ValueSource{
 	Table:       "span_filters",
-	Columns:     spanFilterColumns,
+	Columns:     dynamicquery.SpanFiltersColumns,
 	RecencyExpr: "max(end_of_month)",
 }
 

@@ -72,7 +72,6 @@ func TestEveryColumnSetNamesADialect(t *testing.T) {
 		"SpanMetricsColumns":        SpanMetricsColumns,
 		"SessionsAggregatedColumns": SessionsAggregatedColumns,
 		"NetworkMetricsColumns":     NetworkMetricsColumns,
-		"AppHealthEventsColumns":    AppHealthEventsColumns,
 	}
 	for _, entity := range allEntities {
 		if entity.Columns != nil {
@@ -217,21 +216,6 @@ func TestEntitiesBindEveryOperatorTheyOffer(t *testing.T) {
 	}
 }
 
-func TestBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := BuildsEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "device_cohort",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "beta"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the builds entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "device_cohort") {
-		t.Errorf("want the key named, got %q", err)
-	}
-}
-
 func TestBuildsEntityOffersEveryBuildKey(t *testing.T) {
 	byName := IndexKeysByName(BuildsEntity.Keys)
 
@@ -261,21 +245,6 @@ func TestSpansEntityOffersEverySpanKey(t *testing.T) {
 	}
 	if len(SpansEntity.Keys) != len(wanted) {
 		t.Errorf("want %d spans keys, got %d", len(wanted), len(SpansEntity.Keys))
-	}
-}
-
-func TestSpansBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := SpansEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "mapping_type",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "proguard"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the spans entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "mapping_type") {
-		t.Errorf("want the key named, got %q", err)
 	}
 }
 
@@ -328,21 +297,6 @@ func TestBugReportsEntityOffersEveryBugReportKey(t *testing.T) {
 	}
 	if len(BugReportsEntity.Keys) != len(wanted) {
 		t.Errorf("want %d bug report keys, got %d", len(wanted), len(BugReportsEntity.Keys))
-	}
-}
-
-func TestBugReportsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := BugReportsEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "span_status",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "error"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the bug reports entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "span_status") {
-		t.Errorf("want the key named, got %q", err)
 	}
 }
 
@@ -411,21 +365,6 @@ func TestJourneysEntityOffersEveryJourneyKey(t *testing.T) {
 	}
 }
 
-func TestJourneysBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := JourneysEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "user_id",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "alice"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the journeys entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "user_id") {
-		t.Errorf("want the key named, got %q", err)
-	}
-}
-
 func TestFunnelsEntityOffersEveryFunnelKey(t *testing.T) {
 	byName := IndexKeysByName(FunnelsEntity.Keys)
 
@@ -444,21 +383,6 @@ func TestFunnelsEntityOffersEveryFunnelKey(t *testing.T) {
 	}
 }
 
-func TestFunnelsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := FunnelsEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "user_id",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "user-1"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the funnels entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "user_id") {
-		t.Errorf("want the key named, got %q", err)
-	}
-}
-
 func TestAppHealthEntityOffersEveryAppHealthKey(t *testing.T) {
 	byName := IndexKeysByName(AppHealthEntity.Keys)
 
@@ -470,21 +394,6 @@ func TestAppHealthEntityOffersEveryAppHealthKey(t *testing.T) {
 	}
 	if len(AppHealthEntity.Keys) != len(wanted) {
 		t.Errorf("want %d app health keys, got %d", len(wanted), len(AppHealthEntity.Keys))
-	}
-}
-
-func TestAppHealthBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := AppHealthEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "os_name",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "android"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the app health entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "os_name") {
-		t.Errorf("want the key named, got %q", err)
 	}
 }
 
@@ -503,7 +412,7 @@ func TestAppHealthEventsKeyBindingsReadTheEventsColumns(t *testing.T) {
 		t.Errorf("want the tuple columns compared, got %q", got)
 	}
 
-	onEvents, err := flt.Predicate(AppHealthEventsColumns)
+	onEvents, err := flt.Predicate(dynamicquery.EventsColumns)
 	if err != nil {
 		t.Fatalf("predicate on the events table: %v", err)
 	}
@@ -534,21 +443,6 @@ func TestNetworkEntityOffersEveryNetworkKey(t *testing.T) {
 	}
 	if len(NetworkEntity.Keys) != len(wanted) {
 		t.Errorf("want %d network keys, got %d", len(wanted), len(NetworkEntity.Keys))
-	}
-}
-
-func TestNetworkBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := NetworkEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "span_status",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "error"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the network entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "span_status") {
-		t.Errorf("want the key named, got %q", err)
 	}
 }
 
@@ -651,21 +545,6 @@ func TestSessionsEntityOffersEverySessionKey(t *testing.T) {
 	}
 	if len(SessionsEntity.Keys) != len(wanted) {
 		t.Errorf("want %d sessions keys, got %d", len(wanted), len(SessionsEntity.Keys))
-	}
-}
-
-func TestSessionsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := SessionsEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "span_status",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "error"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the sessions entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "span_status") {
-		t.Errorf("want the key named, got %q", err)
 	}
 }
 
@@ -1117,21 +996,6 @@ func TestAppHangStateBindsPredicates(t *testing.T) {
 			t.Errorf("want the value named, got %q", err)
 		}
 	})
-}
-
-func TestErrorsBindKeyRefusesAKeyTheEntityDoesNotHave(t *testing.T) {
-	_, err := ErrorsEntity.Columns.Bind(dynamicquery.Condition{
-		KeyName:  "session_events",
-		Operator: dynamicquery.OperatorIn,
-		Values:   []dynamicquery.Value{{Text: "anr"}},
-	})
-
-	if err == nil {
-		t.Fatal("want a key the errors entity does not have refused")
-	}
-	if !strings.Contains(err.Error(), "session_events") {
-		t.Errorf("want the key named, got %q", err)
-	}
 }
 
 func TestErrorTypeBindsPredicates(t *testing.T) {

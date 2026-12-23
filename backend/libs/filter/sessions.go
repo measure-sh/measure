@@ -47,7 +47,7 @@ var sessionsKeys = []Key{
 
 var sessionsAppFiltersValues = dynamicquery.ValueSource{
 	Table:       "app_filters",
-	Columns:     appFiltersColumns,
+	Columns:     dynamicquery.AppFiltersColumns,
 	RecencyExpr: "max(end_of_month)",
 }
 
