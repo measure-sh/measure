@@ -40,7 +40,7 @@ func TestCustomKeyMapping(t *testing.T) {
 				t.Error("want a description for the picker to draw")
 			}
 			if key.KeyGroup != KeyGroupCustom {
-				t.Errorf("want the Custom group, got %q", key.KeyGroup)
+				t.Errorf("want the Custom Attributes group, got %q", key.KeyGroup)
 			}
 			if key.ValueType != test.valueType {
 				t.Errorf("want value type %q, got %q", test.valueType, key.ValueType)
@@ -76,7 +76,7 @@ func TestCustomKeyMapping(t *testing.T) {
 
 func TestCustomKeyGroupIsInTheOrderTheFilterBarShows(t *testing.T) {
 	if !slices.Contains(keyGroupOrder, KeyGroupCustom) {
-		t.Error("want the Custom group in keyGroupOrder")
+		t.Error("want the Custom Attributes group in keyGroupOrder")
 	}
 }
 

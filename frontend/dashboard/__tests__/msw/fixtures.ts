@@ -1654,7 +1654,7 @@ export function makeBugReportsFilterKeysFixture(
       "Location",
       "User",
       "Session",
-      "Custom",
+      "Custom Attributes",
     ],
     ...overrides,
   };

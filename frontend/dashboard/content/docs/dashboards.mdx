@@ -243,7 +243,7 @@ A field is a value on each row, such as `version_name` or `duration`. The spec u
 * **count distinct**: as the field of `count_distinct`
 * **control**: in `controls`
 
-Custom fields are attributes your app sets on events, spans and bug reports. They're named `custom.<name>`, such as `custom.plan`. They support the operators for their type, as well as `is_set` and `is_not_set`. Where they can be used depends on their type:
+Custom fields are the custom attributes your app sets on events, spans and bug reports. They're named `custom.<name>`, such as `custom.plan`. They support the operators for their type, as well as `is_set` and `is_not_set`. Where they can be used depends on their type:
 
 * string and boolean: breakdown, count distinct, control
 * int64 and float64: breakdown, calculate, count distinct
@@ -274,7 +274,7 @@ All events, with the fields of each event.
 | `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
 | `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
 | `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
-| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+| `custom.<name>` | A custom attribute your app sets. See the uses for each type above. | Depends on the type |
 
 ### `errors`
 
@@ -308,7 +308,7 @@ Crashes, ANRs, handled and unhandled errors, and app hangs.
 | `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
 | `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
 | `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
-| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+| `custom.<name>` | A custom attribute your app sets. See the uses for each type above. | Depends on the type |
 
 ### `http`
 
@@ -380,7 +380,7 @@ The spans traced by the app.
 | `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
 | `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
 | `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
-| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+| `custom.<name>` | A custom attribute your app sets. See the uses for each type above. | Depends on the type |
 
 ### `custom_events`
 
@@ -409,7 +409,7 @@ The [custom events](/docs/custom-events) tracked by the app.
 | `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
 | `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
 | `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
-| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+| `custom.<name>` | A custom attribute your app sets. See the uses for each type above. | Depends on the type |
 
 ### `screen_views`
 
@@ -438,7 +438,7 @@ The [screen views](/docs/api-reference#track-a-screen-view) tracked by the app.
 | `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
 | `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
 | `device_is_foldable` | Whether the device is foldable. | breakdown, count distinct, control |
-| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+| `custom.<name>` | A custom attribute your app sets. See the uses for each type above. | Depends on the type |
 
 ### `app_launches`
 
@@ -532,7 +532,7 @@ The bug reports sent by app users.
 | `country` | The country the device was in, as a country code. | breakdown, count distinct, control |
 | `device_low_power_mode` | Whether the device was in low power mode. | breakdown, count distinct, control |
 | `device_thermal_throttling` | Whether the device limited its performance because of heat. | breakdown, count distinct, control |
-| `custom.<name>` | An attribute your app sets. See the uses for each type above. | Depends on the type |
+| `custom.<name>` | A custom attribute your app sets. See the uses for each type above. | Depends on the type |
 
 ### `cpu_usage`
 

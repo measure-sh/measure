@@ -254,11 +254,10 @@ function detailRows(eventType: string, eventDetails: any): [string, unknown][] {
     ) {
       return;
     }
-    if (
-      key === "user_defined_attribute" &&
-      typeof value === "object" &&
-      Object.keys(record).length === 0
-    ) {
+    if (key === "user_defined_attribute") {
+      if (Object.keys(record).length > 0) {
+        rows.push(["custom attributes", value]);
+      }
       return;
     }
     if (typeof value === "object") {

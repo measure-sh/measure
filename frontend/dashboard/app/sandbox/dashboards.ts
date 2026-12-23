@@ -489,7 +489,7 @@ const SANDBOX_FIELDS: Record<string, SandboxField> = {
     calculate: true,
     count_distinct: true,
     control: false,
-    group: "Custom",
+    group: "Custom Attributes",
     collections: ["custom_events"],
   },
   usage: measured("Memory usage", "The memory used by the app.", "kibibytes", [

@@ -407,10 +407,10 @@ func TestDashboardTileQueriesAndFields(t *testing.T) {
 		if _, ok := byName["event_name"]; ok || truncated {
 			t.Errorf("fields = %v, truncated = %v; want shared fields only and no truncation", fields, truncated)
 		}
-		if field := byName["custom.plan"]; !field.Breakdown || !field.Control || field.Group != "Custom" {
-			t.Errorf("custom.plan = %+v; want Custom group, breakdown and control enabled", field)
+		if field := byName["custom.plan"]; !field.Breakdown || !field.Control || field.Group != "Custom Attributes" {
+			t.Errorf("custom.plan = %+v; want Custom Attributes group, breakdown and control enabled", field)
 		}
-		if groups := DashboardTileFieldGroups(fields); groups[len(groups)-1] != "Custom" {
+		if groups := DashboardTileFieldGroups(fields); groups[len(groups)-1] != "Custom Attributes" {
 			t.Errorf("field groups = %v, want Custom last", groups)
 		}
 

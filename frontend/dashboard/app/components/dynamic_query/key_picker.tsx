@@ -13,8 +13,8 @@ import { namedKey } from "./keys";
 import { PickerPopover } from "./picker_popover";
 import type { FieldSource } from "./value_picker";
 
-// The group containing the app's user-defined attribute keys.
-const customKeyGroup = "Custom";
+// The group containing the app's custom attribute keys.
+const customKeyGroup = "Custom Attributes";
 
 const noKeyNames: string[] = [];
 

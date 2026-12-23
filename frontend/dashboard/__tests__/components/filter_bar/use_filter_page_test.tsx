@@ -556,7 +556,7 @@ describe("useFilterPage", () => {
         ...mappingTypeKey,
         name: "custom.plan",
         label: "plan",
-        key_group: "Custom",
+        key_group: "Custom Attributes",
       };
       mockUseFilterKeysQuery.mockImplementation(
         (_appId: string | undefined, _entity: string, keyNames: string[]) => ({
@@ -564,7 +564,7 @@ describe("useFilterPage", () => {
             keys: keyNames.includes("custom.plan")
               ? [mappingTypeKey, customPlanKey]
               : [mappingTypeKey],
-            key_groups: ["Build", "Custom"],
+            key_groups: ["Build", "Custom Attributes"],
           },
           isPending: false,
           isError: false,

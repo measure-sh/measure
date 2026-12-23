@@ -358,7 +358,7 @@ const KEY_GROUP_ORDER = [
   "Device",
   "Network",
   "Location",
-  "Custom",
+  "Custom Attributes",
   "App Hang",
 ];
 

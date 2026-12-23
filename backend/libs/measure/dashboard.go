@@ -2232,7 +2232,7 @@ func dashboardCheckpointField(name, checkpointName string) dashboardCollectionFi
 func dashboardCustomField(attribute dynamicquery.Field) dashboardCollectionField {
 	rawName := strings.TrimPrefix(attribute.Name, dynamicquery.CustomKeyPrefix)
 	text := fmt.Sprintf("if(mapContains(user_defined_attribute, '%[1]s'), tupleElement(user_defined_attribute['%[1]s'], 2), null)", rawName)
-	field := dashboardCollectionField{Field: attribute, Label: rawName, Group: "Custom", Breakdown: true, Expr: text}
+	field := dashboardCollectionField{Field: attribute, Label: rawName, Group: "Custom Attributes", Breakdown: true, Expr: text}
 	switch attribute.ValueType {
 	case dynamicquery.ValueTypeInt64:
 		field.Expr = "toInt64OrNull(" + text + ")"

@@ -4111,16 +4111,16 @@ func TestMCPGetFilterKeys(t *testing.T) {
 		for _, key := range result.Keys {
 			if key.Name == "custom.plan" {
 				found = true
-				if key.Label != "plan" || key.KeyGroup != "Custom" {
-					t.Errorf("want the label unprefixed under the Custom group, got %+v", key)
+				if key.Label != "plan" || key.KeyGroup != "Custom Attributes" {
+					t.Errorf("want the label unprefixed under the Custom Attributes group, got %+v", key)
 				}
 			}
 		}
 		if !found {
 			t.Error("want the seeded attribute listed as custom.plan")
 		}
-		if !slices.Contains(result.KeyGroups, "Custom") {
-			t.Errorf("want the Custom group listed, got %v", result.KeyGroups)
+		if !slices.Contains(result.KeyGroups, "Custom Attributes") {
+			t.Errorf("want the Custom Attributes group listed, got %v", result.KeyGroups)
 		}
 		if result.CustomKeysTruncated {
 			t.Error("want the listing complete for one attribute")
@@ -4162,7 +4162,7 @@ func TestMCPGetFilterKeys(t *testing.T) {
 		customNames := []string{}
 		fixedCount := 0
 		for _, key := range result.Keys {
-			if key.KeyGroup == "Custom" {
+			if key.KeyGroup == "Custom Attributes" {
 				customNames = append(customNames, key.Name)
 			} else {
 				fixedCount++
