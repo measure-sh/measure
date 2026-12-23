@@ -195,7 +195,7 @@ func TestGetDevicesSpansReadsOneSpanName(t *testing.T) {
 	seed := func(count int, spanName, model string, duration time.Duration) {
 		th.SeedSpanRows(f.ctx, t, f.teamID.String(), f.appID.String(), count, testinfra.SpanRow{
 			SpanName: spanName, StartTime: base, Duration: duration,
-			DeviceManufacturer: "Google", DeviceModel: model,
+			DeviceManufacturer: "Google", DeviceModel: model, DeviceName: "codename " + model,
 		})
 	}
 	seed(4, "checkout", "Pixel 8", 100*time.Millisecond)
@@ -214,7 +214,7 @@ func TestGetDevicesSpansReadsOneSpanName(t *testing.T) {
 		t.Errorf("Pixel 6 = %#v, want 4 spans with p95 900", rows[0])
 	}
 
-	flt = f.devicesFilter(t, base.Add(-time.Hour), base.Add(time.Hour), "device_model:in:\"Pixel 8\"")
+	flt = f.devicesFilter(t, base.Add(-time.Hour), base.Add(time.Hour), "device_name:in:\"codename Pixel 8\"")
 	rows, _, _, err = f.app.GetDevicesSpans(f.ctx, deps.RchPool, flt, DevicesPage{}, "checkout")
 	if err != nil {
 		t.Fatal(err)

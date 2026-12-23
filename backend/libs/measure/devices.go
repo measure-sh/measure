@@ -324,7 +324,7 @@ func (a App) GetDevicesSpans(ctx context.Context, rch driver.Conn, flt *filter.F
 	stmt := sqlf.From("span_metrics").
 		Select("device_manufacturer").
 		Select("device_model").
-		Select("topK(1)(device_name)[1] AS device_name").
+		Select("topK(1)(device_name)[1] AS top_device_name").
 		Select("[quantileMerge(0.50)(p50), quantileMerge(0.90)(p90), quantileMerge(0.95)(p95)] AS quantiles").
 		Select("uniq(span_id) AS span_count").
 		Where("team_id = toUUID(?)", a.TeamId).
