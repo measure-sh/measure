@@ -1,15 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, ReactNode, useMemo, useState } from "react";
 import { PostCard, TagChip, type BlogPostSummary } from "./post_card";
 
 interface PostsListProps {
   posts: BlogPostSummary[];
   tags: { tag: string; count: number }[];
+  /** Full-width block shown after the first two rows of posts while unfiltered. */
+  midList?: ReactNode;
 }
 
+const POSTS_BEFORE_MID_LIST = 4;
+
 /** Blog index list with a client-side title and tag filter. */
-export default function PostsList({ posts, tags }: PostsListProps) {
+export default function PostsList({ posts, tags, midList }: PostsListProps) {
   const [query, setQuery] = useState("");
 
   const visible = useMemo(() => {
@@ -47,8 +51,15 @@ export default function PostsList({ posts, tags }: PostsListProps) {
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {visible.map((post) => (
-            <PostCard key={post.slug} post={post} />
+          {visible.map((post, index) => (
+            <Fragment key={post.slug}>
+              <PostCard post={post} />
+              {query.trim() === "" &&
+                index ===
+                  Math.min(visible.length, POSTS_BEFORE_MID_LIST) - 1 && (
+                  <div className="md:col-span-2">{midList}</div>
+                )}
+            </Fragment>
           ))}
         </div>
       )}
