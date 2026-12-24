@@ -1,6 +1,6 @@
 import { DateTime } from "luxon";
 import type { FilterKey, FilterValue } from "../api/filter_types";
-import type { App, MemoryError, Profile } from "../api/api_calls";
+import type { App, MemoryError, Profile, SpanName } from "../api/api_calls";
 import { SANDBOX_TEAM_ID } from "../utils/sandbox";
 import { errorGroupPath, errorGroupTitle } from "../utils/error_utils";
 import { androidNativeScenario } from "./platforms/android";
@@ -712,6 +712,7 @@ export type AppBundle = {
   traces: Map<string, TraceDetail>;
   spanRows: SpanListRow[];
   rootSpanNames: string[];
+  spanNames: SpanName[];
   httpSamples: HttpSample[];
   networkEndpoints: Map<string, NetworkEndpointStats>;
   releases: Release[];
@@ -3297,30 +3298,37 @@ function buildAppBundle(scenario: PlatformScenario, now: DateTime): AppBundle {
 
   const allTraces = built.flatMap((s) => s.traces);
   const traces = new Map(allTraces.map((t) => [t.trace_id, t]));
-  const spanRows: SpanListRow[] = allTraces.map((t) => {
-    const root = t.spans.find((sp) => sp.parent_id === "")!;
+  const spanRows: SpanListRow[] = allTraces.flatMap((t) => {
     const versionMatch = t.app_version.match(/^(.*)\(([^)]+)\)$/);
     const osMatch = t.os_version.match(/^(\S+) (.*)$/);
-    return {
+    return t.spans.map((span) => ({
       app_id: app.id,
-      span_name: root.span_name,
-      span_id: root.span_id,
+      span_name: span.span_name,
+      span_id: span.span_id,
       trace_id: t.trace_id,
-      status: root.status,
-      start_time: t.start_time,
-      end_time: t.end_time,
-      duration: t.duration,
+      status: span.status,
+      start_time: span.start_time,
+      end_time: span.end_time,
+      duration: span.duration,
       app_version: versionMatch?.[1] ?? t.app_version,
       app_build: versionMatch?.[2] ?? "",
       os_name: app.os,
       os_version: osMatch?.[2] ?? t.os_version,
       device_manufacturer: t.device_manufacturer,
       device_model: t.device_model,
-    };
+    }));
   });
+  const allSpans = allTraces.flatMap((t) => t.spans);
   const rootSpanNames = Array.from(
-    new Set(spanRows.map((r) => r.span_name)),
+    new Set(allSpans.filter((s) => s.parent_id === "").map((s) => s.span_name)),
   ).sort();
+  const childSpanNames = Array.from(new Set(allSpans.map((s) => s.span_name)))
+    .filter((name) => !rootSpanNames.includes(name))
+    .sort();
+  const spanNames: SpanName[] = [
+    ...rootSpanNames.map((name) => ({ span_name: name, is_root: true })),
+    ...childSpanNames.map((name) => ({ span_name: name, is_root: false })),
+  ];
 
   const specByKey = new Map(scenario.http.map((spec) => [spec.key, spec]));
   const httpSamples: HttpSample[] = built.flatMap((s) =>
@@ -3593,6 +3601,7 @@ function buildAppBundle(scenario: PlatformScenario, now: DateTime): AppBundle {
     traces,
     spanRows,
     rootSpanNames,
+    spanNames,
     httpSamples,
     networkEndpoints,
     releases,

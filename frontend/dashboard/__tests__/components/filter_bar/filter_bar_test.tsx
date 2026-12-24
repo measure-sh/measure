@@ -38,18 +38,21 @@ jest.mock("@/app/components/dropdown_select", () => ({
   DropdownSelectType: { SingleString: "SingleString" },
   default: ({ items, initialSelected, onChangeSelected }: any) => (
     <div data-testid="span-select" data-selected={initialSelected}>
-      {items.map((item: string) => (
+      {items.map((item: any) => (
         <button
-          key={item}
-          data-testid={`pick-span-${item}`}
-          onClick={() => onChangeSelected(item)}
+          key={item.value}
+          data-testid={`pick-span-${item.value}`}
+          onClick={() => onChangeSelected(item.value)}
         >
-          {item}
+          {item.label}
         </button>
       ))}
     </div>
   ),
 }));
+
+const spanNamesOf = (...names: string[]) =>
+  names.map((name) => ({ span_name: name, is_root: true }));
 
 jest.mock("@/app/components/filter_bar/app_select", () => ({
   __esModule: true,
@@ -300,7 +303,7 @@ const settled: FilterSelection = {
   app: apps[0],
   date: last6Hours,
   filterExpr: null,
-  rootSpanName: null,
+  spanName: null,
   discarded: false,
 };
 
@@ -319,10 +322,7 @@ function applyChange(
         : toDateSelection(change.dateRange)!,
     filterExpr:
       change.filterExpr === undefined ? value.filterExpr : change.filterExpr,
-    rootSpanName:
-      change.rootSpanName === undefined
-        ? value.rootSpanName
-        : change.rootSpanName,
+    spanName: change.spanName === undefined ? value.spanName : change.spanName,
     discarded: false,
   };
 }
@@ -655,8 +655,8 @@ describe("FilterBar", () => {
 
     it("draws the span selector on the value's name", async () => {
       await renderBar(
-        { rootSpanName: "startup" },
-        { spanNames: ["checkout", "startup"] },
+        { spanName: "startup" },
+        { spanNames: spanNamesOf("checkout", "startup") },
       );
 
       expect(screen.getByTestId("span-select")).toHaveAttribute(
@@ -695,7 +695,7 @@ describe("FilterBar", () => {
       expect(lastChange(onChange)).toEqual({
         appId: "app-2",
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       });
       expect(screen.getByTestId("filter-text")).toHaveValue("");
     });
@@ -733,15 +733,15 @@ describe("FilterBar", () => {
 
     it("sends a span name only when it differs from the value's", async () => {
       const { onChange } = await renderBar(
-        { rootSpanName: "checkout" },
-        { spanNames: ["checkout", "startup"] },
+        { spanName: "checkout" },
+        { spanNames: spanNamesOf("checkout", "startup") },
       );
 
       await click(screen.getByTestId("pick-span-checkout"));
       expect(onChange).not.toHaveBeenCalled();
 
       await click(screen.getByTestId("pick-span-startup"));
-      expect(lastChange(onChange)).toEqual({ rootSpanName: "startup" });
+      expect(lastChange(onChange)).toEqual({ spanName: "startup" });
     });
 
     it("sends the filter without a removed condition, and null for the last", async () => {
@@ -1167,12 +1167,12 @@ describe("FilterBar", () => {
 
     it("is dropped when the span changes from outside", async () => {
       const { onChange, setValue } = await renderBar(
-        { rootSpanName: "span.first" },
-        { spanNames: ["span.first", "span.second"] },
+        { spanName: "span.first" },
+        { spanNames: spanNamesOf("span.first", "span.second") },
       );
 
       await pickFromKeyList(wholeFilterPicker(), "pick-key-mapping_type");
-      await setValue({ rootSpanName: "span.second" });
+      await setValue({ spanName: "span.second" });
 
       expect(onChange).not.toHaveBeenCalled();
       expect(screen.queryByLabelText("Remove condition")).toBeNull();
@@ -1203,7 +1203,7 @@ describe("FilterBar", () => {
       expect(lastChange(onChange)).toEqual({
         appId: "app-2",
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       });
       expect(screen.queryByLabelText("Remove condition")).toBeNull();
     });
@@ -1321,12 +1321,12 @@ describe("FilterBar", () => {
 
     it("keeps a pending row while the span names arrive", async () => {
       const { setValue } = await renderBar(
-        { rootSpanName: null },
+        { spanName: null },
         { spanNames: null },
       );
 
       await pickFromKeyList(wholeFilterPicker(), "pick-key-mapping_type");
-      await setValue({ rootSpanName: "span.first" });
+      await setValue({ spanName: "span.first" });
 
       expect(screen.getByText("<values>")).toBeInTheDocument();
     });

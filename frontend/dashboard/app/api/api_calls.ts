@@ -803,19 +803,30 @@ export const fetchAppsFromServer = async (teamId: string): Promise<App[]> => {
   }
 };
 
-export const fetchRootSpanNamesFromServer = async (
+export type SpanType = "all" | "root";
+
+export type SpanName = {
+  span_name: string;
+  is_root: boolean;
+};
+
+export const fetchSpanNamesFromServer = async (
   selectedApp: App,
-): Promise<string[] | null> => {
-  const failsWith = "Failed to fetch root span names";
-  const data = await request(`/api/apps/${selectedApp.id}/spans/roots/names`, {
-    failsWith,
-  });
+  spanType: SpanType,
+): Promise<SpanName[]> => {
+  const failsWith = "Failed to fetch span names";
+  const data = await request(
+    `/api/apps/${selectedApp.id}/spans/names?span_type=${spanType}`,
+    {
+      failsWith,
+    },
+  );
 
   if (data === null) {
     throw new RequestError(failsWith);
   }
 
-  return (data.results as string[] | null) ?? null;
+  return data.results as SpanName[];
 };
 
 export const fetchTraceFromServer = async (appId: string, traceId: string) => {

@@ -3,7 +3,7 @@
  *
  * Overview: FilterBar-driven spans list with 4 columns (Trace, Start Time,
  * Duration, Status), a span metrics plot with quantile selector, and a
- * root span ("Trace Name") selector the FilterBar owns and whose resolved
+ * span name selector the FilterBar owns and whose resolved
  * choice the span queries require.
  *
  * Detail: single trace with pills (User ID, Start Time, Duration,
@@ -131,8 +131,8 @@ jest.mock("@/app/stores/provider", () => {
 
 const appId = makeAppFixture().id;
 
-// What the default root span names handler serves, in order.
-const firstRootSpanName = "checkout_full_display";
+// What the default span names handler serves, in order.
+const firstSpanName = "checkout_full_display";
 
 beforeEach(() => {
   filtersStore = createFiltersStore();
@@ -200,7 +200,7 @@ describe("Traces Overview (MSW integration)", () => {
 
       expect(sent).toHaveLength(1);
       expect(sent[0].pathname).toBe(`/api/apps/${appId}/spans`);
-      expect(sent[0].searchParams.get("span_name")).toBe(firstRootSpanName);
+      expect(sent[0].searchParams.get("span_name")).toBe(firstSpanName);
       const from = sent[0].searchParams.get("from")!;
       const to = sent[0].searchParams.get("to")!;
       expect(from).toMatch(/Z$/);
@@ -224,7 +224,7 @@ describe("Traces Overview (MSW integration)", () => {
       await waitForSpans();
 
       await waitFor(() => expect(plotUrls.length).toBeGreaterThan(0));
-      expect(plotUrls[0].searchParams.get("span_name")).toBe(firstRootSpanName);
+      expect(plotUrls[0].searchParams.get("span_name")).toBe(firstSpanName);
       expect(plotUrls[0].searchParams.get("plot_time_group")).toBeTruthy();
       expect(plotUrls[0].searchParams.has("filter_expr")).toBe(false);
     });
@@ -239,11 +239,11 @@ describe("Traces Overview (MSW integration)", () => {
       expect(written.get("sd")).toBeNull();
       expect(written.get("ed")).toBeNull();
       expect(written.get("po")).toBeNull();
-      expect(written.get("r")).toBe(firstRootSpanName);
+      expect(written.get("r")).toBe(firstSpanName);
     });
   });
 
-  describe("root span selection", () => {
+  describe("span selection", () => {
     it("restores the name a link asked for when its app matches", async () => {
       mockRouter.setUrl(`po=0&a=${appId}&r=api_fetch_payments`);
       const sent = recordSpansRequests();
@@ -258,8 +258,12 @@ describe("Traces Overview (MSW integration)", () => {
       renderPage();
       await waitForSpans();
 
-      fireEvent.click(screen.getByRole("button", { name: firstRootSpanName }));
+      fireEvent.click(screen.getByRole("button", { name: firstSpanName }));
       const list = within(await screen.findByRole("dialog"));
+      const optionFor = (name: string) =>
+        within(list.getByText(name).closest("[cmdk-item]") as HTMLElement);
+      expect(optionFor(firstSpanName).getByText("root")).toBeTruthy();
+      expect(optionFor("api_fetch_payments").getByText("child")).toBeTruthy();
       await act(async () => {
         fireEvent.click(list.getByText("api_fetch_payments"));
       });
@@ -280,7 +284,7 @@ describe("Traces Overview (MSW integration)", () => {
       renderPage();
       await waitForSpans();
 
-      expect(sent[0].searchParams.get("span_name")).toBe(firstRootSpanName);
+      expect(sent[0].searchParams.get("span_name")).toBe(firstSpanName);
     });
 
     it("falls back to the first name when the link names an unknown span", async () => {
@@ -289,13 +293,13 @@ describe("Traces Overview (MSW integration)", () => {
       renderPage();
       await waitForSpans();
 
-      expect(sent[0].searchParams.get("span_name")).toBe(firstRootSpanName);
+      expect(sent[0].searchParams.get("span_name")).toBe(firstSpanName);
     });
 
     it("says there is no data when the app never reported a trace", async () => {
       server.use(
-        http.get("*/api/apps/:appId/spans/roots/names", () => {
-          return HttpResponse.json({ results: null });
+        http.get("*/api/apps/:appId/spans/names", () => {
+          return HttpResponse.json({ results: [] });
         }),
       );
       renderPage();
@@ -406,9 +410,9 @@ describe("Traces Overview (MSW integration)", () => {
       expect(await screen.findByText(/Error fetching plot/)).toBeTruthy();
     });
 
-    it("says so when the root span names cannot be fetched", async () => {
+    it("says so when the span names cannot be fetched", async () => {
       server.use(
-        http.get("*/api/apps/:appId/spans/roots/names", () => {
+        http.get("*/api/apps/:appId/spans/names", () => {
           return new HttpResponse(null, { status: 500 });
         }),
       );

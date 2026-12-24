@@ -30,7 +30,7 @@ const pendingQueryState = () => ({
 
 const mockUseAppsQuery = jest.fn();
 const mockUseFilterKeysQuery = jest.fn();
-const mockUseRootSpanNamesQuery = jest.fn();
+const mockUseSpanNamesQuery = jest.fn();
 const mockUseSpansQuery = jest.fn(
   (_filter: any, _spanName: string | null, _offset: number) =>
     pendingQueryState(),
@@ -48,7 +48,7 @@ jest.mock("@/app/query/hooks", () => ({
     entity: string,
     keyNames: string[],
   ) => mockUseFilterKeysQuery(appId, entity, keyNames),
-  useRootSpanNamesQuery: (app: unknown) => mockUseRootSpanNamesQuery(app),
+  useSpanNamesQuery: (app: unknown) => mockUseSpanNamesQuery(app),
   useSpansQuery: (filter: any, spanName: string | null, offset: number) =>
     mockUseSpansQuery(filter, spanName, offset),
   useSpanMetricsPlotQuery: (filter: any, spanName: string | null) =>
@@ -66,14 +66,14 @@ jest.mock("@/app/components/filter_bar/filter_bar", () => ({
         {props.value?.filterExpr ?? "none"}
       </span>
       <span data-testid="filter-bar-name">
-        {props.value?.rootSpanName ?? "none"}
+        {props.value?.spanName ?? "none"}
       </span>
       <span data-testid="filter-bar-span-names">
         {props.spanNames === undefined
           ? "hidden"
           : props.spanNames === null
             ? "loading"
-            : props.spanNames.join(",")}
+            : props.spanNames.map((name: any) => name.span_name).join(",")}
       </span>
       <button
         data-testid="filter-bar-apply"
@@ -83,7 +83,7 @@ jest.mock("@/app/components/filter_bar/filter_bar", () => ({
       </button>
       <button
         data-testid="filter-bar-pick-name"
-        onClick={() => props.onChange({ rootSpanName: "span.second" })}
+        onClick={() => props.onChange({ spanName: "span.second" })}
       >
         pick name
       </button>
@@ -187,9 +187,9 @@ function spansLoaded(data: any = mockSpanData) {
   });
 }
 
-function namesLoaded(names: string[] | null) {
-  mockUseRootSpanNamesQuery.mockReturnValue({
-    data: names,
+function namesLoaded(...names: string[]) {
+  mockUseSpanNamesQuery.mockReturnValue({
+    data: names.map((name) => ({ span_name: name, is_root: true })),
     isSuccess: true,
     isError: false,
   });
@@ -213,7 +213,7 @@ describe("TracesOverview page", () => {
       isError: false,
       isPlaceholderData: false,
     });
-    namesLoaded(["span.first", "span.second"]);
+    namesLoaded("span.first", "span.second");
     mockUseSpansQuery.mockReset();
     mockUseSpansQuery.mockReturnValue(pendingQueryState());
     mockUseSpanMetricsPlotQuery.mockReset();
@@ -423,7 +423,7 @@ describe("TracesOverview page", () => {
 
   describe("a filter it could not settle", () => {
     it("says there is no data for an app that never reported a trace, and still writes the URL", () => {
-      namesLoaded(null);
+      namesLoaded();
       mockRouter.setUrl("?po=10&a=app-1");
       spansLoaded();
       renderPage();
@@ -465,7 +465,7 @@ describe("TracesOverview page", () => {
     });
 
     it("says so when the trace names cannot be fetched", () => {
-      mockUseRootSpanNamesQuery.mockReturnValue({
+      mockUseSpanNamesQuery.mockReturnValue({
         data: undefined,
         isSuccess: false,
         isError: true,

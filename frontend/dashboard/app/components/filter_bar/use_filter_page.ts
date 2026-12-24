@@ -1,6 +1,6 @@
 "use client";
 
-import type { App } from "@/app/api/api_calls";
+import type { App, SpanName } from "@/app/api/api_calls";
 import type { FilterKey } from "@/app/api/filter_types";
 import {
   DateRange,
@@ -26,7 +26,7 @@ import {
   paginationOffsetUrlKey,
   useAppsQuery,
   useFilterKeysQuery,
-  useRootSpanNamesQuery,
+  useSpanNamesQuery,
 } from "@/app/query/hooks";
 import { urlFiltersKeyMap } from "@/app/stores/filters_store";
 import { useFiltersStore } from "@/app/stores/provider";
@@ -42,12 +42,13 @@ const {
   dateRange: dateRangeUrlKey,
   startDate: startDateUrlKey,
   endDate: endDateUrlKey,
-  rootSpanName: rootSpanNameUrlKey,
+  spanName: spanNameUrlKey,
 } = urlFiltersKeyMap;
 
 const noApps: App[] = [];
 const noKeys: FilterKey[] = [];
 const noKeyGroups: string[] = [];
+const noSpanNames: SpanName[] = [];
 
 type UrlEntry = [key: string, value: string | null];
 
@@ -65,15 +66,15 @@ function dateUrlEntries(range: UncheckedDateRange): UrlEntry[] {
 
 function valueUrlEntries(
   value: FilterSelection,
-  rootSpan: boolean,
+  hasSpanName: boolean,
 ): UrlEntry[] {
   const entries: UrlEntry[] = [
     [appIdUrlKey, value.app.id],
     ...dateUrlEntries(value.date),
     [filterExprUrlKey, value.filterExpr],
   ];
-  if (rootSpan) {
-    entries.push([rootSpanNameUrlKey, value.rootSpanName]);
+  if (hasSpanName) {
+    entries.push([spanNameUrlKey, value.spanName]);
   }
   return entries;
 }
@@ -82,10 +83,10 @@ function valueUrlEntries(
 function urlHolds(
   params: { get: (key: string) => string | null },
   value: FilterSelection,
-  rootSpan: boolean,
+  hasSpanName: boolean,
 ): boolean {
   const custom = value.date.dateRange === DateRange.Custom;
-  return valueUrlEntries(value, rootSpan).every(
+  return valueUrlEntries(value, hasSpanName).every(
     ([key, expected]) =>
       (!custom && (key === startDateUrlKey || key === endDateUrlKey)) ||
       params.get(key) === expected,
@@ -115,14 +116,14 @@ export function useFilterPage({
   teamId,
   entity,
   paginationLimit,
-  rootSpan = false,
+  hasSpanName = false,
   appId: fixedAppId,
   onboarding = true,
 }: {
   teamId: string;
   entity: string;
   paginationLimit?: number;
-  rootSpan?: boolean;
+  hasSpanName?: boolean;
   // Fixes the app. The URL app id is overwritten with it.
   appId?: string;
   // Whether the page offers the integration wizard to a team with no apps and
@@ -149,9 +150,9 @@ export function useFilterPage({
         endDate: searchParams.get(endDateUrlKey),
       },
       filterExpr: searchParams.get(filterExprUrlKey),
-      rootSpanName: rootSpan ? searchParams.get(rootSpanNameUrlKey) : null,
+      spanName: hasSpanName ? searchParams.get(spanNameUrlKey) : null,
     }),
-    [search, rootSpan, fixedAppId],
+    [search, hasSpanName, fixedAppId],
   );
 
   const appsQuery = useAppsQuery(teamId, url.appId ?? rememberedAppId);
@@ -172,7 +173,7 @@ export function useFilterPage({
     entity,
     urlCustomKeyNames,
   );
-  const spanNamesQuery = useRootSpanNamesQuery(rootSpan ? app : null);
+  const spanNamesQuery = useSpanNamesQuery(hasSpanName ? app : null, "all");
 
   const {
     status,
@@ -183,7 +184,7 @@ export function useFilterPage({
     url,
     apps: appsQuery,
     keys: keysQuery,
-    spanNames: rootSpan ? spanNamesQuery : null,
+    spanNames: hasSpanName ? spanNamesQuery : null,
     remembered: {
       appId: rememberedAppId,
       dateRange: {
@@ -213,10 +214,10 @@ export function useFilterPage({
             app: filters.app,
             date,
             filterExpr: filters.filterExpr,
-            rootSpanName: filters.rootSpanName,
+            spanName: filters.spanName,
             discarded,
           },
-    [filters?.app, date, filters?.filterExpr, filters?.rootSpanName, discarded],
+    [filters?.app, date, filters?.filterExpr, filters?.spanName, discarded],
   );
 
   useEffect(() => {
@@ -238,14 +239,14 @@ export function useFilterPage({
       return;
     }
     const live = new URLSearchParams(window.location.search);
-    if (live.toString() !== search || urlHolds(live, value, rootSpan)) {
+    if (live.toString() !== search || urlHolds(live, value, hasSpanName)) {
       return;
     }
     if (discarded) {
       toastNegative("Some filters were invalid, page reset to defaults");
     }
     writeUrl((params) => {
-      applyEntries(params, valueUrlEntries(value, rootSpan));
+      applyEntries(params, valueUrlEntries(value, hasSpanName));
       if (discarded && paginationLimit !== undefined) {
         params.set(paginationOffsetUrlKey, "0");
       }
@@ -255,7 +256,7 @@ export function useFilterPage({
   const filterParams: FilterParams | null =
     status.kind === "ready" &&
     value !== null &&
-    urlHolds(searchParams, value, rootSpan)
+    urlHolds(searchParams, value, hasSpanName)
       ? {
           appId: value.app.id,
           startDate: value.date.startDate,
@@ -281,8 +282,8 @@ export function useFilterPage({
       if (change.filterExpr !== undefined) {
         entries.push([filterExprUrlKey, change.filterExpr]);
       }
-      if (change.rootSpanName !== undefined) {
-        entries.push([rootSpanNameUrlKey, change.rootSpanName]);
+      if (change.spanName !== undefined) {
+        entries.push([spanNameUrlKey, change.spanName]);
       }
       if (paginationLimit !== undefined) {
         entries.push([paginationOffsetUrlKey, "0"]);
@@ -342,8 +343,8 @@ export function useFilterPage({
     customKeysTruncated: keysQuery.data?.custom_keys_truncated ?? false,
     keysUnavailable: keysQuery.isError,
     spanNames:
-      rootSpan && (spanNamesQuery.isSuccess || spanNamesQuery.isError)
-        ? (spanNamesQuery.data ?? [])
+      hasSpanName && (spanNamesQuery.isSuccess || spanNamesQuery.isError)
+        ? (spanNamesQuery.data ?? noSpanNames)
         : null,
     status,
     filterParams,

@@ -53,20 +53,13 @@ export default function TracesOverview(props: {
     teamId: params.teamId,
     entity: "spans",
     paginationLimit: PAGINATION_LIMIT,
-    rootSpan: true,
+    hasSpanName: true,
   });
   const readyValue = filterStatus.kind === "ready" ? value : null;
-  const rootSpanName = value?.rootSpanName ?? null;
+  const spanName = value?.spanName ?? null;
 
-  const spansQuery = useSpansQuery(
-    filterParams,
-    rootSpanName,
-    paginationOffset,
-  );
-  const spanMetricsPlotQuery = useSpanMetricsPlotQuery(
-    filterParams,
-    rootSpanName,
-  );
+  const spansQuery = useSpansQuery(filterParams, spanName, paginationOffset);
+  const spanMetricsPlotQuery = useSpanMetricsPlotQuery(filterParams, spanName);
 
   const filterExprIssues =
     filterExprIssuesIn(spansQuery.error) ??
@@ -105,7 +98,7 @@ export default function TracesOverview(props: {
 
       {filterStatus.kind === "loading" && <SkeletonListPage />}
 
-      {readyValue !== null && readyValue.rootSpanName === null && (
+      {readyValue !== null && readyValue.spanName === null && (
         <p className="text-lg font-display">
           No traces received for this app yet
         </p>
@@ -121,7 +114,7 @@ export default function TracesOverview(props: {
         )}
 
       {readyValue !== null &&
-        readyValue.rootSpanName !== null &&
+        readyValue.spanName !== null &&
         (status === "success" || status === "pending") && (
           <div className="flex flex-col items-center w-full">
             <SpanMetricsPlot

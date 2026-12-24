@@ -106,13 +106,15 @@ import {
   type JourneySelection,
   type MemoryUsagePlotPoint,
   type PinnedFunnelsResponse,
+  type SpanName,
+  type SpanType,
 } from "@/app/api/api_calls";
 import {
   App,
   fetchAppsFromServer,
   fetchFilterKeys,
   fetchFilterValues,
-  fetchRootSpanNamesFromServer,
+  fetchSpanNamesFromServer,
 } from "@/app/api/api_calls";
 import type { FilterKeysResponse } from "@/app/api/filter_types";
 import {
@@ -212,10 +214,13 @@ export function useFilterValuesQuery(
   });
 }
 
-export function useRootSpanNamesQuery(app: App | null | undefined) {
-  return useQuery<string[] | null>({
-    queryKey: ["rootSpanNames", app?.id] as const,
-    queryFn: () => fetchRootSpanNamesFromServer(app!),
+export function useSpanNamesQuery(
+  app: App | null | undefined,
+  spanType: SpanType,
+) {
+  return useQuery<SpanName[]>({
+    queryKey: ["spanNames", app?.id, spanType] as const,
+    queryFn: () => fetchSpanNamesFromServer(app!, spanType),
     enabled: !!app,
     ...BROWSER_CACHE,
   });

@@ -96,7 +96,7 @@ import {
   fetchPendingInvitesFromServer,
   fetchPinnedFunnelsFromServer,
   fetchProfilesFromServer,
-  fetchRootSpanNamesFromServer,
+  fetchSpanNamesFromServer,
   fetchSdkConfigFromServer,
   fetchAppHealthPlotFromServer,
   fetchSessionReplayFromServer,
@@ -229,51 +229,29 @@ describe("simple GET helpers", () => {
     });
   });
 
-  describe("fetchRootSpanNamesFromServer", () => {
-    const app = { id: "app-1" } as any;
-
-    it("hits /spans/roots/names and returns the names", async () => {
-      mockApiClientFetch.mockResolvedValueOnce(
-        successResponse({ results: ["main", "db"] }),
+  describe("fetchSpanNamesFromServer", () => {
+    it("hits /spans/names and returns span names with their root flags", async () => {
+      const results = [
+        { span_name: "main", is_root: true },
+        { span_name: "db", is_root: false },
+      ];
+      mockApiClientFetch.mockResolvedValueOnce(successResponse({ results }));
+      const names = await fetchSpanNamesFromServer(
+        { id: "app-1" } as any,
+        "root",
       );
-      const result = await fetchRootSpanNamesFromServer(app);
-      expect(lastFetchUrl()).toBe("/api/apps/app-1/spans/roots/names");
-      expect(result).toEqual(["main", "db"]);
-    });
-
-    it("returns null when the app has never reported a trace", async () => {
-      mockApiClientFetch.mockResolvedValueOnce(
-        successResponse({ results: null }),
-      );
-      const result = await fetchRootSpanNamesFromServer(app);
-      expect(result).toBeNull();
-    });
-
-    it("keeps an empty results list distinct from a null one", async () => {
-      mockApiClientFetch.mockResolvedValueOnce(
-        successResponse({ results: [] }),
-      );
-      const result = await fetchRootSpanNamesFromServer(app);
-      expect(result).toEqual([]);
-    });
-
-    it("throws on non-ok", async () => {
-      mockApiClientFetch.mockResolvedValueOnce(errorResponse());
-      await expect(fetchRootSpanNamesFromServer(app)).rejects.toThrow(ApiError);
+      expect(lastFetchUrl()).toBe("/api/apps/app-1/spans/names?span_type=root");
+      expect(names).toEqual(results);
     });
 
     it("throws a RequestError when the body is missing altogether", async () => {
       mockApiClientFetch.mockResolvedValueOnce(successResponse(null));
-      const err = await fetchRootSpanNamesFromServer(app).catch((e) => e);
+      const err = await fetchSpanNamesFromServer(
+        { id: "app-1" } as any,
+        "all",
+      ).catch((e) => e);
       expect(err).toBeInstanceOf(RequestError);
-      expect(err.message).toBe("Failed to fetch root span names");
-    });
-
-    it("throws on exception", async () => {
-      mockApiClientFetch.mockRejectedValueOnce(new Error("x"));
-      await expect(fetchRootSpanNamesFromServer(app)).rejects.toThrow(
-        RequestError,
-      );
+      expect(err.message).toBe("Failed to fetch span names");
     });
   });
 

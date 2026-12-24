@@ -286,7 +286,7 @@ Get device models ranked by app launch time.
 
 ### `get_devices_by_span_duration`
 
-Get device models ranked by root span duration.
+Get device models ranked by span duration.
 
 ### `get_devices_by_memory_usage`
 
@@ -316,17 +316,17 @@ Get builds for an app, ordered by most recent upload first.
 
 Get captured profiles for an app, newest first.
 
-### `get_root_span_names`
+### `get_span_names`
 
-Get all root span names for an app.
+Get an app's span names and indicate whether each name belongs to a root span. By default, returns all span names; can return only root span names.
 
 ### `get_span_instances`
 
-Get span instances for a root span name.
+Get instances of a root or child span.
 
 ### `get_span_metrics_over_time`
 
-Get p50/p90/p95/p99 duration metrics over time for a span name.
+Get p50/p90/p95/p99 duration metrics over time for a root or child span.
 
 ### `get_trace`
 

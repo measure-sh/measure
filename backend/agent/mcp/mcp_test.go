@@ -2917,7 +2917,7 @@ func TestMCPToolsList(t *testing.T) {
 		"get_bug_reports", "get_bug_reports_over_time", "get_bug_report",
 		"update_bug_report_status",
 		"get_builds", "get_profiles",
-		"get_root_span_names", "get_span_instances", "get_span_metrics_over_time",
+		"get_span_names", "get_span_instances", "get_span_metrics_over_time",
 		"get_trace", "get_alerts", "get_journey", "get_journey_nodes",
 		"get_journey_path_users", "get_journey_errors", "get_journey_traces",
 		"get_journey_network", "get_journey_sessions",
@@ -3546,7 +3546,7 @@ func TestMCPDevicesTools(t *testing.T) {
 		if got := list(t, "get_devices_by_launch_time", map[string]any{"percentile": "p50"}); got.Count != 1 {
 			t.Errorf("launches = %d, want 1", got.Count)
 		}
-		if got := list(t, "get_devices_by_span_duration", map[string]any{"root_span_name": "checkout"}); got.Count != 1 {
+		if got := list(t, "get_devices_by_span_duration", map[string]any{"span_name": "checkout"}); got.Count != 1 {
 			t.Errorf("spans = %d, want 1", got.Count)
 		}
 		if got := list(t, "get_devices_by_memory_usage", nil); got.SampleCount != 1 {
@@ -5585,7 +5585,7 @@ func TestMCPGetProfiles(t *testing.T) {
 	})
 }
 
-func TestMCPGetRootSpanNames(t *testing.T) {
+func TestMCPGetSpanNames(t *testing.T) {
 	ctx := context.Background()
 	setupToolTest := func(t *testing.T, email string) (uuid.UUID, string) {
 		cleanupAll(ctx, t)
@@ -5605,14 +5605,21 @@ func TestMCPGetRootSpanNames(t *testing.T) {
 		userID := uuid.New()
 		seedUser(ctx, t, userID.String(), "spans@mcp.test")
 		rawToken := seedMCPSession(ctx, t, userID.String(), "c1", time.Now().Add(time.Hour))
-		resp := callMCPTool(t, rawToken, "get_root_span_names", nil)
+		resp := callMCPTool(t, rawToken, "get_span_names", nil)
 		if !isToolError(resp) {
 			t.Error("want tool error for missing app_id")
 		}
 	})
+	t.Run("invalid span_type", func(t *testing.T) {
+		appID, rawToken := setupToolTest(t, "spans3@mcp.test")
+		resp := callMCPTool(t, rawToken, "get_span_names", map[string]any{"app_id": appID.String(), "span_type": "child"})
+		if text := extractTextContent(t, resp); !isToolError(resp) || !strings.Contains(text, "span_type must be one of all, root") {
+			t.Errorf("want a tool error listing the span types, got %q", text)
+		}
+	})
 	t.Run("valid call returns array", func(t *testing.T) {
 		appID, rawToken := setupToolTest(t, "spans2@mcp.test")
-		resp := callMCPTool(t, rawToken, "get_root_span_names", map[string]any{"app_id": appID.String()})
+		resp := callMCPTool(t, rawToken, "get_span_names", map[string]any{"app_id": appID.String()})
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 		}
@@ -5642,16 +5649,16 @@ func TestMCPGetSpanInstances(t *testing.T) {
 	from := now.Add(-7 * 24 * time.Hour).Format(time.RFC3339)
 	to := now.Format(time.RFC3339)
 
-	t.Run("missing root_span_name", func(t *testing.T) {
+	t.Run("missing span_name", func(t *testing.T) {
 		appID, _, rawToken := setupToolTest(t, "si@mcp.test")
 		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "from": from, "to": to})
 		if !isToolError(resp) {
-			t.Error("want tool error for missing root_span_name")
+			t.Error("want tool error for missing span_name")
 		}
 	})
 	t.Run("valid call", func(t *testing.T) {
 		appID, _, rawToken := setupToolTest(t, "si2@mcp.test")
-		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "root_span_name": "some-span", "from": from, "to": to})
+		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "span_name": "some-span", "from": from, "to": to})
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 		}
@@ -5661,7 +5668,7 @@ func TestMCPGetSpanInstances(t *testing.T) {
 		seedSpan(ctx, t, teamID.String(), appID.String(), "checkout", 1, now.Add(-time.Hour), now.Add(-time.Hour+time.Second), "v1", "1")
 		seedSpan(ctx, t, teamID.String(), appID.String(), "checkout", 1, now.Add(-time.Hour), now.Add(-time.Hour+time.Second), "v2", "2")
 
-		args := map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "from": from, "to": to}
+		args := map[string]any{"app_id": appID.String(), "span_name": "checkout", "from": from, "to": to}
 		resp := callMCPTool(t, rawToken, "get_span_instances", args)
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
@@ -5703,7 +5710,7 @@ func TestMCPGetSpanInstances(t *testing.T) {
 
 		instances := func(t *testing.T, filterExpr string) []map[string]any {
 			t.Helper()
-			resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "from": from, "to": to, "filter_expr": filterExpr})
+			resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "span_name": "checkout", "from": from, "to": to, "filter_expr": filterExpr})
 			if isToolError(resp) {
 				t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 			}
@@ -5730,7 +5737,7 @@ func TestMCPGetSpanInstances(t *testing.T) {
 	})
 	t.Run("invalid filter_expr returns the issue", func(t *testing.T) {
 		appID, _, rawToken := setupToolTest(t, "si4@mcp.test")
-		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "from": from, "to": to, "filter_expr": "bogus_key:in:x"})
+		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "span_name": "checkout", "from": from, "to": to, "filter_expr": "bogus_key:in:x"})
 		if !isToolError(resp) {
 			t.Fatal("want tool error for unknown filter key")
 		}
@@ -5740,7 +5747,7 @@ func TestMCPGetSpanInstances(t *testing.T) {
 	})
 	t.Run("unparseable filter_expr returns the parse error", func(t *testing.T) {
 		appID, _, rawToken := setupToolTest(t, "si5@mcp.test")
-		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "from": from, "to": to, "filter_expr": "version_name:in:v1 AND"})
+		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "span_name": "checkout", "from": from, "to": to, "filter_expr": "version_name:in:v1 AND"})
 		if !isToolError(resp) {
 			t.Fatal("want tool error for unparseable filter")
 		}
@@ -5754,7 +5761,7 @@ func TestMCPGetSpanInstances(t *testing.T) {
 		seedSpan(ctx, t, teamID.String(), appID.String(), "checkout", 1, now.Add(-time.Hour), now.Add(-time.Hour+time.Second), "v2", "2")
 		seedSpanUDAttr(ctx, t, teamID.String(), appID.String(), testinfra.SpanUDAttrRow{SpanID: traceOne[:16], Key: "plan", Value: "pro", Timestamp: now.Add(-time.Hour)})
 
-		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "from": from, "to": to, "filter_expr": "custom.plan:in:pro"})
+		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "span_name": "checkout", "from": from, "to": to, "filter_expr": "custom.plan:in:pro"})
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 		}
@@ -5771,7 +5778,7 @@ func TestMCPGetSpanInstances(t *testing.T) {
 	})
 	t.Run("an unknown custom key returns the issue", func(t *testing.T) {
 		appID, _, rawToken := setupToolTest(t, "si7@mcp.test")
-		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "from": from, "to": to, "filter_expr": "custom.nope:in:x"})
+		resp := callMCPTool(t, rawToken, "get_span_instances", map[string]any{"app_id": appID.String(), "span_name": "checkout", "from": from, "to": to, "filter_expr": "custom.nope:in:x"})
 		if !isToolError(resp) {
 			t.Fatal("want tool error for an attribute the app's spans never reported")
 		}
@@ -5798,22 +5805,22 @@ func TestMCPGetSpanMetricsPlot(t *testing.T) {
 
 	t.Run("missing timezone", func(t *testing.T) {
 		appID, rawToken := setupToolTest(t, "smplotnotz@mcp.test")
-		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "root_span_name": "some-span"})
+		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "span_name": "some-span"})
 		if !isToolError(resp) {
 			t.Error("want tool error for missing timezone")
 		}
 	})
-	t.Run("missing root_span_name", func(t *testing.T) {
+	t.Run("missing span_name", func(t *testing.T) {
 		appID, rawToken := setupToolTest(t, "smplotnorsn@mcp.test")
 		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "timezone": "UTC"})
 		if !isToolError(resp) {
-			t.Error("want tool error for missing root_span_name")
+			t.Error("want tool error for missing span_name")
 		}
 	})
 	t.Run("valid call", func(t *testing.T) {
 		appID, rawToken := setupToolTest(t, "smplot3@mcp.test")
 		now := time.Now().UTC()
-		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "root_span_name": "some-span", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339)})
+		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "span_name": "some-span", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339)})
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 		}
@@ -5821,7 +5828,7 @@ func TestMCPGetSpanMetricsPlot(t *testing.T) {
 	t.Run("valid filter_expr is accepted", func(t *testing.T) {
 		appID, rawToken := setupToolTest(t, "smplot4@mcp.test")
 		now := time.Now().UTC()
-		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "root_span_name": "some-span", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339), "filter_expr": "version_name:in:v1 AND span_status:in:error"})
+		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "span_name": "some-span", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339), "filter_expr": "version_name:in:v1 AND span_status:in:error"})
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 		}
@@ -5846,7 +5853,7 @@ func TestMCPGetSpanMetricsPlot(t *testing.T) {
 			PatchID: uuid.New(), PatchVersion: "1.2.0-patch.3",
 		})
 
-		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "root_span_name": "checkout", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339), "filter_expr": "patch_id:is_set"})
+		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "span_name": "checkout", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339), "filter_expr": "patch_id:is_set"})
 		if isToolError(resp) {
 			t.Fatalf("unexpected tool error: %s", extractTextContent(t, resp))
 		}
@@ -5854,7 +5861,7 @@ func TestMCPGetSpanMetricsPlot(t *testing.T) {
 	t.Run("invalid filter_expr returns the issue", func(t *testing.T) {
 		appID, rawToken := setupToolTest(t, "smplot5@mcp.test")
 		now := time.Now().UTC()
-		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "root_span_name": "some-span", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339), "filter_expr": "span_status:in:bogus"})
+		resp := callMCPTool(t, rawToken, "get_span_metrics_over_time", map[string]any{"app_id": appID.String(), "span_name": "some-span", "timezone": "UTC", "from": now.Add(-7 * 24 * time.Hour).Format(time.RFC3339), "to": now.Format(time.RFC3339), "filter_expr": "span_status:in:bogus"})
 		if !isToolError(resp) {
 			t.Fatal("want tool error for invalid span_status value")
 		}
@@ -6731,9 +6738,9 @@ func TestMCPAccessControl(t *testing.T) {
 		{"get_bug_report", map[string]any{"app_id": appA.String(), "bug_report_id": "br-1"}},
 		{"get_builds", map[string]any{"app_id": appA.String(), "from": from, "to": to}},
 		{"get_profiles", map[string]any{"app_id": appA.String(), "from": from, "to": to}},
-		{"get_root_span_names", map[string]any{"app_id": appA.String()}},
-		{"get_span_instances", map[string]any{"app_id": appA.String(), "root_span_name": "span-1", "from": from, "to": to}},
-		{"get_span_metrics_over_time", map[string]any{"app_id": appA.String(), "root_span_name": "span-1", "timezone": "UTC", "from": from, "to": to}},
+		{"get_span_names", map[string]any{"app_id": appA.String()}},
+		{"get_span_instances", map[string]any{"app_id": appA.String(), "span_name": "span-1", "from": from, "to": to}},
+		{"get_span_metrics_over_time", map[string]any{"app_id": appA.String(), "span_name": "span-1", "timezone": "UTC", "from": from, "to": to}},
 		{"get_trace", map[string]any{"app_id": appA.String(), "trace_id": "trace-1"}},
 		{"get_alerts", map[string]any{"app_id": appA.String(), "from": from, "to": to}},
 		{"get_journey", map[string]any{"app_id": appA.String(), "from": from, "to": to}},
@@ -6775,7 +6782,7 @@ func TestMCPInvalidAppIDFormat(t *testing.T) {
 		{"get_bug_reports", map[string]any{"app_id": "not-a-uuid"}},
 		{"get_builds", map[string]any{"app_id": "not-a-uuid"}},
 		{"get_profiles", map[string]any{"app_id": "not-a-uuid"}},
-		{"get_root_span_names", map[string]any{"app_id": "not-a-uuid"}},
+		{"get_span_names", map[string]any{"app_id": "not-a-uuid"}},
 		{"get_session", map[string]any{"app_id": "not-a-uuid", "session_id": "some-id"}},
 		{"get_bug_report", map[string]any{"app_id": "not-a-uuid", "bug_report_id": "some-id"}},
 		{"get_trace", map[string]any{"app_id": "not-a-uuid", "trace_id": "some-id"}},

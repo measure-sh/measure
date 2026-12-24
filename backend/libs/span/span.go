@@ -119,7 +119,13 @@ type SpanAttributes struct {
 	SessionStartTime          time.Time `json:"session_start_time"`
 }
 
-type RootSpanDisplay struct {
+type PickerSpanName struct {
+	SpanName string `json:"span_name" binding:"required"`
+	// IsRoot is true if at least one span with this name is a root span.
+	IsRoot bool `json:"is_root" binding:"required"`
+}
+
+type TracesTableSpan struct {
 	AppID              uuid.UUID     `json:"app_id" binding:"required"`
 	SpanName           string        `json:"span_name" binding:"required"`
 	SpanID             string        `json:"span_id" binding:"required"`
@@ -136,7 +142,7 @@ type RootSpanDisplay struct {
 	DeviceManufacturer string        `json:"device_manufacturer"`
 }
 
-type SpanDisplay struct {
+type WaterfallSpan struct {
 	SpanName                 string             `json:"span_name" binding:"required"`
 	SpanID                   string             `json:"span_id" binding:"required"`
 	ParentID                 string             `json:"parent_id" binding:"required"`
@@ -151,24 +157,24 @@ type SpanDisplay struct {
 	CheckPoints              []CheckPointField  `json:"checkpoints"`
 }
 
-type TraceDisplay struct {
-	AppID              uuid.UUID     `json:"app_id" binding:"required"`
-	TraceID            string        `json:"trace_id" binding:"required"`
-	SessionID          uuid.UUID     `json:"session_id" binding:"required"`
-	UserID             string        `json:"user_id"`
-	StartTime          time.Time     `json:"start_time" binding:"required"`
-	EndTime            time.Time     `json:"end_time" binding:"required"`
-	Duration           time.Duration `json:"duration" binding:"required"`
-	AppVersion         string        `json:"app_version"`
-	OSVersion          string        `json:"os_version" binding:"required"`
-	DeviceManufacturer string        `json:"device_manufacturer"`
-	DeviceModel        string        `json:"device_model"`
-	NetworkType        string        `json:"network_type"`
-	Spans              []SpanDisplay `json:"spans"  binding:"required"`
-	HasReplay          bool          `json:"has_replay"`
+type WaterfallTrace struct {
+	AppID              uuid.UUID       `json:"app_id" binding:"required"`
+	TraceID            string          `json:"trace_id" binding:"required"`
+	SessionID          uuid.UUID       `json:"session_id" binding:"required"`
+	UserID             string          `json:"user_id"`
+	StartTime          time.Time       `json:"start_time" binding:"required"`
+	EndTime            time.Time       `json:"end_time" binding:"required"`
+	Duration           time.Duration   `json:"duration" binding:"required"`
+	AppVersion         string          `json:"app_version"`
+	OSVersion          string          `json:"os_version" binding:"required"`
+	DeviceManufacturer string          `json:"device_manufacturer"`
+	DeviceModel        string          `json:"device_model"`
+	NetworkType        string          `json:"network_type"`
+	Spans              []WaterfallSpan `json:"spans"  binding:"required"`
+	HasReplay          bool            `json:"has_replay"`
 }
 
-type TraceSessionTimelineDisplay struct {
+type SessionTimelineTrace struct {
 	TraceID            string        `json:"trace_id" binding:"required"`
 	TraceName          string        `json:"trace_name" binding:"required"`
 	AppVersion         string        `json:"-"`

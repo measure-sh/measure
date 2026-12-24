@@ -699,9 +699,9 @@ function HavingEditor({
   );
 }
 
-// These filters do not use a date range or root span.
+// The tile builder's filter editor is not tied to a selected date range or span name.
 function builderScope(appId: string): ConditionScope {
-  return { appId, date: null, rootSpanName: null, discarded: false };
+  return { appId, date: null, spanName: null, discarded: false };
 }
 
 function FieldFilter({

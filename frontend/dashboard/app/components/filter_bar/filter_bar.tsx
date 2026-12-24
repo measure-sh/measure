@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type App } from "../../api/api_calls";
+import { type App, type SpanName } from "../../api/api_calls";
 import type { FilterExprIssue } from "../../api/api_error";
 import type { FilterKey } from "../../api/filter_types";
 import { underlineLinkStyle } from "../../utils/shared_styles";
@@ -21,7 +21,7 @@ export type FilterSelection = {
   app: App;
   date: DateSelection;
   filterExpr: string | null;
-  rootSpanName: string | null;
+  spanName: string | null;
   discarded: boolean;
 };
 
@@ -29,7 +29,7 @@ export type FilterChange = Partial<{
   appId: string;
   dateRange: UncheckedDateRange;
   filterExpr: string | null;
-  rootSpanName: string | null;
+  spanName: string | null;
 }>;
 
 interface FilterBarProps {
@@ -43,7 +43,7 @@ interface FilterBarProps {
   keyGroups: string[];
   customKeysTruncated: boolean;
   keysUnavailable: boolean;
-  spanNames?: string[] | null;
+  spanNames?: SpanName[] | null;
   filterExprIssues?: FilterExprIssue[] | null;
   showAppSelect?: boolean;
   // False hides the filter expression editor and keeps the app and date
@@ -121,7 +121,7 @@ export default function FilterBar({
             apps={apps}
             selected={value.app}
             onChange={(app) =>
-              onChange({ appId: app.id, filterExpr: null, rootSpanName: null })
+              onChange({ appId: app.id, filterExpr: null, spanName: null })
             }
           />
         ))}
@@ -147,14 +147,18 @@ export default function FilterBar({
           <Skeleton className="h-9 w-37.5" />
         ) : spanNames.length > 0 ? (
           <DropdownSelect
-            title="Trace Name"
+            title="Span Name"
             type={DropdownSelectType.SingleString}
-            items={spanNames}
-            initialSelected={value.rootSpanName ?? spanNames[0]}
+            items={spanNames.map(({ span_name, is_root }) => ({
+              value: span_name,
+              label: span_name,
+              badge: is_root ? "root" : "child",
+            }))}
+            initialSelected={value.spanName ?? spanNames[0].span_name}
             onChangeSelected={(item) => {
               const name = item as string;
-              if (name !== value.rootSpanName) {
-                onChange({ rootSpanName: name });
+              if (name !== value.spanName) {
+                onChange({ spanName: name });
               }
             }}
           />
@@ -166,7 +170,7 @@ export default function FilterBar({
           scope={{
             appId: value?.app.id ?? "",
             date: value?.date ?? null,
-            rootSpanName: value?.rootSpanName ?? null,
+            spanName: value?.spanName ?? null,
             discarded: value?.discarded ?? false,
           }}
           placeholder={placeholder}

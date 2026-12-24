@@ -98,7 +98,7 @@ const keys = [mappingType, patch];
 const scope: ConditionScope = {
   appId: "app-1",
   date: null,
-  rootSpanName: null,
+  spanName: null,
   discarded: false,
 };
 

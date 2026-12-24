@@ -448,10 +448,32 @@ const overviewCases: Case[] = [
     check: (data) => expect(data.values).toEqual([]),
   },
   {
-    name: "returns the catalog's root span names on GET /spans/roots/names",
-    path: `/api/apps/${APP_ID}/spans/roots/names`,
+    name: "returns only the catalog's root span names on GET /spans/names with span_type=root",
+    path: `/api/apps/${APP_ID}/spans/names?span_type=root`,
     status: 200,
-    check: (data) => expect(data.results).toEqual(bundle.rootSpanNames),
+    check: (data) =>
+      expect(data.results).toEqual(
+        bundle.rootSpanNames.map((name) => ({
+          span_name: name,
+          is_root: true,
+        })),
+      ),
+  },
+  {
+    name: "lists root and child span names on GET /spans/names and verifies that a child name has spans",
+    path: `/api/apps/${APP_ID}/spans/names`,
+    status: 200,
+    check: async (data) => {
+      const rootNames = data.results
+        .filter((name: any) => name.is_root)
+        .map((name: any) => name.span_name);
+      expect(rootNames).toEqual(bundle.rootSpanNames);
+      const child = data.results.find((name: any) => !name.is_root);
+      const { json } = await fetchJson(
+        `/api/apps/${APP_ID}/spans?span_name=${encodeURIComponent(child.span_name)}&${wideRangeParams().toString()}`,
+      );
+      expect(json.results.length).toBeGreaterThan(0);
+    },
   },
 ];
 

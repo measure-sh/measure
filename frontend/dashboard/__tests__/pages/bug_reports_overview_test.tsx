@@ -46,7 +46,7 @@ jest.mock("@/app/query/hooks", () => ({
     entity: string,
     keyNames: string[],
   ) => mockUseFilterKeysQuery(appId, entity, keyNames),
-  useRootSpanNamesQuery: () => ({
+  useSpanNamesQuery: () => ({
     data: undefined,
     isSuccess: false,
     isError: false,

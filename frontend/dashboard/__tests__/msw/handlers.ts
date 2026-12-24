@@ -233,10 +233,14 @@ export const handlers = [
     return HttpResponse.json(makeSpanMetricsPlotFixture());
   }),
 
-  // 28. GET /api/apps/:appId/spans/roots/names (root span names — before /spans catch-all)
-  http.get("*/api/apps/:appId/spans/roots/names", () => {
+  // 28. GET /api/apps/:appId/spans/names (all span names — before /spans catch-all)
+  http.get("*/api/apps/:appId/spans/names", () => {
     return HttpResponse.json({
-      results: ["checkout_full_display", "api_fetch_payments", "render_ui"],
+      results: [
+        { span_name: "checkout_full_display", is_root: true },
+        { span_name: "api_fetch_payments", is_root: false },
+        { span_name: "render_ui", is_root: false },
+      ],
     });
   }),
 

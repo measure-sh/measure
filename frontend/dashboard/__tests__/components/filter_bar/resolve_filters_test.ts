@@ -41,7 +41,7 @@ const bareUrl: UrlFilters = {
   appId: null,
   dateRange: noDate,
   filterExpr: null,
-  rootSpanName: null,
+  spanName: null,
 };
 
 const appsLoaded: AppsQueryState = { status: "success", data: apps };
@@ -75,10 +75,10 @@ const keysFailed: KeysQueryState = {
   data: undefined,
 };
 
-const namesLoaded = (names: string[] | null): SpanNamesQueryState => ({
+const namesLoaded = (...names: string[]): SpanNamesQueryState => ({
   isError: false,
   isSuccess: true,
-  data: names,
+  data: names.map((name) => ({ span_name: name, is_root: true })),
 });
 const namesPending: SpanNamesQueryState = {
   isError: false,
@@ -329,7 +329,7 @@ describe("resolveFilters", () => {
       expect(resolution.filters).toEqual({
         app: apps[0],
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       });
       expect(resolution.discarded).toBe(false);
     });
@@ -349,70 +349,65 @@ describe("resolveFilters", () => {
     });
   });
 
-  describe("the root span", () => {
-    const names = namesLoaded(["checkout", "startup"]);
+  describe("the span name", () => {
+    const names = namesLoaded("checkout", "startup");
 
     it("stays null on a page without a span selector", () => {
-      expect(resolve().filters?.rootSpanName).toBeNull();
+      expect(resolve().filters?.spanName).toBeNull();
     });
 
     it("takes the URL's name when the app has it", () => {
       const resolution = resolve(
         { spanNames: names },
-        { appId: "app-1", rootSpanName: "startup" },
+        { appId: "app-1", spanName: "startup" },
       );
 
       expect(resolution.status).toEqual({ kind: "ready" });
-      expect(resolution.filters?.rootSpanName).toBe("startup");
+      expect(resolution.filters?.spanName).toBe("startup");
       expect(resolution.discarded).toBe(false);
     });
 
     it("falls back to the first name for a bare URL", () => {
       const resolution = resolve({ spanNames: names });
 
-      expect(resolution.filters?.rootSpanName).toBe("checkout");
+      expect(resolution.filters?.spanName).toBe("checkout");
       expect(resolution.discarded).toBe(false);
     });
 
     it("discards a name the app does not have", () => {
       const resolution = resolve(
         { spanNames: names },
-        { appId: "app-1", rootSpanName: "gone" },
+        { appId: "app-1", spanName: "gone" },
       );
 
-      expect(resolution.filters?.rootSpanName).toBe("checkout");
+      expect(resolution.filters?.spanName).toBe("checkout");
       expect(resolution.discarded).toBe(true);
     });
 
     it("does not judge a name left over from another app", () => {
       const resolution = resolve(
         { spanNames: names },
-        { appId: "app-gone", rootSpanName: "gone" },
+        { appId: "app-gone", spanName: "gone" },
       );
 
-      expect(resolution.filters?.rootSpanName).toBe("checkout");
+      expect(resolution.filters?.spanName).toBe("checkout");
       expect(resolution.discarded).toBe(true);
 
-      const withoutApp = resolve(
-        { spanNames: names },
-        { rootSpanName: "gone" },
-      );
+      const withoutApp = resolve({ spanNames: names }, { spanName: "gone" });
 
-      expect(withoutApp.filters?.rootSpanName).toBe("checkout");
+      expect(withoutApp.filters?.spanName).toBe("checkout");
       expect(withoutApp.discarded).toBe(false);
     });
 
     it("is ready with no name when the app never reported a trace", () => {
-      for (const data of [[], null]) {
-        const resolution = resolve(
-          { spanNames: namesLoaded(data) },
-          { appId: "app-1" },
-        );
+      const resolution = resolve(
+        { spanNames: namesLoaded() },
+        { appId: "app-1" },
+      );
 
-        expect(resolution.status).toEqual({ kind: "ready" });
-        expect(resolution.filters?.rootSpanName).toBeNull();
-        expect(resolution.discarded).toBe(false);
-      }
+      expect(resolution.status).toEqual({ kind: "ready" });
+      expect(resolution.filters?.spanName).toBeNull();
+      expect(resolution.discarded).toBe(false);
     });
 
     it("keeps the app usable while the names load", () => {
@@ -422,7 +417,7 @@ describe("resolveFilters", () => {
       expect(resolution.filters).toEqual({
         app: apps[0],
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       });
     });
 
@@ -505,7 +500,7 @@ describe("resolveFilters", () => {
       expect(resolution.filters).toEqual({
         app: notOnboarded[0],
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       });
     });
 
