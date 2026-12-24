@@ -12,12 +12,12 @@ import UIKit
 /// Generates the device attributes such as device name, model, manufacturer, and more. These attributes are expected to be constant during the session and are computed once.
 final class DeviceAttributeProcessor: BaseComputeOnceAttributeProcessor {
     private let sysCtl: SysCtl
+    private let foldableDetector: FoldableDetector
     private var isComputed = false
     private var deviceName: String?
     private var deviceModel: String?
     private var deviceManufacturer: String?
     private var deviceType: DeviceType?
-    private var deviceIsFoldable: Bool?
     private var deviceIsPhysical: Bool?
     private var deviceDensityDpi: Number?
     private var deviceWidthPx: Number?
@@ -29,8 +29,9 @@ final class DeviceAttributeProcessor: BaseComputeOnceAttributeProcessor {
     private var osVersion: String?
     private var deviceCpuArch: String?
 
-    init(sysCtl: SysCtl) {
+    init(sysCtl: SysCtl, foldableDetector: FoldableDetector) {
         self.sysCtl = sysCtl
+        self.foldableDetector = foldableDetector
     }
 
     override func updateAttribute(_ attribute: Attributes) {
@@ -38,7 +39,7 @@ final class DeviceAttributeProcessor: BaseComputeOnceAttributeProcessor {
         attribute.deviceModel = deviceModel
         attribute.deviceManufacturer = deviceManufacturer
         attribute.deviceType = deviceType
-        attribute.deviceIsFoldable = deviceIsFoldable
+        attribute.deviceIsFoldable = foldableDetector.isFoldable
         attribute.deviceIsPhysical = deviceIsPhysical
         attribute.deviceDensityDpi = deviceDensityDpi
         attribute.deviceWidthPx = deviceWidthPx
@@ -56,7 +57,6 @@ final class DeviceAttributeProcessor: BaseComputeOnceAttributeProcessor {
         deviceModel = UIDevice.modelName
         deviceManufacturer = AttributeConstants.deviceManufacturer
         deviceType = UIDevice.current.userInterfaceIdiom == .phone ? .phone : .tablet
-        deviceIsFoldable = false
         #if targetEnvironment(simulator)
         deviceIsPhysical = false
         #else

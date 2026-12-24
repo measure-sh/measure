@@ -20,6 +20,7 @@ protocol MeasureInitializer {
     var userDefaultStorage: UserDefaultStorage { get }
     var appAttributeProcessor: AppAttributeProcessor { get }
     var deviceAttributeProcessor: DeviceAttributeProcessor { get }
+    var foldableDetector: FoldableDetector { get }
     var installationIdAttributeProcessor: InstallationIdAttributeProcessor { get }
     var networkStateAttributeProcessor: NetworkStateAttributeProcessor { get }
     var userAttributeProcessor: UserAttributeProcessor { get }
@@ -96,6 +97,7 @@ protocol MeasureInitializer {
 /// - `userDefaultStorage`: `UserDefaultStorage` object used to manage userDefaults data
 /// - `appAttributeProcessor`: `AppAttributeProcessor` object used to process app related info.
 /// - `deviceAttributeProcessor`: `DeviceAttributeProcessor` object used to process device related info.
+/// - `foldableDetector`: `FoldableDetector` object that detects whether the device is foldable.
 /// - `installationIdAttributeProcessor`: `InstallationIdAttributeProcessor` object used to process installation_id.
 /// - `networkStateAttributeProcessor`: `NetworkStateAttributeProcessor` object used to process network info.
 /// - `userAttributeProcessor`: `UserAttributeProcessor` object used to process user_id.
@@ -167,6 +169,7 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
     let userDefaultStorage: UserDefaultStorage
     let appAttributeProcessor: AppAttributeProcessor
     let deviceAttributeProcessor: DeviceAttributeProcessor
+    let foldableDetector: FoldableDetector
     let installationIdAttributeProcessor: InstallationIdAttributeProcessor
     let networkStateAttributeProcessor: NetworkStateAttributeProcessor
     let userAttributeProcessor: UserAttributeProcessor
@@ -293,7 +296,11 @@ final class BaseMeasureInitializer: MeasureInitializer { // swiftlint:disable:th
                                                  versionCode: FrameworkInfo.version)
         self.appAttributeProcessor = AppAttributeProcessor()
         self.sysCtl = BaseSysCtl()
-        self.deviceAttributeProcessor = DeviceAttributeProcessor(sysCtl: sysCtl)
+        self.foldableDetector = BaseFoldableDetector(hingeSource: BaseHingeSource(),
+                                                     userDefaultStorage: userDefaultStorage,
+                                                     logger: logger)
+        self.deviceAttributeProcessor = DeviceAttributeProcessor(sysCtl: sysCtl,
+                                                                 foldableDetector: foldableDetector)
         self.installationIdAttributeProcessor = InstallationIdAttributeProcessor(userDefaultStorage: userDefaultStorage,
                                                                                  idProvider: idProvider)
         self.networkStateAttributeProcessor = NetworkStateAttributeProcessor(measureDispatchQueue: measureDispatchQueue)
