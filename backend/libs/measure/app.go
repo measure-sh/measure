@@ -1901,35 +1901,50 @@ func (a App) GetSessionsWithFilter(ctx context.Context, rch driver.Conn, flt *fi
 	return
 }
 
-// FetchRootSpanNames returns list of root span names for a given app id
-func (a App) FetchRootSpanNames(ctx context.Context, rch driver.Conn) (traceNames []string, err error) {
+const (
+	SpanTypeAll  = "all"
+	SpanTypeRoot = "root"
+)
+
+// SpanTypes lists the span types accepted by the span names endpoint and tool.
+var SpanTypes = []string{SpanTypeAll, SpanTypeRoot}
+
+// FetchSpanNames returns an app's span names for the given span type. Root spans
+// come first, and names within each group are ordered by most recent start time.
+func (a App) FetchSpanNames(ctx context.Context, rch driver.Conn, spanType string) (spanNames []span.PickerSpanName, err error) {
 	ctx = chquery.WithTeamScope(ctx, a.TeamId)
 	stmt := sqlf.
 		From("spans").
-		Select("span_name").
+		Select("toString(span_name)").
+		Select("toBool(countIf(parent_id = '') > 0) as is_root").
 		Where("team_id = toUUID(?)", a.TeamId).
 		Where("app_id = toUUID(?)", a.ID).
-		Where("parent_id = ''").
 		GroupBy("span_name").
-		OrderBy("max(start_time) desc").
+		OrderBy("is_root desc, max(start_time) desc").
 		Limit(5000)
 
 	defer stmt.Close()
+
+	if spanType == SpanTypeRoot {
+		stmt.Where("parent_id = ''")
+	}
 
 	rows, err := rch.Query(ctx, stmt.String(), stmt.Args()...)
 	if err != nil {
 		return
 	}
 
-	for rows.Next() {
-		var traceName string
+	defer rows.Close()
 
-		if err = rows.Scan(&traceName); err != nil {
-			fmt.Println(err)
+	spanNames = []span.PickerSpanName{}
+	for rows.Next() {
+		var spanName span.PickerSpanName
+
+		if err = rows.Scan(&spanName.SpanName, &spanName.IsRoot); err != nil {
 			return
 		}
 
-		traceNames = append(traceNames, traceName)
+		spanNames = append(spanNames, spanName)
 	}
 
 	err = rows.Err()
@@ -1938,7 +1953,7 @@ func (a App) FetchRootSpanNames(ctx context.Context, rch driver.Conn) (traceName
 }
 
 // FetchTracesForSessionId returns list of traces for a given app id and session id
-func (a App) FetchTracesForSessionId(ctx context.Context, rch driver.Conn, sessionID uuid.UUID) (sessionTraces []span.TraceSessionTimelineDisplay, err error) {
+func (a App) FetchTracesForSessionId(ctx context.Context, rch driver.Conn, sessionID uuid.UUID) (sessionTraces []span.SessionTimelineTrace, err error) {
 	ctx = chquery.WithTeamScope(ctx, a.TeamId)
 	stmt := sqlf.
 		Select("span_name").
@@ -1967,7 +1982,7 @@ func (a App) FetchTracesForSessionId(ctx context.Context, rch driver.Conn, sessi
 	}
 
 	for rows.Next() {
-		sessionTrace := span.TraceSessionTimelineDisplay{}
+		sessionTrace := span.SessionTimelineTrace{}
 
 		if err = rows.Scan(
 			&sessionTrace.TraceName,
@@ -1999,7 +2014,7 @@ func (a App) FetchTracesForSessionId(ctx context.Context, rch driver.Conn, sessi
 // GetSpansForSpanNameWithFilter provides the list of spans for the given
 // span name that matches the filter expression, newest first, in a paginated
 // fashion.
-func (a App) GetSpansForSpanNameWithFilter(ctx context.Context, rch driver.Conn, spanName string, flt *filter.Filter) (rootSpans []span.RootSpanDisplay, next, previous bool, err error) {
+func (a App) GetSpansForSpanNameWithFilter(ctx context.Context, rch driver.Conn, spanName string, flt *filter.Filter) (spans []span.TracesTableSpan, next, previous bool, err error) {
 	ctx = chquery.WithTeamScope(ctx, a.TeamId)
 	stmt := sqlf.
 		From("spans final").
@@ -2051,27 +2066,27 @@ func (a App) GetSpansForSpanNameWithFilter(ctx context.Context, rch driver.Conn,
 	defer rows.Close()
 
 	for rows.Next() {
-		rootSpan := span.RootSpanDisplay{}
+		tableSpan := span.TracesTableSpan{}
 
-		if err = rows.Scan(&rootSpan.AppID, &rootSpan.SpanName, &rootSpan.SpanID, &rootSpan.TraceID, &rootSpan.Status, &rootSpan.StartTime, &rootSpan.EndTime, &rootSpan.AppVersion, &rootSpan.AppBuild, &rootSpan.OSName, &rootSpan.OSVersion, &rootSpan.DeviceManufacturer, &rootSpan.DeviceModel); err != nil {
+		if err = rows.Scan(&tableSpan.AppID, &tableSpan.SpanName, &tableSpan.SpanID, &tableSpan.TraceID, &tableSpan.Status, &tableSpan.StartTime, &tableSpan.EndTime, &tableSpan.AppVersion, &tableSpan.AppBuild, &tableSpan.OSName, &tableSpan.OSVersion, &tableSpan.DeviceManufacturer, &tableSpan.DeviceModel); err != nil {
 			fmt.Println(err)
 			return
 		}
 
-		rootSpan.Duration = time.Duration(rootSpan.EndTime.Sub(rootSpan.StartTime).Milliseconds())
+		tableSpan.Duration = time.Duration(tableSpan.EndTime.Sub(tableSpan.StartTime).Milliseconds())
 
-		rootSpans = append(rootSpans, rootSpan)
+		spans = append(spans, tableSpan)
 	}
 
 	if err = rows.Err(); err != nil {
 		return
 	}
 
-	resultLen := len(rootSpans)
+	resultLen := len(spans)
 
 	// Set pagination next & previous flags
 	if resultLen > flt.Limit {
-		rootSpans = rootSpans[:resultLen-1]
+		spans = spans[:resultLen-1]
 		next = true
 	}
 	if flt.Offset > 0 {
@@ -2149,7 +2164,7 @@ func (a App) GetMetricsPlotForSpanNameWithFilter(ctx context.Context, rch driver
 
 // GetTrace constructs and returns a trace for
 // a given traceId
-func (a App) GetTrace(ctx context.Context, rch driver.Conn, traceId string) (trace span.TraceDisplay, err error) {
+func (a App) GetTrace(ctx context.Context, rch driver.Conn, traceId string) (trace span.WaterfallTrace, err error) {
 	ctx = chquery.WithTeamScope(ctx, a.TeamId)
 	stmt := sqlf.
 		From("spans final").
@@ -2226,12 +2241,12 @@ func (a App) GetTrace(ctx context.Context, rch driver.Conn, traceId string) (tra
 		return trace, fmt.Errorf("no spans found for traceId: %v", traceId)
 	}
 
-	spanDisplays := []span.SpanDisplay{}
+	waterfallSpans := []span.WaterfallSpan{}
 	var minStartTime time.Time
 	var maxEndTime time.Time
 
 	for i, s := range spans {
-		spanDisplay := span.SpanDisplay{
+		waterfallSpan := span.WaterfallSpan{
 			SpanName:                 s.SpanName,
 			SpanID:                   s.SpanID,
 			ParentID:                 s.ParentID,
@@ -2246,7 +2261,7 @@ func (a App) GetTrace(ctx context.Context, rch driver.Conn, traceId string) (tra
 			CheckPoints:              s.CheckPoints,
 		}
 
-		spanDisplays = append(spanDisplays, spanDisplay)
+		waterfallSpans = append(waterfallSpans, waterfallSpan)
 
 		// Initialize minStartTime and maxEndTime on the first iteration
 		if i == 0 {
@@ -2275,7 +2290,7 @@ func (a App) GetTrace(ctx context.Context, rch driver.Conn, traceId string) (tra
 	trace.DeviceManufacturer = spans[0].Attributes.DeviceManufacturer
 	trace.DeviceModel = spans[0].Attributes.DeviceModel
 	trace.NetworkType = spans[0].Attributes.NetworkType
-	trace.Spans = spanDisplays
+	trace.Spans = waterfallSpans
 
 	withReplay, err := a.sessionsWithReplay(ctx, rch, []uuid.UUID{trace.SessionID}, 0)
 	if err != nil {

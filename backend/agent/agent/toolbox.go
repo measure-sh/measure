@@ -628,7 +628,7 @@ func commonTools(cfg *Config) []Tool {
 		// get_devices_by_span_duration
 		newTool(&mcpsdk.Tool{
 			Name:        "get_devices_by_span_duration",
-			Description: "Get a paginated list of device models ranked by the duration of one root span. Results include p50, p90, and p95 in milliseconds and the number of spans. Spans recorded before span metrics included the device model are excluded. Use get_root_span_names to list span names. " + mcpFilterExprToolsHint(filter.DevicesEntity) + ".",
+			Description: "Get a paginated list of device models ranked by the duration of a span. Results include p50, p90, and p95 in milliseconds and the number of spans. Spans recorded before span metrics included the device model are excluded. Use get_span_names to list span names. " + mcpFilterExprToolsHint(filter.DevicesEntity) + ".",
 			InputSchema: mcpMustInferFilterExprSchema[mcpGetDevicesBySpanDurationInput](mcpDevicesFilterExprGrammar),
 			Annotations: readOnlyTool,
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetDevicesBySpanDurationInput) (*mcpsdk.CallToolResult, any, error) {
@@ -705,20 +705,20 @@ func commonTools(cfg *Config) []Tool {
 			return cfg.mcpGetProfiles(ctx, in)
 		}),
 
-		// get_root_span_names
+		// get_span_names
 		newTool(&mcpsdk.Tool{
-			Name:        "get_root_span_names",
-			Description: "Get all root span names for an app",
-			InputSchema: mcpMustInferSchema[mcpGetRootSpanNamesInput](),
+			Name:        "get_span_names",
+			Description: "Get an app's span names, either all names or only root span names. is_root is true when at least one span with that name is a root span. Root span names come first.",
+			InputSchema: mcpMustInferSchema[mcpGetSpanNamesInput](),
 			Annotations: readOnlyTool,
-		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetRootSpanNamesInput) (*mcpsdk.CallToolResult, any, error) {
-			return cfg.mcpGetRootSpanNames(ctx, in)
+		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetSpanNamesInput) (*mcpsdk.CallToolResult, any, error) {
+			return cfg.mcpGetSpanNames(ctx, in)
 		}),
 
 		// get_span_instances
 		newTool(&mcpsdk.Tool{
 			Name:        "get_span_instances",
-			Description: "Get span instances for a root span name. Covers every span unless filter_expr narrows it; " + mcpFilterExprToolsHint(filter.SpansEntity) + ".",
+			Description: "Get instances of a root or child span. Use get_span_names to list span names. Covers every span unless filter_expr narrows it; " + mcpFilterExprToolsHint(filter.SpansEntity) + ".",
 			InputSchema: mcpMustInferFilterExprSchema[mcpGetSpanInstancesInput](mcpSpansFilterExprGrammar),
 			Annotations: readOnlyTool,
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetSpanInstancesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -728,7 +728,7 @@ func commonTools(cfg *Config) []Tool {
 		// get_span_metrics_over_time
 		newTool(&mcpsdk.Tool{
 			Name:        "get_span_metrics_over_time",
-			Description: "Get p50/p90/p95/p99 duration metrics over time for a span name. Covers every span unless filter_expr narrows it; " + mcpFilterExprToolsHint(filter.SpansEntity) + ".",
+			Description: "Get p50/p90/p95/p99 duration metrics over time for a root or child span. Use get_span_names to list span names. Covers every span unless filter_expr narrows it; " + mcpFilterExprToolsHint(filter.SpansEntity) + ".",
 			InputSchema: mcpMustInferFilterExprSchema[mcpGetSpanMetricsOverTimeInput](mcpSpansFilterExprGrammar),
 			Annotations: readOnlyTool,
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetSpanMetricsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -1488,15 +1488,15 @@ type mcpGetDevicesByLaunchTimeInput struct {
 	Offset     int    `json:"offset,omitempty" jsonschema:"Number of devices to skip when paginating (default: 0)"`
 }
 type mcpGetDevicesBySpanDurationInput struct {
-	AppID        string `json:"app_id" jsonschema:"UUID of the app to query"`
-	From         string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
-	To           string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
-	FilterExpr   string `json:"filter_expr,omitempty"`
-	RootSpanName string `json:"root_span_name" jsonschema:"Name of the root span to query"`
-	Percentile   string `json:"percentile,omitempty" jsonschema:"Percentile to rank by: p50, p90, or p95 (default: p95). Each device has all three percentiles"`
-	Order        string `json:"order,omitempty" jsonschema:"desc lists the device with the highest value first; asc lists the device with the lowest value first (default: desc)"`
-	Limit        int    `json:"limit,omitempty" jsonschema:"Maximum number of devices to return (default: 10, max: 30)"`
-	Offset       int    `json:"offset,omitempty" jsonschema:"Number of devices to skip when paginating (default: 0)"`
+	AppID      string `json:"app_id" jsonschema:"UUID of the app to query"`
+	From       string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
+	To         string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
+	FilterExpr string `json:"filter_expr,omitempty"`
+	SpanName   string `json:"span_name" jsonschema:"Name of the root or child span to query"`
+	Percentile string `json:"percentile,omitempty" jsonschema:"Percentile to rank by: p50, p90, or p95 (default: p95). Each device has all three percentiles"`
+	Order      string `json:"order,omitempty" jsonschema:"desc lists the device with the highest value first; asc lists the device with the lowest value first (default: desc)"`
+	Limit      int    `json:"limit,omitempty" jsonschema:"Maximum number of devices to return (default: 10, max: 30)"`
+	Offset     int    `json:"offset,omitempty" jsonschema:"Number of devices to skip when paginating (default: 0)"`
 }
 type mcpGetDevicesByMemoryUsageInput struct {
 	AppID      string `json:"app_id" jsonschema:"UUID of the app to query"`
@@ -1527,25 +1527,26 @@ type mcpGetBugReportInput struct {
 	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
 	BugReportID string `json:"bug_report_id" jsonschema:"ID of the bug report"`
 }
-type mcpGetRootSpanNamesInput struct {
-	AppID string `json:"app_id" jsonschema:"UUID of the app"`
+type mcpGetSpanNamesInput struct {
+	AppID    string `json:"app_id" jsonschema:"UUID of the app"`
+	SpanType string `json:"span_type,omitempty" jsonschema:"Span names to return: all, or root for root span names only (default: all)"`
 }
 type mcpGetSpanInstancesInput struct {
-	AppID        string `json:"app_id" jsonschema:"UUID of the app to query"`
-	RootSpanName string `json:"root_span_name" jsonschema:"Name of the root span to query"`
-	From         string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
-	To           string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
-	FilterExpr   string `json:"filter_expr,omitempty"`
-	Limit        int    `json:"limit,omitempty" jsonschema:"Maximum number of spans to return (default: 10)"`
-	Offset       int    `json:"offset,omitempty" jsonschema:"Number of spans to skip for pagination (default: 0)"`
+	AppID      string `json:"app_id" jsonschema:"UUID of the app to query"`
+	SpanName   string `json:"span_name" jsonschema:"Name of the root or child span to query"`
+	From       string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
+	To         string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
+	FilterExpr string `json:"filter_expr,omitempty"`
+	Limit      int    `json:"limit,omitempty" jsonschema:"Maximum number of spans to return (default: 10)"`
+	Offset     int    `json:"offset,omitempty" jsonschema:"Number of spans to skip for pagination (default: 0)"`
 }
 type mcpGetSpanMetricsOverTimeInput struct {
-	AppID        string `json:"app_id" jsonschema:"UUID of the app to query"`
-	RootSpanName string `json:"root_span_name" jsonschema:"Name of the root span to query"`
-	From         string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
-	To           string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
-	FilterExpr   string `json:"filter_expr,omitempty"`
-	Timezone     string `json:"timezone" jsonschema:"Timezone for time bucketing (e.g. America/New_York)"`
+	AppID      string `json:"app_id" jsonschema:"UUID of the app to query"`
+	SpanName   string `json:"span_name" jsonschema:"Name of the root or child span to query"`
+	From       string `json:"from,omitempty" jsonschema:"Start of time range (RFC3339, default: 7 days ago)"`
+	To         string `json:"to,omitempty" jsonschema:"End of time range (RFC3339, default: now)"`
+	FilterExpr string `json:"filter_expr,omitempty"`
+	Timezone   string `json:"timezone" jsonschema:"Timezone for time bucketing (e.g. America/New_York)"`
 }
 type mcpGetTraceInput struct {
 	AppID   string `json:"app_id" jsonschema:"UUID of the app"`
@@ -2796,14 +2797,14 @@ func (c *Config) mcpGetDevicesByLaunchTime(ctx context.Context, in mcpGetDevices
 }
 
 func (c *Config) mcpGetDevicesBySpanDuration(ctx context.Context, in mcpGetDevicesBySpanDurationInput) (*mcpsdk.CallToolResult, any, error) {
-	if in.RootSpanName == "" {
-		return nil, nil, fmt.Errorf("root_span_name is required")
+	if in.SpanName == "" {
+		return nil, nil, fmt.Errorf("span_name is required")
 	}
 	app, flt, page, err := c.mcpPrepareDevicesPage(ctx, in.AppID, in.From, in.To, in.FilterExpr, in.Order, in.Percentile, in.Limit, in.Offset)
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, next, previous, err := app.GetDevicesSpans(ctx, c.Deps.RchPool, flt, page, in.RootSpanName)
+	rows, next, previous, err := app.GetDevicesSpans(ctx, c.Deps.RchPool, flt, page, in.SpanName)
 	return mcpDevicesPageResult(rows, next, previous, err, "span duration")
 }
 
@@ -2889,20 +2890,25 @@ func (c *Config) mcpGetBugReport(ctx context.Context, in mcpGetBugReportInput) (
 	return mcpTextResult(string(data)), nil, nil
 }
 
-func (c *Config) mcpGetRootSpanNames(ctx context.Context, in mcpGetRootSpanNamesInput) (*mcpsdk.CallToolResult, any, error) {
+func (c *Config) mcpGetSpanNames(ctx context.Context, in mcpGetSpanNamesInput) (*mcpsdk.CallToolResult, any, error) {
 	deps := c.Deps
+	spanType := in.SpanType
+	if spanType == "" {
+		spanType = measure.SpanTypeAll
+	}
+	if !slices.Contains(measure.SpanTypes, spanType) {
+		return nil, nil, fmt.Errorf("span_type must be one of %s", strings.Join(measure.SpanTypes, ", "))
+	}
+
 	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	app := &measure.App{ID: &appID, TeamId: teamID}
-	names, spanErr := app.FetchRootSpanNames(ctx, deps.RchPool)
+	names, spanErr := app.FetchSpanNames(ctx, deps.RchPool, spanType)
 	if spanErr != nil {
-		return nil, nil, fmt.Errorf("failed to get root span names: %v", spanErr)
-	}
-	if names == nil {
-		names = []string{}
+		return nil, nil, fmt.Errorf("failed to get span names: %v", spanErr)
 	}
 	data, _ := json.Marshal(names)
 	return mcpTextResult(string(data)), nil, nil
@@ -2910,8 +2916,8 @@ func (c *Config) mcpGetRootSpanNames(ctx context.Context, in mcpGetRootSpanNames
 
 func (c *Config) mcpGetSpanInstances(ctx context.Context, in mcpGetSpanInstancesInput) (*mcpsdk.CallToolResult, any, error) {
 	deps := c.Deps
-	if in.RootSpanName == "" {
-		return nil, nil, fmt.Errorf("root_span_name is required")
+	if in.SpanName == "" {
+		return nil, nil, fmt.Errorf("span_name is required")
 	}
 
 	appID, teamID, flt, err := c.mcpPrepareFilter(ctx, filter.SpansEntity, in.AppID, in.From, in.To, in.FilterExpr, func(flt *filter.Filter) {
@@ -2931,7 +2937,7 @@ func (c *Config) mcpGetSpanInstances(ctx context.Context, in mcpGetSpanInstances
 
 	app := &measure.App{ID: &appID, TeamId: teamID}
 	spanCtx := ambient.WithTeamId(ctx, teamID)
-	spans, _, _, spanErr := app.GetSpansForSpanNameWithFilter(spanCtx, deps.RchPool, in.RootSpanName, flt)
+	spans, _, _, spanErr := app.GetSpansForSpanNameWithFilter(spanCtx, deps.RchPool, in.SpanName, flt)
 	if spanErr != nil {
 		return nil, nil, fmt.Errorf("failed to get span instances: %v", spanErr)
 	}
@@ -2941,8 +2947,8 @@ func (c *Config) mcpGetSpanInstances(ctx context.Context, in mcpGetSpanInstances
 
 func (c *Config) mcpGetSpanMetricsOverTime(ctx context.Context, in mcpGetSpanMetricsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
 	deps := c.Deps
-	if in.RootSpanName == "" {
-		return nil, nil, fmt.Errorf("root_span_name is required")
+	if in.SpanName == "" {
+		return nil, nil, fmt.Errorf("span_name is required")
 	}
 	if in.Timezone == "" {
 		return nil, nil, fmt.Errorf("timezone is required for over time tools")
@@ -2957,7 +2963,7 @@ func (c *Config) mcpGetSpanMetricsOverTime(ctx context.Context, in mcpGetSpanMet
 
 	app := &measure.App{ID: &appID, TeamId: teamID}
 	plotCtx := ambient.WithTeamId(ctx, teamID)
-	instances, plotErr := app.GetMetricsPlotForSpanNameWithFilter(plotCtx, deps.RchPool, in.RootSpanName, flt)
+	instances, plotErr := app.GetMetricsPlotForSpanNameWithFilter(plotCtx, deps.RchPool, in.SpanName, flt)
 	if plotErr != nil {
 		return nil, nil, fmt.Errorf("failed to get span metrics plot: %v", plotErr)
 	}

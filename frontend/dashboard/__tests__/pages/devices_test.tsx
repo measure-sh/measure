@@ -24,7 +24,7 @@ const mockUseDevicesListQuery = jest.fn((..._args: unknown[]): MockQuery => ({
 const mockUseDevicesSessionsPlotQuery = jest.fn(
   (..._args: unknown[]): MockQuery => ({ status: "pending", error: null }),
 );
-const mockUseRootSpanNamesQuery = jest.fn((..._args: unknown[]): MockQuery => ({
+const mockUseSpanNamesQuery = jest.fn((..._args: unknown[]): MockQuery => ({
   status: "pending",
   error: null,
 }));
@@ -41,8 +41,7 @@ jest.mock("@/app/query/hooks", () => ({
   useDevicesListQuery: (...args: unknown[]) => mockUseDevicesListQuery(...args),
   useDevicesSessionsPlotQuery: (...args: unknown[]) =>
     mockUseDevicesSessionsPlotQuery(...args),
-  useRootSpanNamesQuery: (...args: unknown[]) =>
-    mockUseRootSpanNamesQuery(...args),
+  useSpanNamesQuery: (...args: unknown[]) => mockUseSpanNamesQuery(...args),
 }));
 jest.mock("@/app/components/devices/sessions_plot", () => () => (
   <div data-testid="devices-sessions-plot" />
@@ -143,10 +142,13 @@ describe("DevicesPage", () => {
       error: null,
       data: [],
     });
-    mockUseRootSpanNamesQuery.mockReturnValue({
+    mockUseSpanNamesQuery.mockReturnValue({
       status: "success",
       error: null,
-      data: ["checkout", "search"],
+      data: [
+        { span_name: "checkout", is_root: true },
+        { span_name: "search", is_root: true },
+      ],
     });
   });
 
@@ -331,7 +333,7 @@ describe("DevicesPage", () => {
 
   it("asks for no span list when the app has no traces", () => {
     setApp("android");
-    mockUseRootSpanNamesQuery.mockReturnValue({
+    mockUseSpanNamesQuery.mockReturnValue({
       status: "success",
       error: null,
       data: [],

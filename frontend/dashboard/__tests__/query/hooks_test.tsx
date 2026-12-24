@@ -24,7 +24,7 @@ jest.mock("@/app/api/api_calls", () => {
     fetchBugReportsOverviewPlotFromServer: jest.fn(),
     fetchBuildsFromServer: jest.fn(),
     fetchFilterKeys: jest.fn(),
-    fetchRootSpanNamesFromServer: jest.fn(),
+    fetchSpanNamesFromServer: jest.fn(),
     fetchSpansFromServer: jest.fn(),
     fetchSpanMetricsPlotFromServer: jest.fn(),
     fetchErrorsOverviewFromServer: jest.fn(),
@@ -145,7 +145,7 @@ import {
   fetchJourneyErrorsFromServer,
   fetchJourneyTracesFromServer,
   fetchPinnedFunnelsFromServer,
-  fetchRootSpanNamesFromServer,
+  fetchSpanNamesFromServer,
   fetchSpanMetricsPlotFromServer,
   fetchSpansFromServer,
   reorderPinnedFunnelsFromServer,
@@ -215,7 +215,7 @@ import {
   useJourneyQuery,
   usePinnedFunnelsQuery,
   useReorderPinnedFunnelsMutation,
-  useRootSpanNamesQuery,
+  useSpanNamesQuery,
   useSaveFunnelMutation,
   useSessionQuery,
   useSetFunnelPinnedMutation,
@@ -230,7 +230,7 @@ const mockFetchBugReportsOverviewPlot =
   fetchBugReportsOverviewPlotFromServer as jest.Mock;
 const mockFetchBuilds = fetchBuildsFromServer as jest.Mock;
 const mockFetchFilterKeys = fetchFilterKeys as jest.Mock;
-const mockFetchRootSpanNames = fetchRootSpanNamesFromServer as jest.Mock;
+const mockFetchSpanNames = fetchSpanNamesFromServer as jest.Mock;
 const mockFetchSpans = fetchSpansFromServer as jest.Mock;
 const mockFetchSpanMetricsPlot = fetchSpanMetricsPlotFromServer as jest.Mock;
 const mockFetchErrorsOverview = fetchErrorsOverviewFromServer as jest.Mock;
@@ -409,40 +409,40 @@ describe("useFilterKeysQuery when searching", () => {
   });
 });
 
-describe("useRootSpanNamesQuery", () => {
+describe("useSpanNamesQuery", () => {
   const app = { id: "a1", name: "App 1", onboarded: true } as any;
 
   it("is disabled without an app", () => {
     const { wrapper } = makeWrapper();
-    const { result } = renderHook(() => useRootSpanNamesQuery(null), {
+    const { result } = renderHook(() => useSpanNamesQuery(null, "all"), {
       wrapper,
     });
     expect(result.current.fetchStatus).toBe("idle");
-    expect(mockFetchRootSpanNames).not.toHaveBeenCalled();
+    expect(mockFetchSpanNames).not.toHaveBeenCalled();
   });
 
   it("fetches for the app and returns the parsed results", async () => {
-    mockFetchRootSpanNames.mockResolvedValueOnce(["root.a", "root.b"]);
+    mockFetchSpanNames.mockResolvedValueOnce(["root.a", "root.b"]);
 
     const { wrapper } = makeWrapper();
-    const { result } = renderHook(() => useRootSpanNamesQuery(app), {
+    const { result } = renderHook(() => useSpanNamesQuery(app, "all"), {
       wrapper,
     });
 
     await waitFor(() => expect(result.current.status).toBe("success"));
 
     expect(result.current.data).toEqual(["root.a", "root.b"]);
-    expect(mockFetchRootSpanNames).toHaveBeenCalledWith(app);
+    expect(mockFetchSpanNames).toHaveBeenCalledWith(app, "all");
   });
 
   it("refetches when the app changes", async () => {
-    mockFetchRootSpanNames
+    mockFetchSpanNames
       .mockResolvedValueOnce(["root.a"])
       .mockResolvedValueOnce(["root.b"]);
 
     const { wrapper } = makeWrapper();
     const { result, rerender } = renderHook(
-      ({ current }: { current: any }) => useRootSpanNamesQuery(current),
+      ({ current }: { current: any }) => useSpanNamesQuery(current, "all"),
       { wrapper, initialProps: { current: app } },
     );
 
@@ -451,15 +451,15 @@ describe("useRootSpanNamesQuery", () => {
     rerender({ current: { ...app, id: "a2" } });
 
     await waitFor(() => expect(result.current.data).toEqual(["root.b"]));
-    expect(mockFetchRootSpanNames).toHaveBeenCalledTimes(2);
+    expect(mockFetchSpanNames).toHaveBeenCalledTimes(2);
   });
 
   it("surfaces a failed fetch as a query error", async () => {
     const failure = new ApiError(500, "request failed");
-    mockFetchRootSpanNames.mockRejectedValueOnce(failure);
+    mockFetchSpanNames.mockRejectedValueOnce(failure);
 
     const { wrapper } = makeWrapper();
-    const { result } = renderHook(() => useRootSpanNamesQuery(app), {
+    const { result } = renderHook(() => useSpanNamesQuery(app, "all"), {
       wrapper,
     });
 

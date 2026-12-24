@@ -3,7 +3,7 @@ import { App } from "../api/api_calls";
 
 const urlFiltersKeyMap = {
   appId: "a",
-  rootSpanName: "r",
+  spanName: "r",
   dateRange: "d",
   startDate: "sd",
   endDate: "ed",

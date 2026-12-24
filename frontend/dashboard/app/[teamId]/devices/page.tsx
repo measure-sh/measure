@@ -25,7 +25,7 @@ import TabSelect from "@/app/components/tab_select";
 import DevicesSessionsPlot from "@/app/components/devices/sessions_plot";
 import {
   useDevicesSessionsPlotQuery,
-  useRootSpanNamesQuery,
+  useSpanNamesQuery,
 } from "@/app/query/hooks";
 import { urlFiltersKeyMap } from "@/app/stores/filters_store";
 import { formatMemoryKilobytes, numberToKMB } from "@/app/utils/number_utils";
@@ -109,8 +109,8 @@ export default function DevicesPage({ params }: PageProps) {
 
   const [launchType, setLaunchType] = useState<LaunchType>("cold_launch");
   const [pickedSpanName, setPickedSpanName] = useState<string | null>(null);
-  const spanNamesQuery = useRootSpanNamesQuery(app);
-  const spanNames = spanNamesQuery.data ?? [];
+  const spanNamesQuery = useSpanNamesQuery(app, "root");
+  const spanNames = (spanNamesQuery.data ?? []).map((name) => name.span_name);
   const spanName =
     pickedSpanName !== null && spanNames.includes(pickedSpanName)
       ? pickedSpanName
@@ -299,7 +299,7 @@ export default function DevicesPage({ params }: PageProps) {
                 spanName === null
                   ? undefined
                   : linkTo("traces", deviceConditions(row), {
-                      [urlFiltersKeyMap.rootSpanName]: spanName,
+                      [urlFiltersKeyMap.spanName]: spanName,
                     })
               }
             />

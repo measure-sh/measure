@@ -3254,13 +3254,13 @@ paths:
           description: Rate limit of the requester has crossed maximum limits.
         "500":
           description: Measure server encountered an unfortunate error. Report this to your server administrator.
-  /apps/{id}/spans/roots/names:
+  /apps/{id}/spans/names:
     get:
-      operationId: getRootSpanNames
+      operationId: getSpanNames
       tags:
         - Traces
-      summary: Fetch an app's root span names
-      description: Fetch an app's root span names list with optional filters.
+      summary: Fetch an app's span names
+      description: Fetch an app's root and child span names, with root span names listed first.
       parameters:
         - name: id
           in: path
@@ -3269,6 +3269,16 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: span_type
+          in: query
+          required: false
+          description: Span names to return. `all` returns root and child span names. `root` returns only root span names.
+          schema:
+            type: string
+            default: all
+            enum:
+              - all
+              - root
       responses:
         "200":
           description: Successful response, no errors.
@@ -3280,13 +3290,21 @@ paths:
                   results:
                     type: array
                     items:
-                      type: string
+                      type: object
+                      properties:
+                        span_name:
+                          type: string
+                        is_root:
+                          type: boolean
+                          description: Whether at least one span with this name is a root span.
               examples:
                 response:
                   value:
                     results:
-                      - activity.onCreate
-                      - SampleApp.onCreate
+                      - span_name: activity.onCreate
+                        is_root: true
+                      - span_name: activity.inflateLayout
+                        is_root: false
         "400":
           description: Request URI is malformed or does not meet one or more acceptance criteria. Check the `error` field for more details.
         "401":

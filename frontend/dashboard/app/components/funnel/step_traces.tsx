@@ -48,7 +48,7 @@ export default function FunnelStepTraces({
     }
     const params = new URLSearchParams(dateRangeParams);
     params.set(urlFiltersKeyMap.appId, appId);
-    params.set(urlFiltersKeyMap.rootSpanName, spanName);
+    params.set(urlFiltersKeyMap.spanName, spanName);
     return `/${teamId}/traces?${params}`;
   };
 

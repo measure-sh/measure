@@ -1,4 +1,4 @@
-import type { App } from "../../api/api_calls";
+import type { App, SpanName } from "../../api/api_calls";
 import type { FilterKey, FilterKeysResponse } from "../../api/filter_types";
 import {
   buildConditionGroup,
@@ -19,7 +19,7 @@ export type UrlFilters = {
   appId: string | null;
   dateRange: UncheckedDateRange;
   filterExpr: string | null;
-  rootSpanName: string | null;
+  spanName: string | null;
 };
 
 export type AppsQueryState = {
@@ -37,7 +37,7 @@ export type KeysQueryState = {
 export type SpanNamesQueryState = {
   isError: boolean;
   isSuccess: boolean;
-  data: string[] | null | undefined;
+  data: SpanName[] | undefined;
 };
 
 export type RememberedFilters = {
@@ -55,7 +55,7 @@ export type FilterStatus =
 export type ResolvedFilters = {
   app: App;
   filterExpr: string | null;
-  rootSpanName: string | null;
+  spanName: string | null;
 };
 
 export type FilterResolution = {
@@ -143,27 +143,29 @@ export function resolveFilters({
       : { filterExpr: null, discarded: false };
 
   const urlAppSelected = app !== null && url.appId === app.id;
-  const names = spanNames?.isSuccess ? (spanNames.data ?? []) : null;
+  const names = spanNames?.isSuccess
+    ? (spanNames.data ?? []).map((name) => name.span_name)
+    : null;
   const urlNameKnown =
     urlAppSelected &&
-    url.rootSpanName !== null &&
+    url.spanName !== null &&
     names !== null &&
-    names.includes(url.rootSpanName);
-  const rootSpanName =
+    names.includes(url.spanName);
+  const spanName =
     names === null || names.length === 0
       ? null
       : urlNameKnown
-        ? url.rootSpanName
+        ? url.spanName
         : names[0];
-  const rootSpanNameDiscarded =
+  const spanNameDiscarded =
     spanNames !== null &&
     spanNames.isSuccess &&
     urlAppSelected &&
-    url.rootSpanName !== null &&
+    url.spanName !== null &&
     !urlNameKnown;
 
   const discarded =
-    appDiscarded || dateDiscarded || rootSpanNameDiscarded || filter.discarded;
+    appDiscarded || dateDiscarded || spanNameDiscarded || filter.discarded;
 
   const resolution = (
     status: FilterStatus,
@@ -189,21 +191,21 @@ export function resolveFilters({
       {
         app,
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       },
     );
   }
   if (keys.isError) {
     return resolution(
       { kind: "error", message: keysErrorMessage },
-      { app, filterExpr: null, rootSpanName },
+      { app, filterExpr: null, spanName },
     );
   }
   if (url.filterExpr !== null && !keysSettled) {
     return resolution({ kind: "loading" }, null);
   }
 
-  const filters = { app, filterExpr: filter.filterExpr, rootSpanName };
+  const filters = { app, filterExpr: filter.filterExpr, spanName };
   if (spanNames === null) {
     return resolution({ kind: "ready" }, filters);
   }

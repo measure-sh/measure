@@ -936,8 +936,8 @@ describe.each(apps)("sandbox routes agree: $app.name", (bundle) => {
     });
 
     it("gives every root span a reading in every bucket with its percentiles in order", async () => {
-      const names = await get(`/api/apps/${appId}/spans/roots/names`);
-      for (const spanName of names.results) {
+      const names = await get(`/api/apps/${appId}/spans/names?span_type=root`);
+      for (const { span_name: spanName } of names.results) {
         const metrics = await get(
           `/api/apps/${appId}/spans/plots/metrics?${query(range, { span_name: spanName })}`,
         );

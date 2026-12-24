@@ -3,6 +3,8 @@
 import { Check, ChevronsUpDown, Circle, CircleCheck } from "lucide-react";
 import React, { useState } from "react";
 
+import { cn } from "../utils/shadcn_utils";
+import { Badge } from "./badge";
 import { Button } from "./button";
 import {
   Command,
@@ -19,12 +21,13 @@ export enum DropdownSelectType {
   MultiString,
 }
 
-// An item whose shown text differs from the value that is selected, with an
-// optional color dot before the text.
+// An item whose displayed text differs from its selected value, with an
+// optional color dot before the text and an optional badge after it.
 export type DropdownSelectItem = {
   value: string;
   label: string;
   color?: string;
+  badge?: string;
 };
 
 interface DropdownSelectProps {
@@ -58,6 +61,7 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
   const options: DropdownSelectItem[] = items.map((item) =>
     typeof item === "string" ? { value: item, label: item } : item,
   );
+  const hasBadges = options.some((option) => option.badge !== undefined);
   const [selected, setSelected] = useState(initialSelected);
   const [searchValue, setSearchValue] = useState("");
   // Sync to a new initialSelected from the parent.
@@ -160,7 +164,13 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
         <span className="truncate">{getDisplayText()}</span>
         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
       </PopoverTrigger>
-      <PopoverContent className="p-0 w-max min-w-64 max-w-96" align="start">
+      <PopoverContent
+        className={cn(
+          "p-0 w-max min-w-64",
+          hasBadges ? "max-w-md" : "max-w-96",
+        )}
+        align="start"
+      >
         {/* getFilteredItems filters the options. Disabling cmdk filtering also
             prevents it from reordering them by match score. */}
         <Command shouldFilter={false}>
@@ -232,9 +242,20 @@ const DropdownSelect: React.FC<DropdownSelectProps> = ({
                   <span className="flex-1 truncate font-display text-sm">
                     {option.label}
                   </span>
-                  {!isMultiSelect() && isItemSelected(option.value) && (
-                    <Check className="h-4 w-4 ml-2" />
+                  {option.badge !== undefined && (
+                    <Badge variant="outline" className="ml-2 min-w-12 py-0">
+                      {option.badge}
+                    </Badge>
                   )}
+                  {!isMultiSelect() &&
+                    (hasBadges || isItemSelected(option.value)) && (
+                      <Check
+                        className={cn(
+                          "h-4 w-4 ml-2",
+                          !isItemSelected(option.value) && "invisible",
+                        )}
+                      />
+                    )}
                 </CommandItem>
               ))}
             </CommandGroup>

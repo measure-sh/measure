@@ -146,7 +146,7 @@ func main() {
 		apps.GET(":id/devices/memory", hdl.GetDevicesMemory)
 
 		// spans & traces
-		apps.GET(":id/spans/roots/names", hdl.GetRootSpanNames)
+		apps.GET(":id/spans/names", hdl.GetSpanNames)
 		apps.GET(":id/spans", hdl.GetSpansForSpanName)
 		apps.GET(":id/spans/plots/metrics", hdl.GetMetricsPlotForSpanName)
 		apps.GET(":id/traces/:traceId", hdl.GetTrace)

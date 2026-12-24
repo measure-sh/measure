@@ -727,10 +727,13 @@ export const overviewRoutes: SandboxRoute[] = [
   },
   {
     method: "GET",
-    path: "/api/apps/:appId/spans/roots/names",
-    handle: ({ params }) => {
-      const bundle = catalog().appById.get(params.appId);
-      return jsonResponse({ results: bundle?.rootSpanNames ?? [] });
+    path: "/api/apps/:appId/spans/names",
+    handle: ({ params, url }) => {
+      const spanNames = catalog().appById.get(params.appId)?.spanNames ?? [];
+      const rootOnly = url.searchParams.get("span_type") === "root";
+      return jsonResponse({
+        results: rootOnly ? spanNames.filter((n) => n.is_root) : spanNames,
+      });
     },
   },
 ];

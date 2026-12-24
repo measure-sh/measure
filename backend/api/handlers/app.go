@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1307,91 +1308,39 @@ func (h Handlers) RenameApp(c *gin.Context) {
 	})
 }
 
-func (h Handlers) GetRootSpanNames(c *gin.Context) {
-	deps := h.Deps
-	ctx := c.Request.Context()
-	id, err := uuid.Parse(c.Param("id"))
+func (h Handlers) GetSpanNames(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		msg := `id invalid or missing`
-		fmt.Println(msg, err)
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": msg,
-		})
+		c.JSON(http.StatusBadRequest, gin.H{"error": `id invalid or missing`})
 		return
 	}
-
-	app := measure.App{
-		ID: &id,
-	}
-	team, err := app.GetTeam(ctx, deps.PgPool)
-	if err != nil {
-		msg := "failed to get team from app id"
-		fmt.Println(msg, err)
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": msg,
-		})
+	spanType := c.DefaultQuery("span_type", measure.SpanTypeAll)
+	if !slices.Contains(measure.SpanTypes, spanType) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("span_type must be one of %v", measure.SpanTypes)})
 		return
 	}
-	if team == nil {
-		msg := fmt.Sprintf("no team exists for app [%s]", app.ID)
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": msg,
-		})
+	teamID, ok := h.authorizeApp(c, appID, *measure.ScopeAppRead)
+	if !ok {
 		return
 	}
-
-	userId := c.GetString("userId")
-	okTeam, err := measure.PerformAuthz(deps.PgPool, userId, team.ID.String(), *measure.ScopeTeamRead)
-	if err != nil {
-		msg := `failed to perform authorization`
-		fmt.Println(msg, err)
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": msg,
-		})
-		return
-	}
-
-	okApp, err := measure.PerformAuthz(deps.PgPool, userId, team.ID.String(), *measure.ScopeAppRead)
-	if err != nil {
-		msg := `failed to perform authorization`
-		fmt.Println(msg, err)
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": msg,
-		})
-		return
-	}
-
-	if !okTeam || !okApp {
-		msg := `you are not authorized to access this app`
-		c.JSON(http.StatusForbidden, gin.H{
-			"error": msg,
-		})
-		return
-	}
-
-	app.TeamId = *team.ID
 
 	lc := logcomment.New(2)
 	settings := clickhouse.Settings{
 		"log_comment":      lc.MustPut(logcomment.Root, logcomment.Spans),
 		"use_skip_indexes": 0,
 	}
+	ctx := chquery.WithSettings(c.Request.Context(), logcomment.Put(settings, lc, logcomment.Name, "names_list"))
 
-	ctx = chquery.WithSettings(ctx, logcomment.Put(settings, lc, logcomment.Name, "names_list"))
-
-	traceNames, err := app.FetchRootSpanNames(ctx, deps.RchPool)
+	app := measure.App{ID: &appID, TeamId: teamID}
+	spanNames, err := app.FetchSpanNames(ctx, h.Deps.RchPool, spanType)
 	if err != nil {
-		msg := "failed to get app's traces"
+		msg := "failed to get app's span names"
 		fmt.Println(msg, err)
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": msg,
-		})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"results": traceNames,
-	})
+	c.JSON(http.StatusOK, gin.H{"results": spanNames})
 }
 
 func (h Handlers) GetSpansForSpanName(c *gin.Context) {
@@ -1409,7 +1358,7 @@ func (h Handlers) GetSpansForSpanName(c *gin.Context) {
 
 	spans, next, previous, err := app.GetSpansForSpanNameWithFilter(ctx, deps.RchPool, spanName, &flt)
 	if err != nil {
-		msg := "failed to get app's root spans"
+		msg := "failed to get app's spans"
 		fmt.Println(msg, err)
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": msg,

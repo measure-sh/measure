@@ -528,7 +528,7 @@ export function SelectionDetailsView({
           {(trace) => {
             const href = linkTo(`/${teamId}/traces`, {
               [urlFiltersKeyMap.appId]: appId,
-              [urlFiltersKeyMap.rootSpanName]: trace.span_name,
+              [urlFiltersKeyMap.spanName]: trace.span_name,
             });
             return (
               <StepRow

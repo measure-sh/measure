@@ -242,7 +242,7 @@ func checkDeviceTelemetry(ctx context.Context, t *testing.T, config *Config, eva
 	expect("p95 launch", p95, evalPixel, *p95.P95, float64(evalPixel.p95LaunchMs()))
 	p50 := top("get_devices_by_launch_time", map[string]any{"percentile": "p50"})
 	expect("p50 launch", p50, evalXiaomi, *p50.P50, float64(evalXiaomi.launchMs))
-	span := top("get_devices_by_span_duration", map[string]any{"root_span_name": deviceSpan})
+	span := top("get_devices_by_span_duration", map[string]any{"span_name": deviceSpan})
 	expect("span", span, evalXiaomi, *span.P95, float64(evalXiaomi.spanMs))
 	memory := top("get_devices_by_memory_usage", map[string]any{})
 	expect("memory", memory, evalXiaomi, *memory.P95, float64(evalXiaomi.memoryKB))

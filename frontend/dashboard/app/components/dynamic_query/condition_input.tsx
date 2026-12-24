@@ -56,14 +56,14 @@ type OpenPicker = { kind: "keys"; groupId: string } | OpenRowPicker;
 export type ConditionScope = {
   appId: string;
   date: DateSelection | null;
-  rootSpanName: string | null;
+  spanName: string | null;
   discarded: boolean;
 };
 
 type PendingEdit = {
   appId: string;
   date: DateSelection | null;
-  rootSpanName: string | null;
+  spanName: string | null;
   tree: ConditionGroup;
   from: string | null;
   to: string | null;
@@ -101,7 +101,7 @@ function settle(
     scope.discarded ||
     edit.appId !== scope.appId ||
     !sameDate(edit.date, scope.date) ||
-    (edit.rootSpanName !== null && edit.rootSpanName !== scope.rootSpanName)
+    (edit.spanName !== null && edit.spanName !== scope.spanName)
   ) {
     return null;
   }
@@ -322,7 +322,7 @@ export default function ConditionInput<Key extends FilterKey>({
   if (keys === null) {
     return <Skeleton className="h-9 flex-1 min-w-64" />;
   }
-  const { date, rootSpanName } = scope;
+  const { date, spanName } = scope;
 
   function baseFor(id: string | null): ConditionGroup {
     const picker = pending?.picker ?? null;
@@ -361,7 +361,7 @@ export default function ConditionInput<Key extends FilterKey>({
     setEdit({
       appId,
       date,
-      rootSpanName,
+      spanName,
       tree,
       from: pending !== null ? pending.from : filterExpr,
       to: text,

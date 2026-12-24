@@ -11,6 +11,7 @@ import (
 
 	"backend/libs/dynamicquery"
 	"backend/libs/filter"
+	"backend/libs/span"
 	"backend/testinfra"
 
 	"github.com/google/uuid"
@@ -193,6 +194,34 @@ func TestGetSpansForSpanNameWithFilter(t *testing.T) {
 			t.Fatalf("want the last page with one before it, got %d spans next=%v previous=%v", len(spans), next, previous)
 		}
 	})
+}
+
+func TestFetchSpanNames(t *testing.T) {
+	f, base := newSpanFixture(t)
+	parentID := "00000000000000aa"
+	for _, row := range []testinfra.SpanRow{
+		{SpanName: "child_only", ParentID: parentID, StartTime: base.Add(time.Hour)},
+		{SpanName: "db_query", ParentID: parentID, StartTime: base.Add(time.Minute)},
+	} {
+		th.SeedSpanRows(f.ctx, t, f.teamID.String(), f.appID.String(), 1, row)
+	}
+
+	roots := []span.PickerSpanName{
+		{SpanName: "http_request", IsRoot: true},
+		{SpanName: "db_query", IsRoot: true},
+	}
+	for spanType, want := range map[string][]span.PickerSpanName{
+		SpanTypeAll:  append(slices.Clone(roots), span.PickerSpanName{SpanName: "child_only"}),
+		SpanTypeRoot: roots,
+	} {
+		got, err := f.app.FetchSpanNames(f.ctx, deps.RchPool, spanType)
+		if err != nil {
+			t.Fatalf("FetchSpanNames(%s): %v", spanType, err)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("FetchSpanNames(%s): want root names first, then newest first: %v, got %v", spanType, want, got)
+		}
+	}
 }
 
 func metricsVersions(t *testing.T, flt *filter.Filter, f spanFixture, plotTimeGroup string) map[string]bool {

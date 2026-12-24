@@ -9,7 +9,7 @@ import { useEffect } from "react";
 
 const mockUseAppsQuery = jest.fn();
 const mockUseFilterKeysQuery = jest.fn();
-const mockUseRootSpanNamesQuery = jest.fn();
+const mockUseSpanNamesQuery = jest.fn();
 const mockToastNegative = jest.fn();
 
 jest.mock("next/navigation", () =>
@@ -34,7 +34,7 @@ jest.mock("@/app/query/hooks", () => ({
     entity: string,
     keyNames: string[],
   ) => mockUseFilterKeysQuery(appId, entity, keyNames),
-  useRootSpanNamesQuery: (app: unknown) => mockUseRootSpanNamesQuery(app),
+  useSpanNamesQuery: (...args: unknown[]) => mockUseSpanNamesQuery(...args),
 }));
 
 import { useFilterPage } from "@/app/components/filter_bar/use_filter_page";
@@ -76,9 +76,12 @@ function keysLoaded(keys: FilterKey[] = [mappingTypeKey]) {
   });
 }
 
-function namesLoaded(names: string[] | null) {
-  mockUseRootSpanNamesQuery.mockReturnValue({
-    data: names,
+const spanNamesOf = (...names: string[]) =>
+  names.map((name) => ({ span_name: name, is_root: true }));
+
+function namesLoaded(...names: string[]) {
+  mockUseSpanNamesQuery.mockReturnValue({
+    data: spanNamesOf(...names),
     isSuccess: true,
     isError: false,
   });
@@ -120,7 +123,7 @@ describe("useFilterPage", () => {
     mockUseFilterKeysQuery.mockClear();
     appsLoaded();
     keysLoaded();
-    mockUseRootSpanNamesQuery.mockReturnValue({
+    mockUseSpanNamesQuery.mockReturnValue({
       data: undefined,
       isSuccess: false,
       isError: false,
@@ -136,7 +139,7 @@ describe("useFilterPage", () => {
       expect(page.value).toMatchObject({
         app: apps[0],
         filterExpr: null,
-        rootSpanName: null,
+        spanName: null,
       });
       expect(page.filterParams).toEqual({
         appId: "app-1",
@@ -290,15 +293,15 @@ describe("useFilterPage", () => {
       mockRouter.setUrl(
         "?a=app-1&d=Last+6+Hours&r=span.first&filter_expr=mapping_type%3Ain%3Adsym",
       );
-      mockUseRootSpanNamesQuery.mockImplementation((app: App) =>
+      mockUseSpanNamesQuery.mockImplementation((app: App) =>
         app.id === "app-1"
-          ? { data: ["span.first"], isSuccess: true, isError: false }
+          ? { data: spanNamesOf("span.first"), isSuccess: true, isError: false }
           : { data: undefined, isSuccess: false, isError: false },
       );
-      await renderPage({ ...paginated, entity: "spans", rootSpan: true });
+      await renderPage({ ...paginated, entity: "spans", hasSpanName: true });
 
       await act(async () => {
-        page.onChange({ appId: "app-2", filterExpr: null, rootSpanName: null });
+        page.onChange({ appId: "app-2", filterExpr: null, spanName: null });
       });
 
       expect(mockRouter.urlParams()).toEqual({
@@ -630,26 +633,26 @@ describe("useFilterPage", () => {
     });
   });
 
-  describe("the root span", () => {
+  describe("the span name", () => {
     const traces: Options = {
       teamId: "team-1",
       entity: "spans",
       paginationLimit: 5,
-      rootSpan: true,
+      hasSpanName: true,
     };
 
     it("settles on the first name and writes it", async () => {
-      namesLoaded(["span.first", "span.second"]);
+      namesLoaded("span.first", "span.second");
       await renderPage(traces);
 
       expect(mockRouter.urlParams()).toEqual({ ...settled, r: "span.first" });
-      expect(page.value?.rootSpanName).toBe("span.first");
-      expect(page.spanNames).toEqual(["span.first", "span.second"]);
+      expect(page.value?.spanName).toBe("span.first");
+      expect(page.spanNames).toEqual(spanNamesOf("span.first", "span.second"));
     });
 
     it("discards a name the app does not have", async () => {
       mockRouter.setUrl("?a=app-1&r=span.gone&po=10");
-      namesLoaded(["span.first", "span.second"]);
+      namesLoaded("span.first", "span.second");
       await renderPage(traces);
 
       expect(mockRouter.urlParams()).toEqual({
@@ -662,11 +665,11 @@ describe("useFilterPage", () => {
 
     it("is ready with no name when the app never reported a trace", async () => {
       mockRouter.setUrl("?a=app-1&po=10");
-      namesLoaded(null);
+      namesLoaded();
       await renderPage(traces);
 
       expect(page.status).toEqual({ kind: "ready" });
-      expect(page.value?.rootSpanName).toBeNull();
+      expect(page.value?.spanName).toBeNull();
       expect(page.spanNames).toEqual([]);
       expect(mockRouter.urlParams()).toEqual({ ...settled, po: "10" });
       expect(mockToastNegative).not.toHaveBeenCalled();
@@ -674,7 +677,7 @@ describe("useFilterPage", () => {
 
     it("discards a name the URL carries for an app that never reported a trace", async () => {
       mockRouter.setUrl("?a=app-1&r=span.first&po=10");
-      namesLoaded(null);
+      namesLoaded();
       await renderPage(traces);
 
       expect(page.status).toEqual({ kind: "ready" });
@@ -686,14 +689,14 @@ describe("useFilterPage", () => {
       await renderPage(traces);
 
       expect(page.status).toEqual({ kind: "loading" });
-      expect(page.value).toMatchObject({ app: apps[0], rootSpanName: null });
+      expect(page.value).toMatchObject({ app: apps[0], spanName: null });
       expect(page.spanNames).toBeNull();
       expect(page.filterParams).toBeNull();
       expect(mockRouter.urlParams()).toEqual({});
     });
 
     it("reports names that could not be fetched", async () => {
-      mockUseRootSpanNamesQuery.mockReturnValue({
+      mockUseSpanNamesQuery.mockReturnValue({
         data: undefined,
         isSuccess: false,
         isError: true,
@@ -709,12 +712,12 @@ describe("useFilterPage", () => {
     });
 
     it("stays null on a page without a span selector", async () => {
-      namesLoaded(["span.first"]);
+      namesLoaded("span.first");
       await renderPage();
 
-      expect(mockUseRootSpanNamesQuery).toHaveBeenLastCalledWith(null);
+      expect(mockUseSpanNamesQuery).toHaveBeenLastCalledWith(null, "all");
       expect(page.spanNames).toBeNull();
-      expect(page.value?.rootSpanName).toBeNull();
+      expect(page.value?.spanName).toBeNull();
     });
   });
 
