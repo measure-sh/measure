@@ -2611,7 +2611,7 @@ func dashboardLifecycleTypes() []string {
 const dashboardLaunchDurationExpr = "multiIf(" +
 	"type = 'cold_launch' and `cold_launch.duration` > 0 and `cold_launch.duration` <= 30000, `cold_launch.duration`, " +
 	"type = 'warm_launch' and `warm_launch.duration` > 0 and `warm_launch.duration` <= 10000, `warm_launch.duration`, " +
-	"type = 'hot_launch' and `hot_launch.duration` > 0, `hot_launch.duration`, null)"
+	"type = 'hot_launch' and `hot_launch.duration` > 0 and `hot_launch.duration` <= 10000, `hot_launch.duration`, null)"
 
 // The usage values are the same as on the memory page.
 const dashboardMemoryUsageExpr = "multiIf(" +
