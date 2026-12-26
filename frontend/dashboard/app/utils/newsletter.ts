@@ -354,31 +354,12 @@ export async function subscribeContact(
   return res.ok;
 }
 
-/** Best guess at the caller's IP, from the proxy headers. */
+/** Best guess at the caller's IP, from the proxy headers. Turnstile uses it
+ * as an extra signal, so a spoofed value only weakens that signal. */
 export function clientIp(request: Request): string | null {
   return (
     request.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
     request.headers.get("x-real-ip") ||
     null
   );
-}
-
-/**
- * In-memory sliding-window limiter keyed by IP. Resets when the process
- * restarts, which is fine for slowing down a single noisy client.
- */
-export function createRateLimiter(limit: number, windowMs: number) {
-  const log = new Map<string, number[]>();
-  return function isLimited(key: string, now = Date.now()): boolean {
-    const recent = (log.get(key) ?? []).filter((at) => now - at < windowMs);
-    const limited = recent.length >= limit;
-    if (!limited) {
-      recent.push(now);
-    }
-    log.set(key, recent);
-    if (log.size > 10_000) {
-      log.clear();
-    }
-    return limited;
-  };
 }

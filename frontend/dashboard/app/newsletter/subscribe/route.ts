@@ -1,6 +1,5 @@
 import {
   clientIp,
-  createRateLimiter,
   newsletterConfig,
   normalizeEmail,
   sendConfirmEmail,
@@ -12,8 +11,6 @@ import {
 // /api/* to the backend. See app/utils/newsletter.ts for the whole flow.
 
 export const dynamic = "force-dynamic";
-
-const isRateLimited = createRateLimiter(5, 10 * 60_000);
 
 /**
  * Probe: 200 with the Turnstile site key when the newsletter is configured,
@@ -35,14 +32,6 @@ export async function POST(request: Request) {
   if (!config) {
     return new Response(null, { status: 404 });
   }
-  const ip = clientIp(request);
-  if (isRateLimited(ip ?? "unknown")) {
-    return Response.json(
-      { error: "Too many attempts. Try again in a few minutes." },
-      { status: 429 },
-    );
-  }
-
   let body: Record<string, unknown>;
   try {
     body = await request.json();
@@ -64,7 +53,9 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!(await verifyTurnstile(body.turnstileToken, ip, config))) {
+  if (
+    !(await verifyTurnstile(body.turnstileToken, clientIp(request), config))
+  ) {
     return Response.json(
       { error: "We couldn't verify you're human. Refresh and try again." },
       { status: 403 },

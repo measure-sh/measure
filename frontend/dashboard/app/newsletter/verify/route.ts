@@ -1,6 +1,4 @@
 import {
-  clientIp,
-  createRateLimiter,
   newsletterConfig,
   subscribeContact,
   verifyConfirmToken,
@@ -11,20 +9,11 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const isRateLimited = createRateLimiter(10, 10 * 60_000);
-
 export async function POST(request: Request) {
   const config = newsletterConfig();
   if (!config) {
     return new Response(null, { status: 404 });
   }
-  if (isRateLimited(clientIp(request) ?? "unknown")) {
-    return Response.json(
-      { error: "Too many attempts. Try again in a few minutes." },
-      { status: 429 },
-    );
-  }
-
   let token: unknown;
   try {
     ({ token } = await request.json());

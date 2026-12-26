@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
 import {
   createConfirmToken,
-  createRateLimiter,
   NewsletterConfig,
   newsletterConfig,
   normalizeEmail,
@@ -138,17 +137,6 @@ describe("confirm tokens", () => {
       expect(verifyConfirmToken(token, config, NOON)).toBeNull();
     },
   );
-});
-
-describe("createRateLimiter", () => {
-  it("allows the limit per window, then blocks until it slides", () => {
-    const limited = createRateLimiter(2, 1000);
-    expect(limited("ip", 0)).toBe(false);
-    expect(limited("ip", 10)).toBe(false);
-    expect(limited("ip", 20)).toBe(true);
-    expect(limited("other", 20)).toBe(false);
-    expect(limited("ip", 1001)).toBe(false);
-  });
 });
 
 describe("Resend and Turnstile calls", () => {

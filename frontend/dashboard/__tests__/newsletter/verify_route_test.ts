@@ -4,6 +4,7 @@
  * signed token creates a Resend contact.
  */
 import { afterEach, beforeEach, describe, expect, it } from "@jest/globals";
+import * as route from "@/app/newsletter/verify/route";
 import { createConfirmToken, newsletterConfig } from "@/app/utils/newsletter";
 
 const ENV = {
@@ -21,19 +22,13 @@ const saved = Object.fromEntries(
 );
 const fetchMock = jest.fn() as jest.MockedFunction<typeof fetch>;
 
-// Each test loads the route fresh, so its rate limiter starts empty.
-function loadRoute(): typeof import("@/app/newsletter/verify/route") {
-  let route!: typeof import("@/app/newsletter/verify/route");
-  jest.isolateModules(() => {
-    route = require("@/app/newsletter/verify/route");
-  });
-  return route;
-}
-
-function post(path: string, body: unknown, ip = "1.2.3.4") {
+function post(path: string, body: unknown) {
   return new Request(`https://measure.sh${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", "x-forwarded-for": ip },
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": "1.2.3.4",
+    },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -55,7 +50,7 @@ describe("/newsletter/verify", () => {
   it("subscribes the email in a valid token", async () => {
     fetchMock.mockResolvedValue(Response.json({ id: "c_1" }));
     const token = createConfirmToken("dev@example.com", newsletterConfig()!);
-    const res = await loadRoute().POST(post("/newsletter/verify", { token }));
+    const res = await route.POST(post("/newsletter/verify", { token }));
     expect(res.status).toBe(200);
     expect(String(fetchMock.mock.calls[0][0])).toBe(
       "https://api.resend.com/contacts",
@@ -66,7 +61,7 @@ describe("/newsletter/verify", () => {
   });
 
   it("rejects an invalid token without calling Resend", async () => {
-    const res = await loadRoute().POST(
+    const res = await route.POST(
       post("/newsletter/verify", { token: "forged.token" }),
     );
     expect(res.status).toBe(400);
@@ -76,7 +71,7 @@ describe("/newsletter/verify", () => {
   it("returns 502 when Resend fails", async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 500 }));
     const token = createConfirmToken("dev@example.com", newsletterConfig()!);
-    const res = await loadRoute().POST(post("/newsletter/verify", { token }));
+    const res = await route.POST(post("/newsletter/verify", { token }));
     expect(res.status).toBe(502);
   });
 });
