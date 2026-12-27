@@ -1005,7 +1005,7 @@ func (c *Config) ingestSlackContext(ctx context.Context, conv *conversation, ev 
 			return
 		}
 		// Meter the summarization. trackAgentTokens no-ops on zero.
-		trackAgentTokens(c.Deps, customerID, model, callUsage(usage))
+		c.trackAgentTokens(customerID, model, callUsage(usage))
 		if summary != "" {
 			stored := storedMessage{
 				msg:   chatMessage{Role: "system", Content: slackContextPrefix + summary},

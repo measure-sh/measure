@@ -154,7 +154,10 @@ export async function POST(request: Request) {
     });
   }
 
-  const provider = createOpenRouter({ apiKey: config.apiKey });
+  const provider = createOpenRouter({
+    apiKey: config.apiKey,
+    baseURL: process.env.LLM_CUSTOM_URL || undefined,
+  });
   const reqJson = await request.json();
 
   const result = streamText({

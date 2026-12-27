@@ -143,11 +143,12 @@ func newTestAgent(t *testing.T, responses ...string) (*Config, *stubLLM) {
 	srv := httptest.NewServer(stub)
 	t.Cleanup(srv.Close)
 	cfg := &Config{
-		Deps:        deps,
-		BaseURL:     srv.URL,
-		APIKey:      "test-key",
-		ModelSmall:  "test-small",
-		ModelMedium: "test-medium",
+		Deps:                deps,
+		BaseURL:             srv.URL,
+		APIKey:              "test-key",
+		ModelSmall:          "test-small",
+		ModelMedium:         "test-medium",
+		CompactionThreshold: 200000,
 	}
 	cfg.initTools()
 	return cfg, stub

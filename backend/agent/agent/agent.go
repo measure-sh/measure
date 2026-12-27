@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -138,11 +140,18 @@ type Config struct {
 	// c.Deps.
 	Deps *server.Deps
 
-	BaseURL     string
+	BaseURL string
+	// CustomLLM is true when LLM_CUSTOM_URL is set. The agent then uses the
+	// operator's own LLM, so its usage is not billed.
+	CustomLLM   bool
 	APIKey      string
 	ModelSmall  string
 	ModelMedium string
 	ModelLarge  string
+
+	// CompactionThreshold sets the context size that triggers compaction before
+	// the next turn.
+	CompactionThreshold int
 
 	sampling *chatSampling
 
@@ -178,12 +187,26 @@ func NewConfig() *Config {
 		log.Println("LLM_AGENT_MODEL_MEDIUM env var not set, the ask_question tool will return errors")
 	}
 
+	customURL := os.Getenv("LLM_CUSTOM_URL")
+
+	compactionThreshold := 200000
+	if value := os.Getenv("LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD"); value != "" {
+		threshold, err := strconv.Atoi(value)
+		if err == nil && threshold >= 0 {
+			compactionThreshold = threshold
+		} else {
+			log.Printf("LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD = %q, want zero or a positive integer; using %d", value, compactionThreshold)
+		}
+	}
+
 	cfg := &Config{
-		BaseURL:     openRouterURL,
-		APIKey:      apiKey,
-		ModelSmall:  modelSmall,
-		ModelMedium: modelMedium,
-		ModelLarge:  os.Getenv("LLM_AGENT_MODEL_LARGE"),
+		BaseURL:             cmp.Or(customURL, openRouterURL),
+		CustomLLM:           customURL != "",
+		APIKey:              apiKey,
+		ModelSmall:          modelSmall,
+		ModelMedium:         modelMedium,
+		ModelLarge:          os.Getenv("LLM_AGENT_MODEL_LARGE"),
+		CompactionThreshold: compactionThreshold,
 	}
 
 	cfg.initTools()
@@ -631,7 +654,7 @@ func (c *Config) runTurn(ctx context.Context, t turn) (answer string, chartsOut 
 	history, comp = c.compactIfNeeded(ctx, t.conv.ID, history)
 	// Compaction runs a small-model call, so meter it on that model, a no-op
 	// when no compaction happened.
-	trackAgentTokens(c.Deps, t.customerID, c.ModelSmall, comp)
+	c.trackAgentTokens(t.customerID, c.ModelSmall, comp)
 
 	messages := make([]chatMessage, 0, len(history)+2)
 	// The app list is what the prompt shows the model and what run_sql
@@ -756,7 +779,7 @@ func (c *Config) runTurn(ctx context.Context, t turn) (answer string, chartsOut 
 				msg: chatMessage{Role: "assistant", Content: turnFailureMarker},
 			})
 			c.persistTurn(ctx, t.conv.ID, newMessages)
-			trackAgentTokens(c.Deps, t.customerID, c.ModelMedium, turn)
+			c.trackAgentTokens(t.customerID, c.ModelMedium, turn)
 			return "", nil, err
 		}
 
@@ -818,7 +841,7 @@ func (c *Config) runTurn(ctx context.Context, t turn) (answer string, chartsOut 
 	}
 
 	c.persistTurn(ctx, t.conv.ID, newMessages)
-	trackAgentTokens(c.Deps, t.customerID, c.ModelMedium, turn)
+	c.trackAgentTokens(t.customerID, c.ModelMedium, turn)
 
 	if answer == "" {
 		return "", nil, errNoAnswer

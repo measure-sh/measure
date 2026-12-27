@@ -88,6 +88,39 @@ docker compose watch
 docker compose up --watch
 ```
 
+### Local LLM
+
+The Slack agent and docs chat use OpenRouter by default. To run them with a model on your own machine, use [llama.cpp](https://github.com/ggml-org/llama.cpp) and a local model. This example uses Qwen4 35B A3B.
+
+Install llama.cpp and start the model server. It downloads the model on first start.
+
+```sh
+llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL --no-mmproj \
+  --alias qwen4-35b-a3b --host 127.0.0.1 --port 8089 \
+  -c 131072 -np 1 --cache-ram 4096 --reasoning off \
+  --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 \
+  --spec-type draft-mtp --spec-draft-n-max 2
+```
+
+Then, from the `self-host` directory, start the services with these variables. They override the corresponding values in your `.env` file:
+
+```sh
+LLM_CUSTOM_URL=http://host.docker.internal:8089/v1 \
+LLM_AGENT_KEY=local-key \
+LLM_DOCS_CHAT_KEY=local-key \
+LLM_AGENT_MODEL_SMALL=local/qwen4-35b-a3b \
+LLM_AGENT_MODEL_MEDIUM=local/qwen4-35b-a3b \
+LLM_AGENT_MODEL_LARGE=local/qwen4-35b-a3b \
+LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD=64000 \
+docker compose up --build --watch
+```
+
+llama.cpp ignores the API keys, but the services still require a value for them. To return to OpenRouter, start the services without these variables.
+
+`LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD` sets the conversation size, in tokens, at which the Slack agent summarizes older messages. The agent checks the previous turn's size before the next turn runs. Set this well below the context size configured by `-c`, so the question that crosses the limit still has room to finish.
+
+The first agent question after the model server starts takes a few minutes while the model reads the full prompt. Later questions reuse the prompt and are much faster.
+
 ### Shutdown services
 
 To stop all services and to remove all containers, run.
@@ -222,12 +255,26 @@ go test -tags eval -run 'TestEvalCompaction$' -parallel 8 -timeout 20m -v -count
 
 | Variable | Description |
 | --- | --- |
-| `LLM_AGENT_KEY` | OpenRouter API key. The evals are skipped when it is not set. |
-| `EVAL_MODELS` | Comma-separated OpenRouter model ids to compare. Defaults to `LLM_AGENT_MODEL_MEDIUM` for the answer evals and `LLM_AGENT_MODEL_SMALL` for the compaction evals. Append `@provider`, using a tag from the model's OpenRouter provider list such as `deepinfra/fp8`, to have only that provider serve the model. Without it, OpenRouter picks a provider for each call, and cost and latency vary between runs. |
-| `EVAL_JUDGE_MODEL` | OpenRouter model id the judge runs on, with an optional `@provider` as in `EVAL_MODELS`. Required; the evals fail when it is not set. |
-| `EVAL_JUDGE_REASONING_EFFORT` | Optional reasoning effort for the judge model: `low`, `medium` or `high`. Without it, the model uses its default effort. |
+| `LLM_AGENT_KEY` | OpenRouter API key. Required if an evaluated model or the judge uses OpenRouter; the evals are skipped if the key is missing. |
+| `EVAL_MODELS` | Comma-separated OpenRouter model ids to compare. Defaults to `LLM_AGENT_MODEL_MEDIUM` for the answer evals and `LLM_AGENT_MODEL_SMALL` for the compaction evals. Append `@provider`, using a tag from the model's OpenRouter provider list such as `deepinfra/fp8`, to have only that provider serve the model. Without it, OpenRouter picks a provider for each call, and cost and latency vary between runs. Model ids starting with `local/` run on the local model server. |
+| `EVAL_JUDGE_COMMAND` | Shell command to run the judge on your machine, such as a coding agent. It receives the prompt on stdin and must print only its reply to stdout. If both this and `EVAL_JUDGE_MODEL` are set, this command is used. To use `EVAL_JUDGE_MODEL` for a single run, put `EVAL_JUDGE_COMMAND=` in front of the `go test` command. |
+| `EVAL_JUDGE_MODEL` | OpenRouter model ID for the judge, with an optional `@provider` as in `EVAL_MODELS`. Required unless `EVAL_JUDGE_COMMAND` is set. |
+| `EVAL_JUDGE_REASONING_EFFORT` | Optional reasoning effort for `EVAL_JUDGE_MODEL`: `low`, `medium` or `high`. If unset, the model uses its default effort. |
 | `EVAL_TRIALS` | How many times each case runs. Defaults to 1. Use 3 or more when comparing models, since answers vary between runs. |
 | `EVAL_SURFACES` | Answer and funnel evals only. `mcp`, `slack` or both, comma-separated. Defaults to both. MCP runs send the app ids a caller would; Slack runs are thread mentions, where the model picks the apps itself and can draw charts. Cases with follow-up questions run on Slack only. |
+
+To run evals with a local model, start the model server as described in [Local LLM](#local-llm), then set `EVAL_MODELS` to `local/` followed by a model name. The name labels the results; the server always uses the model it was started with. The example below uses Qwen4 35B A3B with Claude Code as the judge and requires no OpenRouter key:
+
+```sh
+cd backend/agent
+EVAL_MODELS=local/qwen4-35b-a3b \
+EVAL_JUDGE_COMMAND='claude -p --model claude-opus-5-6 --effort low --tools "" --setting-sources "" --strict-mcp-config --no-session-persistence' \
+go test -tags eval -run 'TestEvalAnswers$' -parallel 1 -timeout 60m -v -count=1 ./agent/
+```
+
+Any command-line tool can serve as the judge. Use its flags to disable personal settings, instructions and tools, as in this example, because they can affect grading.
+
+Keep `-parallel 1` when using a local model. Parallel trials share the machine, so each runs more slowly and may time out.
 
 Trials run in parallel up to the `-parallel` limit. A pinned provider may answer a high limit with rate limit errors, which show up as failed trials.
 
