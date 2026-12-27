@@ -10,13 +10,15 @@ import (
 
 	"backend/libs/autumn"
 	autumntest "backend/libs/autumn/testhelpers"
+	"backend/libs/concur"
 
 	"github.com/google/uuid"
 )
 
-// TestTrackAgentTokens checks the usage reported to Autumn: input/output exclude
-// the cache and reasoning pools (Autumn prices those separately), the pools are
-// sent on their own, and the model id is OpenRouter-namespaced.
+// TestTrackAgentTokens checks that cache and reasoning tokens are excluded
+// from input and output counts and sent in their own pools. It also checks
+// that the model ID receives the OpenRouter namespace and custom LLM usage
+// is not reported.
 func TestTrackAgentTokens(t *testing.T) {
 	got := make(chan autumn.TrackTokensRequest, 1)
 	orig := autumn.TrackTokens
@@ -26,7 +28,13 @@ func TestTrackAgentTokens(t *testing.T) {
 	}
 	t.Cleanup(func() { autumn.TrackTokens = orig })
 
-	trackAgentTokens(deps, "cust_123", "deepseek/deepseek-v3", tokenUsage{
+	(&Config{Deps: deps, CustomLLM: true}).trackAgentTokens("cust_local", "local/model", tokenUsage{prompt: 1000, completion: 200})
+	concur.GlobalWg.Wait()
+	if len(got) != 0 {
+		t.Fatal("usage of a custom LLM was reported to Autumn")
+	}
+
+	(&Config{Deps: deps}).trackAgentTokens("cust_123", "deepseek/deepseek-v3", tokenUsage{
 		prompt: 1000, completion: 200, reasoning: 50, cacheRead: 600, cacheWrite: 100,
 	})
 

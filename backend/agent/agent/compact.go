@@ -15,14 +15,9 @@ import (
 // history before each turn. First, tool results from turns before the last
 // one are elided from the prompt, since the assistant's answer after each one
 // already states what the data showed. Second, if the context has still grown
-// past compactionThresholdTokens, everything before the last turn is
-// summarized into one stored summary message, and loadMessages skips the
-// summarized rows from then on. Stored history is never deleted.
-
-// compactionThresholdTokens triggers compaction: when the previous turn's
-// context grew past this many tokens, older turns are summarized before this
-// turn runs.
-const compactionThresholdTokens = 200000
+// past the compaction limit, everything before the last turn is summarized
+// into one stored summary message, and loadMessages skips the summarized rows
+// from then on. Stored history is never deleted.
 
 const elidedToolResult = "(tool result elided)"
 
@@ -82,7 +77,7 @@ func renderTranscript(history []loadedMessage) string {
 // history to use and the summarization call's token usage.
 func (c *Config) compactIfNeeded(ctx context.Context, conversationID uuid.UUID, history []loadedMessage) ([]loadedMessage, tokenUsage) {
 	size := contextTokens(history)
-	if size < compactionThresholdTokens {
+	if size < c.CompactionThreshold {
 		return history, tokenUsage{}
 	}
 	last := lastUserIndex(history)

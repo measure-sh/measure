@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -32,8 +33,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// The evals call real models through OpenRouter and spend real tokens, so
-// they only build with the eval tag.
+// Evals call real models and can spend real tokens, so they only build with
+// the eval tag.
 type evalEnv struct {
 	apiKey          string
 	models          []string
@@ -58,12 +59,17 @@ func evalSurfaces(t *testing.T) []string {
 	return surfaces
 }
 
+// Models with this prefix run on this machine via llama.cpp and need no API
+// key.
+const (
+	localModelPrefix = "local/"
+	localLLMURL      = "http://127.0.0.1:8089/v1"
+)
+
+func isLocalModel(model string) bool { return strings.HasPrefix(model, localModelPrefix) }
+
 func newEvalEnv(t *testing.T, defaultModelVar string) *evalEnv {
 	t.Helper()
-	key, err := secret.FromEnvOrFile("LLM_AGENT_KEY")
-	if err != nil || key == "" {
-		t.Skip("LLM_AGENT_KEY is not set")
-	}
 	models := envList("EVAL_MODELS")
 	if len(models) == 0 {
 		models = envList(defaultModelVar)
@@ -73,23 +79,36 @@ func newEvalEnv(t *testing.T, defaultModelVar string) *evalEnv {
 	}
 	trials := 1
 	if value := os.Getenv("EVAL_TRIALS"); value != "" {
+		var err error
 		if trials, err = strconv.Atoi(value); err != nil || trials < 1 {
 			t.Fatalf("EVAL_TRIALS = %q, want a positive integer", value)
 		}
 	}
+	judgeCommand := strings.TrimSpace(os.Getenv("EVAL_JUDGE_COMMAND"))
 	judgeModel := strings.TrimSpace(os.Getenv("EVAL_JUDGE_MODEL"))
-	if judgeModel == "" {
-		t.Fatal("EVAL_JUDGE_MODEL is not set")
+	if judgeCommand == "" && judgeModel == "" {
+		t.Fatal("set EVAL_JUDGE_COMMAND or EVAL_JUDGE_MODEL")
+	}
+
+	key, err := secret.FromEnvOrFile("LLM_AGENT_KEY")
+	needsKey := slices.ContainsFunc(models, func(model string) bool { return !isLocalModel(model) }) ||
+		(judgeCommand == "" && !isLocalModel(judgeModel))
+	if needsKey && (err != nil || key == "") {
+		t.Skip("LLM_AGENT_KEY is not set")
 	}
 	evalCostProxy := &evalCostProxy{cost: map[string]float64{}}
 	server := httptest.NewServer(evalCostProxy)
 	t.Cleanup(server.Close)
 	evalEnv := &evalEnv{apiKey: key, models: models, trials: trials, evalCostProxy: evalCostProxy, server: server}
+	if judgeCommand != "" {
+		evalEnv.evalJudge = &evalJudge{model: judgeCommand, ask: commandJudge(judgeCommand, t.TempDir()), evalCostProxy: evalCostProxy}
+		return evalEnv
+	}
 	judgeConfig := evalEnv.config(judgeModel)
 	if effort := strings.TrimSpace(os.Getenv("EVAL_JUDGE_REASONING_EFFORT")); effort != "" {
 		judgeConfig.sampling.Reasoning = &chatReasoning{Effort: effort}
 	}
-	evalEnv.evalJudge = &evalJudge{model: judgeModel, config: judgeConfig, evalCostProxy: evalCostProxy}
+	evalEnv.evalJudge = &evalJudge{model: judgeModel, ask: chatJudge(judgeConfig), evalCostProxy: evalCostProxy}
 	return evalEnv
 }
 
@@ -101,13 +120,18 @@ func (e *evalEnv) config(model string) *Config {
 	if pinned {
 		sampling.Provider = &chatProvider{Order: []string{provider}}
 	}
+	apiKey := e.apiKey
+	if isLocalModel(name) {
+		apiKey = "local"
+	}
 	config := &Config{
-		Deps:        deps,
-		BaseURL:     e.server.URL,
-		APIKey:      e.apiKey,
-		ModelSmall:  name,
-		ModelMedium: name,
-		sampling:    sampling,
+		Deps:                deps,
+		BaseURL:             e.server.URL,
+		APIKey:              apiKey,
+		ModelSmall:          name,
+		ModelMedium:         name,
+		CompactionThreshold: 200000,
+		sampling:            sampling,
 	}
 	config.initTools()
 	return config
@@ -274,9 +298,9 @@ type evalResult struct {
 func (r evalResult) passed() bool     { return len(r.failures) == 0 && len(r.ungraded) == 0 }
 func (r evalResult) isUngraded() bool { return len(r.failures) == 0 && len(r.ungraded) > 0 }
 
-// evalCostProxy forwards the agent's chat calls to OpenRouter and adds up the
-// cost OpenRouter reports for each, per session_id, which the agent sets to
-// the conversation id.
+// evalCostProxy forwards agent chat calls to OpenRouter or, for local models,
+// to the local server. It totals OpenRouter's reported cost by session_id,
+// which the agent sets to the conversation id.
 type evalCostProxy struct {
 	mu   sync.Mutex
 	cost map[string]float64
@@ -289,11 +313,16 @@ func (p *evalCostProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
+		Model     string `json:"model"`
 		SessionID string `json:"session_id"`
 	}
 	json.Unmarshal(body, &req)
+	baseURL := openRouterURL
+	if isLocalModel(req.Model) {
+		baseURL = localLLMURL
+	}
 
-	forwarded, err := http.NewRequestWithContext(r.Context(), r.Method, openRouterURL+r.URL.Path, bytes.NewReader(body))
+	forwarded, err := http.NewRequestWithContext(r.Context(), r.Method, baseURL+r.URL.Path, bytes.NewReader(body))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -475,8 +504,51 @@ func (cl evalClaim) missingAnchor(text string) (string, bool) {
 // why the cases' fixtures cover those claims.
 type evalJudge struct {
 	model         string
-	config        *Config
+	ask           askJudge
 	evalCostProxy *evalCostProxy
+}
+
+type askJudge func(ctx context.Context, sessionID, prompt string) (reply string, err error)
+
+func chatJudge(config *Config) askJudge {
+	return func(ctx context.Context, sessionID, prompt string) (string, error) {
+		messages := []chatMessage{
+			{Role: "system", Content: judgePrompt},
+			{Role: "user", Content: prompt},
+		}
+		// Trials run in parallel, so the provider can rate limit the judge; a
+		// run is only left ungraded after the retries run out.
+		resp, err := config.chat(withConversationID(ctx, sessionID), config.ModelSmall, messages, nil, "")
+		for attempt := 1; attempt <= 4 && errors.Is(err, errLLMRateLimited); attempt++ {
+			time.Sleep(time.Duration(attempt*attempt) * 5 * time.Second)
+			resp, err = config.chat(withConversationID(ctx, sessionID), config.ModelSmall, messages, nil, "")
+		}
+		if err != nil {
+			return "", err
+		}
+		return resp.Choices[0].Message.Content, nil
+	}
+}
+
+// commandJudge runs the command in dir, an empty directory, so the coding agent
+// finds no project instructions there that could affect grading.
+func commandJudge(command, dir string) askJudge {
+	return func(ctx context.Context, _, prompt string) (string, error) {
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "sh", "-c", command)
+		cmd.Dir = dir
+		cmd.Stdin = strings.NewReader(judgePrompt + "\n\n" + prompt)
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		reply, err := cmd.Output()
+		if err != nil {
+			// The command can print the full prompt before the failure reason.
+			output := string(reply) + stderr.String()
+			return "", fmt.Errorf("EVAL_JUDGE_COMMAND: %w: %s", err, output[max(0, len(output)-300):])
+		}
+		return string(reply), nil
+	}
 }
 
 const judgePrompt = `You check a text against a numbered list of claims about what the text says. For each claim, decide one verdict:
@@ -503,22 +575,11 @@ func (j *evalJudge) grade(ctx context.Context, textDescription, text string, cla
 	// Each call is filed under its own id, so the cost proxy keeps the
 	// judge's spend apart from the conversation being graded.
 	sessionID := "judge-" + uuid.NewString()
-	messages := []chatMessage{
-		{Role: "system", Content: judgePrompt},
-		{Role: "user", Content: prompt.String()},
-	}
-	// Trials run in parallel, so the provider can rate limit the judge; a
-	// run is only left ungraded after the retries run out.
-	resp, err := j.config.chat(withConversationID(ctx, sessionID), j.config.ModelSmall, messages, nil, "")
-	for attempt := 1; attempt <= 4 && errors.Is(err, errLLMRateLimited); attempt++ {
-		time.Sleep(time.Duration(attempt*attempt) * 5 * time.Second)
-		resp, err = j.config.chat(withConversationID(ctx, sessionID), j.config.ModelSmall, messages, nil, "")
-	}
+	reply, err := j.ask(ctx, sessionID, prompt.String())
 	cost = j.evalCostProxy.conversationCost(sessionID)
 	if err != nil {
 		return nil, []string{"judge call failed: " + err.Error()}, cost
 	}
-	reply := resp.Choices[0].Message.Content
 	verdicts, err := parseVerdicts(reply)
 	if err != nil {
 		return nil, []string{fmt.Sprintf("judge reply is not valid JSON (%v): %q", err, reply)}, cost
@@ -955,6 +1016,7 @@ func (r *evalReport) writeHTML(dir string) (string, error) {
 	}
 	prefix := "eval-" + r.Kind + "-" + r.Started.Format("20060102-150405") + "-"
 	judge := "_judged-by_" + unsafeFileChars.ReplaceAllString(r.JudgeModel, "-")
+	judge = judge[:min(len(judge), 80)]
 	compared := strings.Join(names, "_vs_")
 	// Most file systems cap a name at 255 bytes, which a long list of models
 	// can exceed. The list of compared models is shortened so that the name

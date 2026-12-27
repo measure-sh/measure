@@ -58,6 +58,7 @@ services:
       - NEXT_PUBLIC_C15T_BACKEND_URL=${NEXT_PUBLIC_C15T_BACKEND_URL}
       - LLM_DOCS_CHAT_KEY_FILE=/run/secrets/llm-docs-chat-key
       - LLM_MODEL=${LLM_AGENT_MODEL_SMALL:-}
+      - LLM_CUSTOM_URL=${LLM_CUSTOM_URL:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "-", "http://0.0.0.0:3000"]
       interval: 5s
@@ -240,6 +241,8 @@ services:
       - LLM_AGENT_MODEL_SMALL=${LLM_AGENT_MODEL_SMALL:-}
       - LLM_AGENT_MODEL_MEDIUM=${LLM_AGENT_MODEL_MEDIUM:-}
       - LLM_AGENT_MODEL_LARGE=${LLM_AGENT_MODEL_LARGE:-}
+      - LLM_CUSTOM_URL=${LLM_CUSTOM_URL:-}
+      - LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD=${LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD:-}
       - PORT=8084
     develop:
       watch:

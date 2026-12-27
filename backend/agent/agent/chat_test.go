@@ -209,3 +209,31 @@ func TestChatSendsSampling(t *testing.T) {
 		}
 	})
 }
+
+func TestNewConfigCustomURL(t *testing.T) {
+	t.Setenv("LLM_CUSTOM_URL", "")
+	if config := NewConfig(); config.BaseURL != openRouterURL || config.CustomLLM {
+		t.Errorf("without LLM_CUSTOM_URL: got %q, custom %v, want %q, custom false", config.BaseURL, config.CustomLLM, openRouterURL)
+	}
+
+	localURL := "http://localhost:8089/v1"
+	t.Setenv("LLM_CUSTOM_URL", localURL)
+	if config := NewConfig(); config.BaseURL != localURL || !config.CustomLLM {
+		t.Errorf("with LLM_CUSTOM_URL: got %q, custom %v, want %q, custom true", config.BaseURL, config.CustomLLM, localURL)
+	}
+}
+
+func TestNewConfigCompactionThreshold(t *testing.T) {
+	for value, want := range map[string]int{
+		"":        200000,
+		"64000":   64000,
+		"0":       0,
+		"-1":      200000,
+		"invalid": 200000,
+	} {
+		t.Setenv("LLM_AGENT_CUSTOM_COMPACTION_THRESHOLD", value)
+		if got := NewConfig().CompactionThreshold; got != want {
+			t.Errorf("threshold %q: got %d, want %d", value, got, want)
+		}
+	}
+}

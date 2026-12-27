@@ -520,7 +520,7 @@ func toolResultMsg(id, content string) chatMessage {
 
 // runCompactionCase stores the case's conversation and runs compactIfNeeded
 // on it. The last assistant message is stored with a context size over
-// compactionThresholdTokens, which is what makes compactIfNeeded summarize.
+// config.CompactionThreshold, which is what makes compactIfNeeded summarize.
 func runCompactionCase(ctx context.Context, t *testing.T, config *Config, evalCostProxy *evalCostProxy, conv *conversation, compactionCase compactionCase) evalRun {
 	t.Helper()
 	if err := config.createConversation(ctx, conv, compactionCase.id); err != nil {
@@ -538,7 +538,7 @@ func runCompactionCase(ctx context.Context, t *testing.T, config *Config, evalCo
 			lastAssistant = i
 		}
 	}
-	stored[lastAssistant].usage = chatUsage{PromptTokens: compactionThresholdTokens, CompletionTokens: 500}
+	stored[lastAssistant].usage = chatUsage{PromptTokens: config.CompactionThreshold, CompletionTokens: 500}
 	if err := config.appendMessages(ctx, conv.ID, stored); err != nil {
 		t.Fatalf("appendMessages: %v", err)
 	}

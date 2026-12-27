@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"backend/agent/server"
 	"context"
 	"errors"
 	"fmt"
@@ -46,16 +45,16 @@ func (c *Config) checkAgentAllowed(ctx context.Context, customerID string) error
 	return nil
 }
 
-// trackAgentTokens reports token usage to Autumn in the background, which prices
-// it from its model catalog. model is the bare slug we call (e.g.
-// "openai/gpt-5.5"); every agent model is served through OpenRouter and Autumn
-// keys its pricing on the OpenRouter-namespaced id, so it is prefixed here.
-// Autumn prices cache and reasoning tokens in their own pools, so the input and
-// output counts sent here exclude them, or those tokens would be billed twice.
-// Errors are only logged. context.Background() keeps it running after the
-// request ends; the wait group lets shutdown wait for it.
-func trackAgentTokens(deps *server.Deps, customerID, model string, usage tokenUsage) {
-	if !deps.Config.IsBillingEnabled() || customerID == "" || (usage.prompt <= 0 && usage.completion <= 0) {
+// trackAgentTokens reports token usage to Autumn in the background, where
+// Autumn's model catalog determines pricing. It prefixes a bare model slug
+// (for example, "openai/gpt-5.5") with "openrouter/" as required for pricing.
+// Usage of a custom LLM is not reported. Cache and reasoning tokens are
+// excluded from input and output counts because Autumn prices them in
+// separate pools; including them there would bill them twice. Errors are only
+// logged. Reporting runs with context.Background() so it can continue after
+// the request ends, and the wait group lets shutdown wait for it.
+func (c *Config) trackAgentTokens(customerID, model string, usage tokenUsage) {
+	if !c.Deps.Config.IsBillingEnabled() || c.CustomLLM || customerID == "" || (usage.prompt <= 0 && usage.completion <= 0) {
 		return
 	}
 	modelID := model
