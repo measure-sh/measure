@@ -9,7 +9,7 @@ require (
 	cloud.google.com/go/pubsub/v2 v2.10.0
 	github.com/ClickHouse/clickhouse-go/v2 v2.53.0
 	github.com/aws/aws-sdk-go-v2 v1.51.1
-	github.com/aws/aws-sdk-go-v2/credentials v1.21.11
+	github.com/aws/aws-sdk-go-v2/credentials v1.22.2
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.2
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
