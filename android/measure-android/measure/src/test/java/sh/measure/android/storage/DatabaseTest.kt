@@ -1622,7 +1622,7 @@ class DatabaseTest {
     }
 
     @Test
-    fun `markTimelineForReporting marks events within time window and session as priority`() {
+    fun `markTimelineForReporting marks events of the session within time window and session as priority`() {
         // given
         val endTimestamp = "2026-01-01T10:01:00.000Z"
         val withinWindow1 = "2026-01-01T10:00:30.000Z"
@@ -1674,6 +1674,16 @@ class DatabaseTest {
             ),
         )
 
+        database.insertSession(TestData.getSessionEntity(id = "other-session-id"))
+        database.insertEvent(
+            TestData.getEventEntity(
+                eventId = "event-in-window-other-session",
+                sessionId = "other-session-id",
+                timestamp = withinWindow1,
+                isSampled = false,
+            ),
+        )
+
         // when
         database.markTimelineForReporting(
             timestamp = endTimestamp,
@@ -1704,6 +1714,7 @@ class DatabaseTest {
             assertTrue(eventReportingStatus["event-in-window-2"] == true)
             assertFalse(eventReportingStatus["event-before-window"] == true)
             assertFalse(eventReportingStatus["event-after-window"] == true)
+            assertFalse(eventReportingStatus["event-in-window-other-session"] == true)
         }
 
         // verify session marked as priority
