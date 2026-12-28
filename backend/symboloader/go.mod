@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	backend/libs v0.0.0
 	cloud.google.com/go/cloudsqlconn v1.27.3
-	cloud.google.com/go/storage v1.71.1
+	cloud.google.com/go/storage v1.72.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.6.6
