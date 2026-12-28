@@ -7,7 +7,7 @@ require (
 	cloud.google.com/go/cloudsqlconn v1.27.3
 	cloud.google.com/go/pubsub/v2 v2.10.0
 	github.com/AfterShip/clickhouse-sql-parser v0.5.7
-	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
+	github.com/ClickHouse/clickhouse-go/v2 v2.53.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/jsonschema-go v0.4.4
