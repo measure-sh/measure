@@ -104,9 +104,6 @@ const renderWith = (results: any[]) => {
   return container;
 };
 
-const hrefOf = (container: HTMLElement) =>
-  decodeURIComponent(container.querySelector("a[href]")!.getAttribute("href")!);
-
 const PILL_LABELS = [
   "Crash",
   "Error",
@@ -144,13 +141,12 @@ describe("ErrorsOverview", () => {
     mockPush.mockClear();
   });
 
-  it("renders type and message, and links to type@file", () => {
-    const container = renderWith([group({})]);
+  it("renders type and message", () => {
+    renderWith([group({})]);
 
     expect(screen.getByTestId("exception-row-type")).toHaveTextContent(
       "java.lang.RuntimeException:something broke",
     );
-    expect(hrefOf(container)).toContain("java.lang.RuntimeException@Repo.kt");
   });
 
   it("renders a group without a type, with no leading colon", () => {
@@ -162,13 +158,6 @@ describe("ErrorsOverview", () => {
     expect(screen.getByTestId("exception-row-type").textContent).not.toContain(
       ":",
     );
-  });
-
-  it("links to the file alone when a group has no type", () => {
-    const href = hrefOf(renderWith([group({ type: "" })]));
-
-    expect(href).toContain("Repo.kt");
-    expect(href).not.toContain("@");
   });
 
   it("renders the type and severity pills of a crash and an ANR", () => {
@@ -189,29 +178,13 @@ describe("ErrorsOverview", () => {
     expect(pillsOf(container)).toEqual([["App Hang"]]);
   });
 
-  it("renders an app hang titled by file and method, and links to the file alone", () => {
-    const container = renderWith([appHang()]);
+  it("renders an app hang titled by file and method", () => {
+    renderWith([appHang()]);
 
     expect(
       screen.getByText("ViewController.swift: blockMainThread()"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("exception-row-type")).toBeEmptyDOMElement();
-    const href = hrefOf(container);
-    expect(href).toContain("/hang-id/ViewController.swift");
-    expect(href).not.toContain("@");
-  });
-
-  it("links to unknown_file when an app hang has no file name", () => {
-    const href = hrefOf(renderWith([{ ...appHang(), file_name: "" }]));
-
-    expect(href).toContain("/hang-id/unknown_file");
-  });
-
-  it("links to the type alone when a group has no file name", () => {
-    const href = hrefOf(renderWith([group({ file_name: "" })]));
-
-    expect(href).toContain("java.lang.RuntimeException");
-    expect(href).not.toContain("@");
   });
 
   it("links every cell of a row to the group's page", () => {
@@ -222,9 +195,7 @@ describe("ErrorsOverview", () => {
 
     expect(hrefs.length).toBeGreaterThan(1);
     for (const href of hrefs) {
-      expect(href).toBe(
-        "/team-id/errors/app-id/group-id/java.lang.RuntimeException%40Repo.kt?from=errors_overview",
-      );
+      expect(href).toBe("/team-id/errors/app-id/group-id?from=errors_overview");
     }
   });
 

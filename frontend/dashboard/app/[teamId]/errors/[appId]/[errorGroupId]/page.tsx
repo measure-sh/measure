@@ -10,16 +10,10 @@ export default function ErrorGroupDetails({
     teamId: string;
     appId: string;
     errorGroupId: string;
-    errorGroupName: string;
   }>;
 }) {
-  const { teamId, appId, errorGroupId, errorGroupName } = use(params);
+  const { teamId, appId, errorGroupId } = use(params);
   return (
-    <ErrorsDetails
-      teamId={teamId}
-      appId={appId}
-      errorGroupId={errorGroupId}
-      errorGroupName={errorGroupName}
-    />
+    <ErrorsDetails teamId={teamId} appId={appId} errorGroupId={errorGroupId} />
   );
 }

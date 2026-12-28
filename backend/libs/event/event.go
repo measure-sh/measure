@@ -2056,14 +2056,16 @@ func (e Exception) GetMethodName() string {
 // GetDisplayTitle provides a user friendly display
 // name for the exception.
 func (e Exception) GetDisplayTitle() string {
-	title := e.GetType()
-	filename := e.GetFileName()
+	return ExceptionDisplayTitle(e.GetType(), e.GetFileName())
+}
 
-	if filename != "" {
-		title += "@" + filename
+// ExceptionDisplayTitle joins an exception's type and file name.
+func ExceptionDisplayTitle(exceptionType, fileName string) string {
+	if fileName == "" {
+		return exceptionType
 	}
 
-	return title
+	return exceptionType + "@" + fileName
 }
 
 // Stacktrace writes a formatted stacktrace
@@ -2788,18 +2790,21 @@ func (a AppHang) GetLineNumber() int32 {
 
 // GetDisplayTitle provides the app hang's title.
 func (a AppHang) GetDisplayTitle() string {
-	file := a.GetFileName()
-	if file == "" {
-		file = "unknown_file"
+	return AppHangDisplayTitle(a.GetFileName(), a.GetMethodName())
+}
+
+// AppHangDisplayTitle joins an app hang's file and method names.
+func AppHangDisplayTitle(fileName, methodName string) string {
+	if fileName == "" {
+		fileName = "unknown_file"
 	}
-	method := a.GetMethodName()
-	if method == "" {
-		method = "unknown_method"
+	if methodName == "" {
+		methodName = "unknown_method"
 	}
-	if !strings.HasSuffix(method, ")") && !strings.HasSuffix(method, "]") {
-		method += "()"
+	if !strings.HasSuffix(methodName, ")") && !strings.HasSuffix(methodName, "]") {
+		methodName += "()"
 	}
-	return file + ": " + method
+	return fileName + ": " + methodName
 }
 
 // GetThreadName provides the name of the thread the hang blocked.

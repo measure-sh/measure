@@ -118,6 +118,7 @@ func main() {
 		// errors
 		apps.GET(":id/errorGroups", hdl.GetErrorOverview)
 		apps.GET(":id/errorGroups/plots/instances", hdl.GetErrorOverviewPlotInstances)
+		apps.GET(":id/errorGroups/:errorGroupId", hdl.GetErrorGroup)
 		apps.GET(":id/errorGroups/:errorGroupId/errors", hdl.GetErrorDetailErrors)
 		apps.GET(":id/errorGroups/:errorGroupId/path", hdl.GetErrorGroupCommonPath)
 		apps.GET(":id/errorGroups/:errorGroupId/plots/instances", hdl.GetErrorDetailPlotInstances)

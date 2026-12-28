@@ -1112,10 +1112,9 @@ func createCrashAlertsForApp(ctx context.Context, team Team, app App, from, to t
 		}
 
 		if crashGroupRate >= prefs.ErrorSpikeMinRateThreshold {
-			var crashType, fileName, methodName, message string
+			var fileName, methodName, message string
 			groupInfoStmt := sqlf.
 				From("fatal_exception_groups final").
-				Select("argMax(type, timestamp)").
 				Select("argMax(file_name, timestamp)").
 				Select("argMax(method_name, timestamp)").
 				Select("argMax(message, timestamp)").
@@ -1126,7 +1125,7 @@ func createCrashAlertsForApp(ctx context.Context, team Team, app App, from, to t
 			defer groupInfoStmt.Close()
 
 			groupInfoRow := server.Server.ChPool.QueryRow(ctx, groupInfoStmt.String(), groupInfoStmt.Args()...)
-			err := groupInfoRow.Scan(&crashType, &fileName, &methodName, &message)
+			err := groupInfoRow.Scan(&fileName, &methodName, &message)
 			if err != nil {
 				fmt.Printf("Error fetching group info for %s: %v\n", fingerprint, err)
 				continue
@@ -1141,7 +1140,7 @@ func createCrashAlertsForApp(ctx context.Context, team Team, app App, from, to t
 				method = "unknown_method"
 			}
 			alertMsg := alertmsg.CrashSpikeMessage(file, method, message)
-			alertUrl := alertmsg.CrashSpikeURL(server.Server.Config.SiteOrigin, team.ID.String(), app.ID.String(), fingerprint, crashType, fileName)
+			alertUrl := alertmsg.ErrorGroupURL(server.Server.Config.SiteOrigin, team.ID.String(), app.ID.String(), fingerprint)
 
 			fmt.Printf("Inserting alert for crash group %s\n", fingerprint)
 
@@ -1227,9 +1226,8 @@ func createAnrAlertsForApp(ctx context.Context, team Team, app App, from, to tim
 		}
 
 		if anrGroupRate >= prefs.ErrorSpikeMinRateThreshold {
-			var crashType, fileName, methodName, message string
+			var fileName, methodName, message string
 			groupInfoStmt := sqlf.From("anr_groups final").
-				Select("argMax(type, timestamp)").
 				Select("argMax(file_name, timestamp)").
 				Select("argMax(method_name, timestamp)").
 				Select("argMax(message, timestamp)").
@@ -1240,7 +1238,7 @@ func createAnrAlertsForApp(ctx context.Context, team Team, app App, from, to tim
 			defer groupInfoStmt.Close()
 
 			groupInfoRow := server.Server.ChPool.QueryRow(ctx, groupInfoStmt.String(), groupInfoStmt.Args()...)
-			err := groupInfoRow.Scan(&crashType, &fileName, &methodName, &message)
+			err := groupInfoRow.Scan(&fileName, &methodName, &message)
 			if err != nil {
 				fmt.Printf("Error fetching group info for %s: %v\n", fingerprint, err)
 				continue
@@ -1255,7 +1253,7 @@ func createAnrAlertsForApp(ctx context.Context, team Team, app App, from, to tim
 				method = "unknown_method"
 			}
 			alertMsg := alertmsg.AnrSpikeMessage(file, method, message)
-			alertUrl := alertmsg.AnrSpikeURL(server.Server.Config.SiteOrigin, team.ID.String(), app.ID.String(), fingerprint, crashType, fileName)
+			alertUrl := alertmsg.ErrorGroupURL(server.Server.Config.SiteOrigin, team.ID.String(), app.ID.String(), fingerprint)
 
 			fmt.Printf("Inserting alert for anr group %s\n", fingerprint)
 
@@ -1367,7 +1365,7 @@ func createAppHangAlertsForApp(ctx context.Context, team Team, app App, from, to
 				method = "unknown_method"
 			}
 			alertMsg := alertmsg.AppHangSpikeMessage(file, method)
-			alertUrl := alertmsg.AppHangSpikeURL(server.Server.Config.SiteOrigin, team.ID.String(), app.ID.String(), fingerprint, fileName)
+			alertUrl := alertmsg.ErrorGroupURL(server.Server.Config.SiteOrigin, team.ID.String(), app.ID.String(), fingerprint)
 
 			fmt.Printf("Inserting alert for app hang group %s\n", fingerprint)
 

@@ -3437,7 +3437,7 @@ function buildAppBundle(scenario: PlatformScenario, now: DateTime): AppBundle {
     if (group.severity !== "fatal" && !isAppHang) {
       continue;
     }
-    const url = errorGroupPath(SANDBOX_TEAM_ID, app.id, group);
+    const url = errorGroupPath(SANDBOX_TEAM_ID, app.id, group.id);
     let lastFired: DateTime | null = null;
     for (const instance of [...group.instances].sort((a, b) =>
       b.timestamp.localeCompare(a.timestamp),

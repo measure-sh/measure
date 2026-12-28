@@ -88,40 +88,12 @@ func TestBugReportTitle(t *testing.T) {
 	})
 }
 
-func TestCrashSpikeURL(t *testing.T) {
-	t.Run("appends the file name after the crash type", func(t *testing.T) {
-		got := CrashSpikeURL("https://measure.sh", "team-1", "app-1", "fp-1", "java.lang.NullPointerException", "Foo.kt")
-		want := "https://measure.sh/team-1/errors/app-1/fp-1/java.lang.NullPointerException@Foo.kt"
-		if got != want {
-			t.Errorf("CrashSpikeURL = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("omits the suffix without a file name", func(t *testing.T) {
-		got := CrashSpikeURL("https://measure.sh", "team-1", "app-1", "fp-1", "java.lang.NullPointerException", "")
-		want := "https://measure.sh/team-1/errors/app-1/fp-1/java.lang.NullPointerException"
-		if got != want {
-			t.Errorf("CrashSpikeURL = %q, want %q", got, want)
-		}
-	})
-}
-
-func TestAnrSpikeURL(t *testing.T) {
-	t.Run("appends the file name after the ANR type", func(t *testing.T) {
-		got := AnrSpikeURL("https://measure.sh", "team-1", "app-1", "fp-2", "AnrError", "Bar.kt")
-		want := "https://measure.sh/team-1/errors/app-1/fp-2/AnrError@Bar.kt"
-		if got != want {
-			t.Errorf("AnrSpikeURL = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("omits the suffix without a file name", func(t *testing.T) {
-		got := AnrSpikeURL("https://measure.sh", "team-1", "app-1", "fp-2", "AnrError", "")
-		want := "https://measure.sh/team-1/errors/app-1/fp-2/AnrError"
-		if got != want {
-			t.Errorf("AnrSpikeURL = %q, want %q", got, want)
-		}
-	})
+func TestErrorGroupURL(t *testing.T) {
+	got := ErrorGroupURL("https://measure.sh", "team-1", "app-1", "fp-1")
+	want := "https://measure.sh/team-1/errors/app-1/fp-1"
+	if got != want {
+		t.Errorf("ErrorGroupURL = %q, want %q", got, want)
+	}
 }
 
 func TestAppHangSpikeMessage(t *testing.T) {
@@ -137,24 +109,6 @@ func TestAppHangSpikeMessage(t *testing.T) {
 		}
 		if got, want := AppHangSpikeMessage("Detail.m", "-[Detail viewDidLoad]"), "Detail.m: -[Detail viewDidLoad]"; got != want {
 			t.Errorf("AppHangSpikeMessage = %q, want %q", got, want)
-		}
-	})
-}
-
-func TestAppHangSpikeURL(t *testing.T) {
-	t.Run("uses the file name as the error group name", func(t *testing.T) {
-		got := AppHangSpikeURL("https://measure.sh", "team-1", "app-1", "fp-3", "ViewController.swift")
-		want := "https://measure.sh/team-1/errors/app-1/fp-3/ViewController.swift"
-		if got != want {
-			t.Errorf("AppHangSpikeURL = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("names a missing file unknown_file", func(t *testing.T) {
-		got := AppHangSpikeURL("https://measure.sh", "team-1", "app-1", "fp-3", "")
-		want := "https://measure.sh/team-1/errors/app-1/fp-3/unknown_file"
-		if got != want {
-			t.Errorf("AppHangSpikeURL = %q, want %q", got, want)
 		}
 	})
 }

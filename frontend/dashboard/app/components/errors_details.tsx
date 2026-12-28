@@ -9,6 +9,7 @@ import {
   type DistributionAttribute,
   useErrorsAttributeDistributionPlotQuery,
   useErrorsDetailsPlotQuery,
+  useErrorGroupQuery,
   useErrorsDetailsQuery,
   useErrorsDistributionPlotQuery,
 } from "@/app/query/hooks";
@@ -669,7 +670,6 @@ interface ErrorsDetailsProps {
   teamId: string;
   appId: string;
   errorGroupId: string;
-  errorGroupName?: string;
 }
 
 export const ErrorsDetails: React.FC<ErrorsDetailsProps> = ({
@@ -698,6 +698,7 @@ export const ErrorsDetails: React.FC<ErrorsDetailsProps> = ({
   });
   const readyValue = filterStatus.kind === "ready" ? value : null;
 
+  const errorGroupQuery = useErrorGroupQuery(appId, errorGroupId);
   const detailsQuery = useErrorsDetailsQuery(
     filterParams,
     errorGroupId,
@@ -750,6 +751,24 @@ export const ErrorsDetails: React.FC<ErrorsDetailsProps> = ({
   return (
     <div className="flex flex-col items-start">
       <div className="py-4" />
+
+      {errorGroupQuery.isPending && (
+        <>
+          <Skeleton className="h-8 w-96 max-w-full" />
+          <div className="py-4" />
+        </>
+      )}
+      {errorGroupQuery.data && (
+        <>
+          <p
+            data-testid="exception-detail-title"
+            className="font-display text-2xl wrap-anywhere"
+          >
+            {errorGroupQuery.data.title}
+          </p>
+          <div className="py-4" />
+        </>
+      )}
 
       <FilterBar
         entity="error_group_events"

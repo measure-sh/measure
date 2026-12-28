@@ -88,7 +88,7 @@ func main() {
 		"onCreate",
 		"NullPointerException: Attempt to invoke virtual method on a null object reference",
 	)
-	alertURL := alertmsg.CrashSpikeURL("https://measure.sh", "team-abc", "app-123", "fingerprint-456", "java.lang.NullPointerException", "")
+	alertURL := alertmsg.ErrorGroupURL("https://measure.sh", "team-abc", "app-123", "fingerprint-456")
 	_, body = email.CrashSpikeAlertEmail("MyApp", alertMsg, alertURL)
 	add("06-crash-spike-alert.html", body)
 
@@ -97,7 +97,7 @@ func main() {
 		"fetchData",
 		"Application Not Responding: Input dispatching timed out",
 	)
-	alertURL = alertmsg.AnrSpikeURL("https://measure.sh", "team-abc", "app-123", "fingerprint-789", "ANR", "")
+	alertURL = alertmsg.ErrorGroupURL("https://measure.sh", "team-abc", "app-123", "fingerprint-789")
 	_, body = email.AnrSpikeAlertEmail("MyApp", alertMsg, alertURL)
 	add("07-anr-spike-alert.html", body)
 

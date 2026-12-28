@@ -290,6 +290,43 @@ func (h Handlers) GetErrorOverviewPlotInstances(c *gin.Context) {
 	c.JSON(http.StatusOK, instances)
 }
 
+func (h Handlers) GetErrorGroup(c *gin.Context) {
+	appID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": `app id invalid or missing`})
+		return
+	}
+	errorGroupId, ok := errorGroupIDParam(c)
+	if !ok {
+		return
+	}
+	teamID, ok := h.authorizeApp(c, appID, *measure.ScopeAppRead)
+	if !ok {
+		return
+	}
+
+	lc := logcomment.New(2)
+	settings := clickhouse.Settings{
+		"log_comment": lc.MustPut(logcomment.Root, logcomment.Errors).String(),
+	}
+	ctx := chquery.WithSettings(c.Request.Context(), logcomment.Put(settings, lc, logcomment.Name, "detail"))
+
+	app := measure.App{ID: &appID, TeamId: teamID}
+	errorGroup, err := app.GetErrorGroup(ctx, h.Deps.RchPool, errorGroupId)
+	if errors.Is(err, measure.ErrErrorGroupNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Error group not found"})
+		return
+	}
+	if err != nil {
+		msg := `failed to get error group`
+		fmt.Println(msg, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": msg})
+		return
+	}
+
+	c.JSON(http.StatusOK, errorGroup)
+}
+
 func (h Handlers) GetErrorDetailErrors(c *gin.Context) {
 	deps := h.Deps
 	app, flt, ctx, _, ok := h.prepareFilter(c, filterEndpoint{

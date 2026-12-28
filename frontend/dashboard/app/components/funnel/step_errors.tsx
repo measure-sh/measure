@@ -68,7 +68,7 @@ export default function FunnelStepErrors({
     }
     const params = new URLSearchParams(dateRangeParams);
     params.set("from", "funnel_details");
-    return `${errorGroupPath(teamId, appId, error)}?${params}`;
+    return `${errorGroupPath(teamId, appId, error.id)}?${params}`;
   };
 
   return (

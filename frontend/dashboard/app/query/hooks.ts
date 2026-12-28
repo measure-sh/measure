@@ -30,6 +30,7 @@ import {
   fetchDevicesSessionsPlotFromServer,
   fetchErrorsAttributeDistributionPlotFromServer,
   fetchErrorGroupCommonPathFromServer,
+  fetchErrorGroupFromServer,
   fetchErrorsDetailsFromServer,
   fetchErrorsDetailsPlotFromServer,
   fetchErrorsDistributionPlotFromServer,
@@ -1746,6 +1747,15 @@ export function useErrorsOverviewPlotQuery(params: FilterParams | null) {
       return mapPlotData(result);
     },
     enabled: params !== null,
+    retry: false,
+    ...BROWSER_CACHE,
+  });
+}
+
+export function useErrorGroupQuery(appId: string, errorGroupId: string) {
+  return useQuery({
+    queryKey: ["errorGroup", appId, errorGroupId] as const,
+    queryFn: () => fetchErrorGroupFromServer(appId, errorGroupId),
     retry: false,
     ...BROWSER_CACHE,
   });

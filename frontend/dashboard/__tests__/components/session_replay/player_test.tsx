@@ -266,7 +266,7 @@ describe("session replay player", () => {
       });
       const link = screen.getByText("View Error Details").closest("a");
       expect(link?.getAttribute("href")).toBe(
-        "/test-team/errors/app-1/group-9/java.lang.IllegalStateException%40CheckoutActivity.kt?from=session_replay_details",
+        "/test-team/errors/app-1/group-9?from=session_replay_details",
       );
     });
 
@@ -306,45 +306,7 @@ describe("session replay player", () => {
         "a",
       );
       expect(link?.getAttribute("href")).toBe(
-        "/test-team/errors/app-1/970e70deaf83c0aaea222463e2cf831e/ViewController.swift?from=session_replay_details",
-      );
-    });
-
-    it("links an app hang with no file name to app hang details page as unknown_file", async () => {
-      renderReplay({
-        threads: {
-          main: [
-            {
-              event_type: "app_hang",
-              thread_name: "main",
-              group_id: "970e70deaf83c0aaea222463e2cf831e",
-              duration: 8000,
-              state: "recovered",
-              method_name: "",
-              file_name: "",
-              line_number: 0,
-              stacktrace: "0 DemoApp 0x104a3f5c0",
-              foreground: true,
-              timestamp: "2026-04-10T10:00:00Z",
-              attachments: [],
-            },
-          ],
-        },
-        traces: [],
-      });
-
-      const row = (
-        await screen.findByText("Main thread blocked for 8s")
-      ).closest("button");
-      await act(async () => {
-        fireEvent.click(row!);
-      });
-
-      const link = (await screen.findByText("View App Hang Details")).closest(
-        "a",
-      );
-      expect(link?.getAttribute("href")).toBe(
-        "/test-team/errors/app-1/970e70deaf83c0aaea222463e2cf831e/unknown_file?from=session_replay_details",
+        "/test-team/errors/app-1/970e70deaf83c0aaea222463e2cf831e?from=session_replay_details",
       );
     });
   });
