@@ -13,6 +13,7 @@ import posthog from "posthog-js";
 
 describe("analytics in SSR (no window)", () => {
   it("track is a no-op", async () => {
+    posthog.__loaded = true;
     const captureSpy = jest.spyOn(posthog, "capture").mockImplementation(() => {
       return undefined as unknown as ReturnType<typeof posthog.capture>;
     });
@@ -20,6 +21,7 @@ describe("analytics in SSR (no window)", () => {
     track("ssr_event", { foo: "bar" });
     expect(captureSpy).not.toHaveBeenCalled();
     captureSpy.mockRestore();
+    posthog.__loaded = false;
   });
 
   it("captureUTMsFromURL does not throw", async () => {

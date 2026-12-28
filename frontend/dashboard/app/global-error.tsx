@@ -26,7 +26,9 @@ export default function Error({
     : "";
 
   useEffect(() => {
-    posthog.captureException(error);
+    if (posthog.__loaded) {
+      posthog.captureException(error);
+    }
   }, [error]);
 
   return (

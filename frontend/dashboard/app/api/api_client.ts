@@ -25,7 +25,9 @@ export class ApiClient {
    * page doesn't loop on itself.
    */
   public redirectToLogin(): void {
-    posthog.reset();
+    if (posthog.__loaded) {
+      posthog.reset();
+    }
 
     if (
       typeof window !== "undefined" &&
@@ -118,7 +120,7 @@ export class ApiClient {
     let response = await fetch(resource, newConfig);
     const latencyMs = Math.round(performance.now() - start);
 
-    if (!isRefreshRequest) {
+    if (!isRefreshRequest && posthog.__loaded) {
       posthog.capture("api_call_completed", {
         endpoint: metricEndpoint,
         method,
@@ -144,14 +146,16 @@ export class ApiClient {
         response = await fetch(resource, retryConfig);
         const retryLatencyMs = Math.round(performance.now() - retryStart);
 
-        posthog.capture("api_call_completed", {
-          endpoint,
-          method,
-          status_code: response.status,
-          latency_ms: retryLatencyMs,
-          success: response.ok,
-          retried: true,
-        });
+        if (posthog.__loaded) {
+          posthog.capture("api_call_completed", {
+            endpoint,
+            method,
+            status_code: response.status,
+            latency_ms: retryLatencyMs,
+            success: response.ok,
+            retried: true,
+          });
+        }
 
         if (response.status === 401 && redirectToLogin) {
           this.redirectToLogin();

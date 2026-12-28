@@ -26,7 +26,7 @@ Object.defineProperty(window, "ResizeObserver", {
 
 jest.mock("posthog-js", () => ({
   __esModule: true,
-  default: { captureException: jest.fn() },
+  default: { __loaded: true, captureException: jest.fn() },
 }));
 
 // Many tests here drive attachments into failures on purpose, and the player

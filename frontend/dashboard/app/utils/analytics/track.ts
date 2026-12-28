@@ -5,7 +5,7 @@ import { isSandboxPath } from "@/app/utils/sandbox";
 // Use this for every event capture — keeps schema versioning consistent so
 // future renames/refactors stay analyzable.
 export function track(name: string, props?: Record<string, unknown>): void {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || !posthog.__loaded) {
     return;
   }
   const sandboxProps = isSandboxPath(window.location.pathname)
