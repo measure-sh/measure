@@ -14,7 +14,7 @@ final class MockCoreDataManager: CoreDataManager {
     var mainContext: NSManagedObjectContext?
     private let persistentContainer: NSPersistentContainer
 
-    init() {
+    init(sqliteStoreURL: URL? = nil) {
         guard let modelURL = Bundle(for: type(of: self)).url(forResource: "MeasureModel", withExtension: "momd") else {
             fatalError("Error loading model from bundle")
         }
@@ -25,7 +25,12 @@ final class MockCoreDataManager: CoreDataManager {
 
         persistentContainer = NSPersistentContainer(name: "MeasureModel", managedObjectModel: managedObjectModel)
         let description = NSPersistentStoreDescription()
-        description.type = NSInMemoryStoreType
+        if let sqliteStoreURL {
+            description.type = NSSQLiteStoreType
+            description.url = sqliteStoreURL
+        } else {
+            description.type = NSInMemoryStoreType
+        }
         persistentContainer.persistentStoreDescriptions = [description]
 
         persistentContainer.loadPersistentStores { _, error in

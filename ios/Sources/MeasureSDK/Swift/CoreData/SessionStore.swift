@@ -16,11 +16,11 @@ protocol SessionStore {
     func getOldestSession() -> String?
     func deleteSessions(_ sessionIds: [String])
     func getSessionsToDelete() -> [String]?
-    func getPrioritySessionIds() -> [String]
+    func getPrioritySessionIds() async -> [String]
     func getAllSessions() -> [SessionEntity]
 }
 
-final class BaseSessionStore: SessionStore {
+final class BaseSessionStore: SessionStore, @unchecked Sendable {
     private let coreDataManager: CoreDataManager
     private let logger: Logger
 
@@ -57,30 +57,26 @@ final class BaseSessionStore: SessionStore {
             return nil
         }
 
-        var result: SessionEntity?
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<SessionOb> = SessionOb.fetchRequest()
             fetchRequest.fetchLimit = 1
             fetchRequest.predicate = NSPredicate(format: "sessionId == %@", sessionId)
 
             do {
-                if let sessionOb = try context.fetch(fetchRequest).first {
-                    result = SessionEntity(
-                        sessionId: sessionOb.sessionId ?? "",
-                        pid: sessionOb.pid,
-                        createdAt: sessionOb.createdAt,
-                        needsReporting: sessionOb.needsReporting,
-                        crashed: sessionOb.crashed
-                    )
-                }
+                guard let sessionOb = try context.fetch(fetchRequest).first else { return nil }
+
+                return SessionEntity(
+                    sessionId: sessionOb.sessionId ?? "",
+                    pid: sessionOb.pid,
+                    createdAt: sessionOb.createdAt,
+                    needsReporting: sessionOb.needsReporting,
+                    crashed: sessionOb.crashed
+                )
             } catch {
                 logger.internalLog(level: .error, message: "SessionStore: Failed to fetch session: \(sessionId)", error: error, data: nil)
-                result = nil
+                return nil
             }
         }
-
-        return result
     }
 
     func markCrashedSession(sessionId: String) {
@@ -133,22 +129,18 @@ final class BaseSessionStore: SessionStore {
             return nil
         }
 
-        var sessionId: String?
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<SessionOb> = SessionOb.fetchRequest()
             fetchRequest.fetchLimit = 1
             fetchRequest.sortDescriptors = [NSSortDescriptor(key: "createdAt", ascending: true)]
 
             do {
-                sessionId = try context.fetch(fetchRequest).first?.sessionId
+                return try context.fetch(fetchRequest).first?.sessionId
             } catch {
                 logger.internalLog(level: .error, message: "SessionStore: Failed to fetch oldest session.", error: error, data: nil)
-                sessionId = nil
+                return nil
             }
         }
-
-        return sessionId
     }
 
     func deleteSessions(_ sessionIds: [String]) {
@@ -178,33 +170,27 @@ final class BaseSessionStore: SessionStore {
             return nil
         }
 
-        var sessionIds: [String]?
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<SessionOb> = SessionOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "needsReporting == %d", false)
 
             do {
                 let sessions = try context.fetch(fetchRequest)
-                sessionIds = sessions.compactMap { $0.sessionId }
+                return sessions.compactMap { $0.sessionId }
             } catch {
                 logger.internalLog(level: .error, message: "SessionStore: Failed to fetch sessions to delete.", error: error, data: nil)
-                sessionIds = nil
+                return nil
             }
         }
-
-        return sessionIds
     }
 
-    func getPrioritySessionIds() -> [String] {
+    func getPrioritySessionIds() async -> [String] {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "SessionStore: Background context not available", error: nil, data: nil)
             return []
         }
 
-        var sessionIds: [String] = []
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<SessionOb> = SessionOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "needsReporting == %d", true)
             fetchRequest.sortDescriptors = [
@@ -213,13 +199,12 @@ final class BaseSessionStore: SessionStore {
 
             do {
                 let sessions = try context.fetch(fetchRequest)
-                sessionIds = sessions.compactMap { $0.sessionId }
+                return sessions.compactMap { $0.sessionId }
             } catch {
-                logger.internalLog(level: .error, message: "SessionStore: Failed to fetch priority sessions", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "SessionStore: Failed to fetch priority sessions", error: error, data: nil)
+                return []
             }
         }
-
-        return sessionIds
     }
 
     func getAllSessions() -> [SessionEntity] {
@@ -228,14 +213,12 @@ final class BaseSessionStore: SessionStore {
             return []
         }
 
-        var result: [SessionEntity] = []
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<SessionOb> = SessionOb.fetchRequest()
 
             do {
                 let sessions = try context.fetch(fetchRequest)
-                result = sessions.map {
+                return sessions.map {
                     SessionEntity(
                         sessionId: $0.sessionId ?? "",
                         pid: $0.pid,
@@ -246,10 +229,8 @@ final class BaseSessionStore: SessionStore {
                 }
             } catch {
                 logger.internalLog(level: .error, message: "SessionStore: Failed to fetch all sessions", error: error, data: nil)
-                result = []
+                return []
             }
         }
-
-        return result
     }
 }

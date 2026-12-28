@@ -9,22 +9,33 @@ import UIKit
 @testable import Measure
 
 final class MockBackgroundTaskRunner: BackgroundTaskRunner {
-    private(set) var begunTaskIds: [UIBackgroundTaskIdentifier] = []
-    private(set) var endedTaskIds: [UIBackgroundTaskIdentifier] = []
+    private let lock = NSLock()
+    private var begunIds: [UIBackgroundTaskIdentifier] = []
+    private var endedIds: [UIBackgroundTaskIdentifier] = []
     private var expirationHandlers: [UIBackgroundTaskIdentifier: () -> Void] = [:]
 
+    var begunTaskIds: [UIBackgroundTaskIdentifier] {
+        lock.withLock { begunIds }
+    }
+    var endedTaskIds: [UIBackgroundTaskIdentifier] {
+        lock.withLock { endedIds }
+    }
+
     func begin(name: String, onExpiration: @escaping () -> Void) -> UIBackgroundTaskIdentifier {
-        let taskId = UIBackgroundTaskIdentifier(rawValue: begunTaskIds.count + 1)
-        begunTaskIds.append(taskId)
-        expirationHandlers[taskId] = onExpiration
-        return taskId
+        lock.withLock {
+            let taskId = UIBackgroundTaskIdentifier(rawValue: begunIds.count + 1)
+            begunIds.append(taskId)
+            expirationHandlers[taskId] = onExpiration
+            return taskId
+        }
     }
 
     func end(_ taskId: UIBackgroundTaskIdentifier) {
-        endedTaskIds.append(taskId)
+        lock.withLock { endedIds.append(taskId) }
     }
 
     func expire(_ taskId: UIBackgroundTaskIdentifier) {
-        expirationHandlers[taskId]?()
+        let handler = lock.withLock { expirationHandlers[taskId] }
+        handler?()
     }
 }

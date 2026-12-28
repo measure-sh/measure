@@ -9,13 +9,13 @@ import Foundation
 import CoreData
 
 protocol BatchStore {
-    func insertBatch(_ batch: BatchEntity) -> Bool
-    func getBatches(_ maxNumberOfBatches: Int) -> [BatchEntity]
-    func getBatch(_ batchId: String) -> BatchEntity?
-    func deleteBatch(_ batchId: String)
+    func insertBatch(_ batch: BatchEntity) async -> Bool
+    func getBatches(_ maxNumberOfBatches: Int) async -> [BatchEntity]
+    func getBatch(_ batchId: String) async -> BatchEntity?
+    func deleteBatch(_ batchId: String) async
 }
 
-final class BaseBatchStore: BatchStore {
+final class BaseBatchStore: BatchStore, @unchecked Sendable {
     private let coreDataManager: CoreDataManager
     private let logger: Logger
 
@@ -24,7 +24,7 @@ final class BaseBatchStore: BatchStore {
         self.logger = logger
     }
 
-    func insertBatch(_ batch: BatchEntity) -> Bool {
+    func insertBatch(_ batch: BatchEntity) async -> Bool {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(
                 level: .error,
@@ -35,9 +35,7 @@ final class BaseBatchStore: BatchStore {
             return false
         }
 
-        var inserted = false
-
-        context.performAndWait {
+        return await context.perform {
             let batchOb = BatchOb(context: context)
             batchOb.batchId = batch.batchId
             batchOb.createdAt = batch.createdAt
@@ -46,22 +44,20 @@ final class BaseBatchStore: BatchStore {
 
             do {
                 try context.saveIfNeeded()
-                inserted = true
+                return true
             } catch {
-                logger.internalLog(
+                self.logger.internalLog(
                     level: .error,
                     message: "BatchStore: Failed to save batch: \(batch.batchId)",
                     error: error,
                     data: nil
                 )
-                inserted = false
+                return false
             }
         }
-
-        return inserted
     }
 
-    func getBatches(_ maxNumberOfBatches: Int) -> [BatchEntity] {
+    func getBatches(_ maxNumberOfBatches: Int) async -> [BatchEntity] {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(
                 level: .error,
@@ -72,15 +68,13 @@ final class BaseBatchStore: BatchStore {
             return []
         }
 
-        var batches: [BatchEntity] = []
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<BatchOb> = BatchOb.fetchRequest()
             fetchRequest.fetchLimit = maxNumberOfBatches
 
             do {
                 let results = try context.fetch(fetchRequest)
-                batches = results.compactMap { batchOb in
+                return results.compactMap { batchOb in
                     guard let batchId = batchOb.batchId else { return nil }
 
                     let eventIds = batchOb.eventId?.components(separatedBy: ",") ?? []
@@ -94,20 +88,18 @@ final class BaseBatchStore: BatchStore {
                     )
                 }
             } catch {
-                logger.internalLog(
+                self.logger.internalLog(
                     level: .error,
                     message: "BatchStore: Failed to fetch batches",
                     error: error,
                     data: nil
                 )
-                batches = []
+                return []
             }
         }
-
-        return batches
     }
 
-    func getBatch(_ batchId: String) -> BatchEntity? {
+    func getBatch(_ batchId: String) async -> BatchEntity? {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(
                 level: .error,
@@ -118,9 +110,7 @@ final class BaseBatchStore: BatchStore {
             return nil
         }
 
-        var batchEntity: BatchEntity?
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<BatchOb> = BatchOb.fetchRequest()
             fetchRequest.fetchLimit = 1
             fetchRequest.predicate = NSPredicate(format: "batchId == %@", batchId)
@@ -128,34 +118,31 @@ final class BaseBatchStore: BatchStore {
             do {
                 guard let batchOb = try context.fetch(fetchRequest).first,
                       let batchId = batchOb.batchId else {
-                    batchEntity = nil
-                    return
+                    return nil
                 }
 
                 let eventIds = batchOb.eventId?.components(separatedBy: ",") ?? []
                 let spanIds = batchOb.spanIds?.components(separatedBy: ",") ?? []
 
-                batchEntity = BatchEntity(
+                return BatchEntity(
                     batchId: batchId,
                     eventIds: eventIds,
                     spanIds: spanIds,
                     createdAt: batchOb.createdAt
                 )
             } catch {
-                logger.internalLog(
+                self.logger.internalLog(
                     level: .error,
                     message: "BatchStore: Failed to fetch batch \(batchId)",
                     error: error,
                     data: nil
                 )
-                batchEntity = nil
+                return nil
             }
         }
-
-        return batchEntity
     }
 
-    func deleteBatch(_ batchId: String) {
+    func deleteBatch(_ batchId: String) async {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(
                 level: .error,
@@ -166,7 +153,7 @@ final class BaseBatchStore: BatchStore {
             return
         }
 
-        context.performAndWait {
+        await context.perform {
             let fetchRequest: NSFetchRequest<BatchOb> = BatchOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "batchId == %@", batchId)
             fetchRequest.fetchLimit = 1
@@ -177,7 +164,7 @@ final class BaseBatchStore: BatchStore {
                     try context.saveIfNeeded()
                 }
             } catch {
-                logger.internalLog(
+                self.logger.internalLog(
                     level: .error,
                     message: "BatchStore: Failed to delete batch with id: \(batchId)",
                     error: error,

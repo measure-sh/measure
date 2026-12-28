@@ -10,24 +10,25 @@ import Foundation
 
 protocol EventStore {
     func insertEvent(event: EventEntity)
-    func getEvents(eventIds: [String]) -> [EventEntity]?
+    func getEvents(eventIds: [String]) async -> [EventEntity]?
     func getEventsForSessions(sessions: [String]) -> [EventEntity]?
     func deleteEvents(eventIds: [String])
+    func deleteEvents(eventIds: [String]) async
     func deleteEvents(sessionIds: [String])
     func deleteUnsampledEvents(excludingSessionId sessionId: String) -> [String]
-    func getUnBatchedEvents(eventCount: Number, ascending: Bool, sessionId: String?) -> [String]
-    func updateBatchId(_ batchId: String, for events: [String])
+    func getUnBatchedEvents(eventCount: Number, ascending: Bool, sessionId: String?) async -> [String]
+    func updateBatchId(_ batchId: String, for events: [String]) async
     func getEventsCount() -> Int
     func getEventCount(forSessionId sessionId: String) -> Int
     func markTimelineForReporting(eventTimestampMillis: Int64, durationSeconds: Int64, sessionId: String)
     func resolveAppHang(eventId: String, payload: Data)
     func updateAppHangPayload(eventId: String, payload: Data)
     func getUnresolvedAppHangs() -> [EventEntity]
-    func getSessionIdsWithUnBatchedEvents() -> [String]
+    func getSessionIdsWithUnBatchedEvents() async -> [String]
     func getAllEvents() -> [EventEntity]
 }
 
-final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_length
+final class BaseEventStore: EventStore, @unchecked Sendable { // swiftlint:disable:this type_body_length
     private let coreDataManager: CoreDataManager
     private let logger: Logger
 
@@ -97,29 +98,25 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
         }
     }
 
-    func getEvents(eventIds: [String]) -> [EventEntity]? {
+    func getEvents(eventIds: [String]) async -> [EventEntity]? {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "EventStore: Background context not available", error: nil, data: nil)
             return nil
         }
 
-        var result: [EventEntity]?
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
             fetchRequest.fetchLimit = eventIds.count
             fetchRequest.predicate = NSPredicate(format: "id IN %@", eventIds)
 
             do {
                 let events = try context.fetch(fetchRequest)
-                result = events.compactMap { $0.toEntity() }
+                return events.compactMap { $0.toEntity() }
             } catch {
-                logger.internalLog(level: .error, message: "EventStore: Failed to fetch events by IDs.", error: error, data: nil)
-                result = nil
+                self.logger.internalLog(level: .error, message: "EventStore: Failed to fetch events by IDs.", error: error, data: nil)
+                return nil
             }
         }
-
-        return result
     }
 
     func getEventsForSessions(sessions: [String]) -> [EventEntity]? {
@@ -128,33 +125,27 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return nil
         }
 
-        var result: [EventEntity]?
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "sessionId IN %@", sessions)
 
             do {
                 let events = try context.fetch(fetchRequest)
-                result = events.compactMap { $0.toEntity() }
+                return events.compactMap { $0.toEntity() }
             } catch {
                 logger.internalLog(level: .error, message: "EventStore: Failed to fetch events by session IDs.", error: error, data: nil)
-                result = nil
+                return nil
             }
         }
-
-        return result
     }
 
-    func getUnBatchedEvents(eventCount: Number, ascending: Bool, sessionId: String?) -> [String] {
+    func getUnBatchedEvents(eventCount: Number, ascending: Bool, sessionId: String?) async -> [String] {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "EventStore: Background context not available", error: nil, data: nil)
             return []
         }
 
-        var eventIds: [String] = []
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
             fetchRequest.fetchLimit = Int(eventCount)
             fetchRequest.sortDescriptors = [
@@ -175,13 +166,12 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
 
             do {
                 let events = try context.fetch(fetchRequest)
-                eventIds = events.compactMap { $0.id }
+                return events.compactMap { $0.id }
             } catch {
-                logger.internalLog(level: .error, message: "EventStore: Failed to fetch unbatched events.", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "EventStore: Failed to fetch unbatched events.", error: error, data: nil)
+                return []
             }
         }
-
-        return eventIds
     }
 
     func deleteEvents(eventIds: [String]) {
@@ -191,16 +181,31 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
         }
 
         context.performAndWait {
-            let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
-            fetchRequest.predicate = NSPredicate(format: "id IN %@", eventIds)
+            deleteEvents(eventIds: eventIds, in: context)
+        }
+    }
 
-            do {
-                let events = try context.fetch(fetchRequest)
-                events.forEach { context.delete($0) }
-                try context.saveIfNeeded()
-            } catch {
-                logger.internalLog(level: .error, message: "EventStore: Failed to delete events by IDs.", error: error, data: nil)
-            }
+    func deleteEvents(eventIds: [String]) async {
+        guard let context = coreDataManager.backgroundContext else {
+            logger.internalLog(level: .error, message: "EventStore: Background context not available", error: nil, data: nil)
+            return
+        }
+
+        await context.perform {
+            self.deleteEvents(eventIds: eventIds, in: context)
+        }
+    }
+
+    private func deleteEvents(eventIds: [String], in context: NSManagedObjectContext) {
+        let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
+        fetchRequest.predicate = NSPredicate(format: "id IN %@", eventIds)
+
+        do {
+            let events = try context.fetch(fetchRequest)
+            events.forEach { context.delete($0) }
+            try context.saveIfNeeded()
+        } catch {
+            logger.internalLog(level: .error, message: "EventStore: Failed to delete events by IDs.", error: error, data: nil)
         }
     }
 
@@ -210,8 +215,7 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return []
         }
 
-        var attachmentIds: [String] = []
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
             fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 NSPredicate(format: "sessionId != %@", sessionId),
@@ -222,19 +226,19 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
 
             do {
                 let events = try context.fetch(fetchRequest)
+                var attachmentIds: [String] = []
                 events.forEach { event in
                     let attachments = event.attachmentsRel as? Set<AttachmentOb> ?? []
                     attachmentIds.append(contentsOf: attachments.compactMap { $0.id })
                     context.delete(event)
                 }
                 try context.saveIfNeeded()
+                return attachmentIds
             } catch {
                 logger.internalLog(level: .error, message: "EventStore: Failed to delete unsampled events.", error: error, data: nil)
-                attachmentIds = []
+                return []
             }
         }
-
-        return attachmentIds
     }
 
     func deleteEvents(sessionIds: [String]) {
@@ -257,7 +261,7 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
         }
     }
 
-    func updateBatchId(_ batchId: String, for events: [String]) {
+    func updateBatchId(_ batchId: String, for events: [String]) async {
         guard !events.isEmpty else { return }
 
         guard let context = coreDataManager.backgroundContext else {
@@ -265,7 +269,7 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return
         }
 
-        context.performAndWait {
+        await context.perform {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "id IN %@", events)
 
@@ -274,7 +278,7 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
                 fetchedEvents.forEach { $0.batchId = batchId }
                 try context.saveIfNeeded()
             } catch {
-                logger.internalLog(level: .error, message: "EventStore: Failed to update batchId for events.", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "EventStore: Failed to update batchId for events.", error: error, data: nil)
             }
         }
     }
@@ -285,21 +289,17 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return 0
         }
 
-        var count = 0
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<NSNumber> = NSFetchRequest(entityName: "EventOb")
             fetchRequest.resultType = .countResultType
 
             do {
-                count = try context.count(for: fetchRequest)
+                return try context.count(for: fetchRequest)
             } catch {
                 logger.internalLog(level: .error, message: "EventStore: Failed to fetch event count.", error: error, data: nil)
-                count = 0
+                return 0
             }
         }
-
-        return count
     }
 
     func getEventCount(forSessionId sessionId: String) -> Int {
@@ -308,22 +308,18 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return 0
         }
 
-        var count = 0
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<NSNumber> = NSFetchRequest(entityName: "EventOb")
             fetchRequest.resultType = .countResultType
             fetchRequest.predicate = NSPredicate(format: "sessionId == %@", sessionId)
 
             do {
-                count = try context.count(for: fetchRequest)
+                return try context.count(for: fetchRequest)
             } catch {
                 logger.internalLog(level: .error, message: "EventStore: Failed to fetch event count for sessionId: \(sessionId)", error: error, data: nil)
-                count = 0
+                return 0
             }
         }
-
-        return count
     }
 
     func markTimelineForReporting(eventTimestampMillis: Int64, durationSeconds: Int64, sessionId: String) {
@@ -406,9 +402,7 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return []
         }
 
-        var result: [EventEntity] = []
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
             fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 NSPredicate(format: "type == %@", EventType.appHang.rawValue),
@@ -416,24 +410,21 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             ])
 
             do {
-                result = try context.fetch(fetchRequest).compactMap { $0.toEntity() }
+                return try context.fetch(fetchRequest).compactMap { $0.toEntity() }
             } catch {
                 logger.internalLog(level: .error, message: "EventStore: Failed to fetch unresolved app hangs.", error: error, data: nil)
+                return []
             }
         }
-
-        return result
     }
 
-    func getSessionIdsWithUnBatchedEvents() -> [String] {
+    func getSessionIdsWithUnBatchedEvents() async -> [String] {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "EventStore: Background context not available", error: nil, data: nil)
             return []
         }
 
-        var sessionIds: [String] = []
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest = NSFetchRequest<NSDictionary>(entityName: "EventOb")
             fetchRequest.resultType = .dictionaryResultType
             fetchRequest.propertiesToFetch = ["sessionId"]
@@ -447,13 +438,12 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
 
             do {
                 let results = try context.fetch(fetchRequest)
-                sessionIds = results.compactMap { $0["sessionId"] as? String }
+                return results.compactMap { $0["sessionId"] as? String }
             } catch {
-                logger.internalLog(level: .error, message: "EventStore: Failed to fetch sessionIds with unbatched events.", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "EventStore: Failed to fetch sessionIds with unbatched events.", error: error, data: nil)
+                return []
             }
         }
-
-        return sessionIds
     }
 
     func getAllEvents() -> [EventEntity] {
@@ -462,20 +452,17 @@ final class BaseEventStore: EventStore { // swiftlint:disable:this type_body_len
             return []
         }
 
-        var result: [EventEntity] = []
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<EventOb> = EventOb.fetchRequest()
 
             do {
                 let events = try context.fetch(fetchRequest)
-                result = events.compactMap { $0.toEntity() }
+                return events.compactMap { $0.toEntity() }
             } catch {
                 logger.internalLog(level: .error, message: "EventStore: Failed to fetch all events.", error: error, data: nil)
+                return []
             }
         }
-
-        return result
     }
 }
 

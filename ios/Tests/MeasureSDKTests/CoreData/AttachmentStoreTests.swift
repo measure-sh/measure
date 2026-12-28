@@ -64,6 +64,15 @@ final class AttachmentStoreTests: XCTestCase {
         return id
     }
 
+    private func fetchAttachment(id: String) -> AttachmentOb? {
+        let context = coreDataManager.backgroundContext!
+        return context.performAndWait {
+            let req: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
+            req.predicate = NSPredicate(format: "id == %@", id)
+            return try? context.fetch(req).first
+        }
+    }
+
     private func makeHeaders() -> Data {
         try! JSONSerialization.data(withJSONObject: ["Authorization": "Bearer token"])
     }
@@ -144,123 +153,99 @@ final class AttachmentStoreTests: XCTestCase {
         _ = id
     }
 
-    func test_updateUploadDetails_updatesAllFields() {
+    func test_updateUploadDetails_updatesAllFields() async {
         let id = insertAttachment()
         let headers = makeHeaders()
         let expiry = expiresAt(offsetSeconds: 3600)
 
-        attachmentStore.updateUploadDetails(
+        await attachmentStore.updateUploadDetails(
             for: id,
             uploadUrl: "https://example.com/upload",
             headers: headers,
             expiresAt: expiry
         )
 
-        let context = coreDataManager.backgroundContext!
-        var updated: AttachmentOb?
-        context.performAndWait {
-            let req: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
-            req.predicate = NSPredicate(format: "id == %@", id)    
-            updated = try? context.fetch(req).first
-        }
+        let updated = fetchAttachment(id: id)
         XCTAssertEqual(updated?.uploadUrl, "https://example.com/upload")
         XCTAssertEqual(updated?.headers, headers)
         XCTAssertEqual(updated?.expires_at, expiry)
     }
 
-    func test_updateUploadDetails_doesNothingForNonExistentId() {
+    func test_updateUploadDetails_doesNothingForNonExistentId() async {
         insertAttachment(id: "a1", uploadUrl: "https://example.com/old")
 
-        attachmentStore.updateUploadDetails(
+        await attachmentStore.updateUploadDetails(
             for: "non-existent",
             uploadUrl: "https://example.com/new",
             headers: nil,
             expiresAt: nil
         )
 
-        let context = coreDataManager.backgroundContext!
-        var attachment: AttachmentOb?
-        context.performAndWait {
-            let req: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
-            req.predicate = NSPredicate(format: "id == %@", "a1")
-            attachment = try? context.fetch(req).first
-        }
+        let attachment = fetchAttachment(id: "a1")
         XCTAssertEqual(attachment?.uploadUrl, "https://example.com/old")
     }
 
-    func test_updateUploadDetails_canSetExpiresAtToNil() {
+    func test_updateUploadDetails_canSetExpiresAtToNil() async {
         let id = insertAttachment(expiresAt: expiresAt(offsetSeconds: 3600))
 
-        attachmentStore.updateUploadDetails(
+        await attachmentStore.updateUploadDetails(
             for: id,
             uploadUrl: "https://example.com/upload",
             headers: nil,
             expiresAt: nil
         )
 
-        let context = coreDataManager.backgroundContext!
-        var attachment: AttachmentOb?
-        context.performAndWait {
-            let req: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
-            req.predicate = NSPredicate(format: "id == %@", id)
-            attachment = try? context.fetch(req).first
-        }
+        let attachment = fetchAttachment(id: id)
         XCTAssertNil(attachment?.expires_at)
     }
 
-    func test_updateUploadDetails_canSetHeadersToNil() {
+    func test_updateUploadDetails_canSetHeadersToNil() async {
         let id = insertAttachment(headers: makeHeaders())
 
-        attachmentStore.updateUploadDetails(
+        await attachmentStore.updateUploadDetails(
             for: id,
             uploadUrl: "https://example.com/upload",
             headers: nil,
             expiresAt: nil
         )
 
-        let context = coreDataManager.backgroundContext!
-        var attachment: AttachmentOb?
-        context.performAndWait {
-            let req: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
-            req.predicate = NSPredicate(format: "id == %@", id)
-            attachment = try? context.fetch(req).first
-        }
+        let attachment = fetchAttachment(id: id)
         XCTAssertNil(attachment?.headers)
     }
 
-    func test_getAttachmentsForUpload_returnsOnlyAttachmentsWithUploadUrl() {
+    func test_getAttachmentsForUpload_returnsOnlyAttachmentsWithUploadUrl() async {
         insertAttachment(id: "a1", uploadUrl: "https://example.com/upload")
         insertAttachment(id: "a2", uploadUrl: nil)
 
-        let results = attachmentStore.getAttachmentsForUpload(batchSize: 10)
+        let results = await attachmentStore.getAttachmentsForUpload(batchSize: 10)
 
         XCTAssertEqual(results.count, 1)
         XCTAssertEqual(results.first?.id, "a1")
     }
 
-    func test_getAttachmentsForUpload_respectsBatchSizeLimit() {
+    func test_getAttachmentsForUpload_respectsBatchSizeLimit() async {
         insertAttachment(id: "a1", uploadUrl: "https://example.com/1")
         insertAttachment(id: "a2", uploadUrl: "https://example.com/2")
         insertAttachment(id: "a3", uploadUrl: "https://example.com/3")
 
-        let results = attachmentStore.getAttachmentsForUpload(batchSize: 2)
+        let results = await attachmentStore.getAttachmentsForUpload(batchSize: 2)
 
         XCTAssertEqual(results.count, 2)
     }
 
-    func test_getAttachmentsForUpload_returnsEmptyWhenNoUploadUrls() {
+    func test_getAttachmentsForUpload_returnsEmptyWhenNoUploadUrls() async {
         insertAttachment(id: "a1", uploadUrl: nil)
         insertAttachment(id: "a2", uploadUrl: nil)
 
-        let results = attachmentStore.getAttachmentsForUpload(batchSize: 10)
+        let results = await attachmentStore.getAttachmentsForUpload(batchSize: 10)
 
         XCTAssertTrue(results.isEmpty)
     }
 
-    func test_getAttachmentsForUpload_excludesAttachmentsWithEmptyUploadUrl() {
+    func test_getAttachmentsForUpload_excludesAttachmentsWithEmptyUploadUrl() async {
         insertAttachment(id: "a1", uploadUrl: "")
 
-        let results = attachmentStore.getAttachmentsForUpload(batchSize: 10)
+        let results = await attachmentStore.getAttachmentsForUpload(batchSize: 10)
 
         XCTAssertTrue(results.isEmpty)
     }
@@ -457,5 +442,62 @@ final class AttachmentStoreTests: XCTestCase {
         }
         let remainingIds = Set(remaining.compactMap { $0.id })
         XCTAssertEqual(remainingIds, Set(["valid", "no-expiry"]))
+    }
+
+    func test_getAllAttachmentPaths_returnsEmptySetWhenContextIsUnavailable() {
+        insertAttachment(path: "attachments/test.png")
+        coreDataManager.backgroundContext = nil
+
+        XCTAssertTrue(attachmentStore.getAllAttachmentPaths().isEmpty)
+    }
+
+    func test_deletes_doNotDeleteFilesWhenContextIsUnavailable() {
+        let id = insertAttachment(expiresAt: expiresAt(offsetSeconds: -60), path: "attachments/test.png")
+        coreDataManager.backgroundContext = nil
+
+        attachmentStore.deleteAttachments(attachmentIds: [id])
+        attachmentStore.deleteAttachments(forSessionIds: ["session-1"])
+        attachmentStore.deleteExpiredAttachments()
+
+        XCTAssertTrue(systemFileManager.deletedPaths.isEmpty)
+    }
+
+    func test_asyncDeleteAttachments_byIds_matchesSyncDelete() async {
+        for id in ["a1", "a2", "a3"] {
+            systemFileManager.savedFiles["attachments/\(id).png"] = Data("test".utf8)
+            insertAttachment(id: id, path: "attachments/\(id).png")
+        }
+
+        deleteSynchronously(attachmentIds: ["a1", "unknown"])
+        XCTAssertEqual(systemFileManager.deletedPaths, ["attachments/a1.png"])
+        XCTAssertEqual(attachmentStore.getAllAttachmentPaths(), ["attachments/a2.png", "attachments/a3.png"])
+
+        await attachmentStore.deleteAttachments(attachmentIds: ["a2", "unknown"])
+        XCTAssertEqual(systemFileManager.deletedPaths, ["attachments/a1.png", "attachments/a2.png"])
+        XCTAssertEqual(attachmentStore.getAllAttachmentPaths(), ["attachments/a3.png"])
+    }
+
+    private func deleteSynchronously(attachmentIds: [String]) {
+        attachmentStore.deleteAttachments(attachmentIds: attachmentIds)
+    }
+
+    func test_asyncDeleteAttachments_byIds_doesNothingForEmptyArray() async {
+        insertAttachment(id: "a1", path: "attachments/a1.png")
+
+        await attachmentStore.deleteAttachments(attachmentIds: [])
+
+        XCTAssertEqual(attachmentStore.getAllAttachmentPaths(), ["attachments/a1.png"])
+        XCTAssertTrue(systemFileManager.deletedPaths.isEmpty)
+    }
+
+    func test_asyncMethods_doNothingWhenContextIsUnavailable() async {
+        insertAttachment(id: "a1", uploadUrl: "https://example.com/1", path: "attachments/a1.png")
+        coreDataManager.backgroundContext = nil
+
+        await attachmentStore.deleteAttachments(attachmentIds: ["a1"])
+        let results = await attachmentStore.getAttachmentsForUpload(batchSize: 10)
+
+        XCTAssertTrue(systemFileManager.deletedPaths.isEmpty)
+        XCTAssertTrue(results.isEmpty)
     }
 }
