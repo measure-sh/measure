@@ -35,7 +35,7 @@ require (
 	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	cloud.google.com/go/iam v1.15.1 // indirect
 	cloud.google.com/go/monitoring v1.32.1 // indirect
-	cloud.google.com/go/pubsub/v2 v2.9.0 // indirect
+	cloud.google.com/go/pubsub/v2 v2.10.0 // indirect
 	cloud.google.com/go/sql v0.8.0 // indirect
 	cloud.google.com/go/storage v1.71.1 // indirect
 	github.com/ClickHouse/ch-go v0.76.0 // indirect
