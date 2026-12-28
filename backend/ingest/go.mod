@@ -8,7 +8,7 @@ require (
 	cloud.google.com/go/iam v1.15.1
 	cloud.google.com/go/pubsub/v2 v2.10.0
 	cloud.google.com/go/storage v1.71.1
-	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
+	github.com/ClickHouse/clickhouse-go/v2 v2.53.0
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.118.1
 	github.com/gin-gonic/gin v1.12.0

@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	backend/libs v0.0.0
 	cloud.google.com/go/cloudsqlconn v1.27.3
-	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
+	github.com/ClickHouse/clickhouse-go/v2 v2.53.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.1-0.20261201022349-91e614867db0
