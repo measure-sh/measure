@@ -20,6 +20,7 @@ const captureSpy = jest.spyOn(posthog, "capture").mockImplementation(() => {
 
 beforeEach(() => {
   captureSpy.mockClear();
+  posthog.__loaded = true;
 });
 
 afterEach(() => {
@@ -28,6 +29,12 @@ afterEach(() => {
 });
 
 describe("track", () => {
+  it("does not capture until PostHog is initialized", () => {
+    posthog.__loaded = false;
+    track("test_event");
+    expect(captureSpy).not.toHaveBeenCalled();
+  });
+
   it("calls posthog.capture with the event name and adds schema_version", () => {
     track("test_event");
     expect(captureSpy).toHaveBeenCalledTimes(1);

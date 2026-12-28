@@ -19,7 +19,7 @@ if (
 // Mock posthog before importing the module under test
 jest.mock("posthog-js", () => ({
   __esModule: true,
-  default: { reset: jest.fn(), capture: jest.fn() },
+  default: { __loaded: true, reset: jest.fn(), capture: jest.fn() },
 }));
 
 // Full-page navigation goes through the navigation module because jsdom's

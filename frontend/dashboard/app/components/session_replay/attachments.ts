@@ -135,13 +135,15 @@ export function reportAttachmentFailure(
     `session replay could not load attachment ${attachmentRef.id}`,
     error,
   );
-  posthog.captureException(
-    new Error("session replay failed to load an attachment"),
-    {
-      attachment_id: attachmentRef.id,
-      attachment_format: attachmentRef.format,
-    },
-  );
+  if (posthog.__loaded) {
+    posthog.captureException(
+      new Error("session replay failed to load an attachment"),
+      {
+        attachment_id: attachmentRef.id,
+        attachment_format: attachmentRef.format,
+      },
+    );
+  }
 }
 
 // A response that never arrives would hold one of the eight fetch slots for

@@ -7,7 +7,7 @@ import {
 
 jest.mock("posthog-js", () => ({
   __esModule: true,
-  default: { captureException: jest.fn() },
+  default: { __loaded: true, captureException: jest.fn() },
 }));
 
 // These tests deliberately make attachments fail, which the player reports
