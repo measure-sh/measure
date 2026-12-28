@@ -585,9 +585,10 @@ internal object Sql {
     val markTimelineForReporting: String = """
         UPDATE ${EventTable.TABLE_NAME}
         SET ${EventTable.COL_SAMPLED} = 1
-        WHERE ${EventTable.COL_TIMESTAMP} BETWEEN
-            strftime('%Y-%m-%dT%H:%M:%fZ', ?, ?)
-            AND ?
+        WHERE ${EventTable.COL_SESSION_ID} = ?
+            AND ${EventTable.COL_TIMESTAMP} BETWEEN
+                strftime('%Y-%m-%dT%H:%M:%fZ', ?, ?)
+                AND ?
     """.trimIndent()
 
     val getSessionIds: String = """

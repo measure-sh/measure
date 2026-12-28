@@ -124,11 +124,12 @@ internal interface Database : Closeable {
     fun deleteEvents(excludeSessionId: String, batchSize: Int): List<String>
 
     /**
-     * Marks events within a time window for priority reporting (e.g., around a bug report).
+     * Marks the events of a session that lead up to a timestamp for reporting, and marks the
+     * session as priority. Events of other sessions are left as they are.
      *
-     * @param timestamp Center timestamp of the window (ISO 8601).
-     * @param durationSeconds Window extends this many seconds before and after timestamp.
-     * @param sessionId The session to mark as priority.
+     * @param timestamp End of the window (ISO 8601).
+     * @param durationSeconds The window starts this many seconds before the timestamp.
+     * @param sessionId The session whose events are marked.
      */
     fun markTimelineForReporting(timestamp: String, durationSeconds: Int, sessionId: String)
 
@@ -623,9 +624,10 @@ internal class DatabaseImpl(
             writableDatabase
                 .compileStatement(Sql.markTimelineForReporting)
                 .use { statement ->
-                    statement.bindString(1, timestamp)
-                    statement.bindString(2, "-$durationSeconds seconds")
-                    statement.bindString(3, timestamp)
+                    statement.bindString(1, sessionId)
+                    statement.bindString(2, timestamp)
+                    statement.bindString(3, "-$durationSeconds seconds")
+                    statement.bindString(4, timestamp)
                     val eventRowsUpdated = statement.executeUpdateDelete()
                     logger.log(
                         LogLevel.Debug,
