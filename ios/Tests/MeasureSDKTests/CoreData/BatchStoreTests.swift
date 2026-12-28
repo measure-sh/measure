@@ -28,7 +28,7 @@ final class BatchStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    func testInsertBatch() {
+    func testInsertBatch() async {
         let batch1 = BatchEntity(
             batchId: "batch1",
             eventIds: ["event1", "event2"],
@@ -43,17 +43,17 @@ final class BatchStoreTests: XCTestCase {
             createdAt: 1_000_000
         )
 
-        let success1 = batchStore.insertBatch(batch1)
-        let success2 = batchStore.insertBatch(batch2)
+        let success1 = await batchStore.insertBatch(batch1)
+        let success2 = await batchStore.insertBatch(batch2)
 
         XCTAssertTrue(success1)
         XCTAssertTrue(success2)
 
-        let batches = batchStore.getBatches(10)
+        let batches = await batchStore.getBatches(10)
         XCTAssertEqual(batches.count, 2)
     }
 
-    func testGetBatches() {
+    func testGetBatches() async {
         let batch = BatchEntity(
             batchId: "batch1",
             eventIds: ["event1", "event2"],
@@ -61,16 +61,16 @@ final class BatchStoreTests: XCTestCase {
             createdAt: 1_000_000
         )
 
-        let success = batchStore.insertBatch(batch)
+        let success = await batchStore.insertBatch(batch)
         XCTAssertTrue(success)
 
-        let batches = batchStore.getBatches(1)
+        let batches = await batchStore.getBatches(1)
 
         XCTAssertEqual(batches.count, 1)
         XCTAssertEqual(batches.first?.batchId, "batch1")
     }
 
-    func testGetBatchById() {
+    func testGetBatchById() async {
         let batch = BatchEntity(
             batchId: "batch1",
             eventIds: ["event1"],
@@ -78,15 +78,15 @@ final class BatchStoreTests: XCTestCase {
             createdAt: 1_000_000
         )
 
-        _ = batchStore.insertBatch(batch)
+        _ = await batchStore.insertBatch(batch)
 
-        let fetchedBatch = batchStore.getBatch("batch1")
+        let fetchedBatch = await batchStore.getBatch("batch1")
 
         XCTAssertNotNil(fetchedBatch)
         XCTAssertEqual(fetchedBatch?.batchId, "batch1")
     }
 
-    func testDeleteBatch() {
+    func testDeleteBatch() async {
         let batch1 = BatchEntity(
             batchId: "batch1",
             eventIds: ["event1", "event2"],
@@ -101,13 +101,51 @@ final class BatchStoreTests: XCTestCase {
             createdAt: 1_000_000
         )
 
-        _ = batchStore.insertBatch(batch1)
-        _ = batchStore.insertBatch(batch2)
+        _ = await batchStore.insertBatch(batch1)
+        _ = await batchStore.insertBatch(batch2)
 
-        batchStore.deleteBatch("batch1")
-        batchStore.deleteBatch("batch2")
+        await batchStore.deleteBatch("batch1")
+        await batchStore.deleteBatch("batch2")
 
-        let batches = batchStore.getBatches(10)
+        let batches = await batchStore.getBatches(10)
         XCTAssertEqual(batches.count, 0)
+    }
+
+    func testGetBatchReturnsStoredValues() async {
+        _ = await batchStore.insertBatch(BatchEntity(batchId: "batch1", eventIds: ["event1", "event2"], spanIds: ["span1"], createdAt: 1_000_000))
+
+        let batch = await batchStore.getBatch("batch1")
+
+        XCTAssertEqual(batch?.eventIds, ["event1", "event2"])
+        XCTAssertEqual(batch?.spanIds, ["span1"])
+        XCTAssertEqual(batch?.createdAt, 1_000_000)
+    }
+
+    func testGetBatchReturnsNilForUnknownId() async {
+        let batch = await batchStore.getBatch("unknown")
+
+        XCTAssertNil(batch)
+    }
+
+    func testDeleteBatchKeepsOtherBatches() async {
+        _ = await batchStore.insertBatch(BatchEntity(batchId: "batch1", eventIds: ["event1"], spanIds: [], createdAt: 1_000_000))
+        _ = await batchStore.insertBatch(BatchEntity(batchId: "batch2", eventIds: ["event2"], spanIds: [], createdAt: 1_000_000))
+
+        await batchStore.deleteBatch("batch1")
+
+        let batches = await batchStore.getBatches(10)
+        XCTAssertEqual(batches.map { $0.batchId }, ["batch2"])
+    }
+
+    func testReturnsEmptyValuesWhenContextIsUnavailable() async {
+        mockCoreDataManager.backgroundContext = nil
+
+        let inserted = await batchStore.insertBatch(BatchEntity(batchId: "batch1", eventIds: ["event1"], spanIds: [], createdAt: 1_000_000))
+        let batches = await batchStore.getBatches(10)
+        let batch = await batchStore.getBatch("batch1")
+
+        XCTAssertFalse(inserted)
+        XCTAssertTrue(batches.isEmpty)
+        XCTAssertNil(batch)
     }
 }

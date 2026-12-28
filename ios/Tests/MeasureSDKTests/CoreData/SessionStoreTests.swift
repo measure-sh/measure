@@ -84,4 +84,48 @@ final class SessionStoreTests: XCTestCase {
         let oldestSessionId = sessionStore.getOldestSession()
         XCTAssertEqual(oldestSessionId, "1", "Expected session with ID '1' to be the oldest.")
     }
+
+    func testGetSessionReturnsNilForUnknownId() {
+        XCTAssertNil(sessionStore.getSession(byId: "unknown"))
+    }
+
+    func testGetOldestSessionReturnsNilWhenThereAreNoSessions() {
+        XCTAssertNil(sessionStore.getOldestSession())
+    }
+
+    func testGetSessionsToDeleteReturnsSessionsNotNeedingReporting() {
+        sessionStore.insertSession(SessionEntity(sessionId: "1", pid: 123, createdAt: 1000, needsReporting: false, crashed: false))
+        sessionStore.insertSession(SessionEntity(sessionId: "2", pid: 123, createdAt: 2000, needsReporting: true, crashed: false))
+
+        XCTAssertEqual(sessionStore.getSessionsToDelete(), ["1"])
+    }
+
+    func testReadsReturnEmptyValuesWhenContextIsUnavailable() {
+        sessionStore.insertSession(SessionEntity(sessionId: "1", pid: 123, createdAt: 1000, needsReporting: false, crashed: false))
+        mockCoreDataManager.backgroundContext = nil
+
+        XCTAssertNil(sessionStore.getSession(byId: "1"))
+        XCTAssertNil(sessionStore.getOldestSession())
+        XCTAssertNil(sessionStore.getSessionsToDelete())
+        XCTAssertTrue(sessionStore.getAllSessions().isEmpty)
+    }
+
+    func testGetPrioritySessionIdsReturnsSessionsNeedingReportingOldestFirst() async {
+        sessionStore.insertSession(SessionEntity(sessionId: "1", pid: 123, createdAt: 3000, needsReporting: true, crashed: false))
+        sessionStore.insertSession(SessionEntity(sessionId: "2", pid: 123, createdAt: 1000, needsReporting: true, crashed: false))
+        sessionStore.insertSession(SessionEntity(sessionId: "3", pid: 123, createdAt: 2000, needsReporting: false, crashed: false))
+
+        let sessionIds = await sessionStore.getPrioritySessionIds()
+
+        XCTAssertEqual(sessionIds, ["2", "1"])
+    }
+
+    func testGetPrioritySessionIdsReturnsEmptyWhenContextIsUnavailable() async {
+        sessionStore.insertSession(SessionEntity(sessionId: "1", pid: 123, createdAt: 1000, needsReporting: true, crashed: false))
+        mockCoreDataManager.backgroundContext = nil
+
+        let sessionIds = await sessionStore.getPrioritySessionIds()
+
+        XCTAssertTrue(sessionIds.isEmpty)
+    }
 }

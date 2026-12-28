@@ -158,17 +158,17 @@ final class BaseExporter: Exporter {
     }
 
     private func exportEvents() async {
-        let batchIds = getBatchIds()
+        let batchIds = await getBatchIds()
 
         if !batchIds.isEmpty {
             if !(await exportBatches(batchIds)) { return }
         }
 
         guard !Task.isCancelled else { return }
-        let created = createNewBatches()
+        let created = await createNewBatches()
         guard created > 0 else { return }
 
-        let newBatchIds = getBatchIds()
+        let newBatchIds = await getBatchIds()
         if !newBatchIds.isEmpty { _ = await exportBatches(newBatchIds) }
     }
 
@@ -176,7 +176,7 @@ final class BaseExporter: Exporter {
         for (index, batchId) in batchIds.enumerated() {
             guard !Task.isCancelled else { return false }
 
-            guard let batch = batchStore.getBatch(batchId) else {
+            guard let batch = await batchStore.getBatch(batchId) else {
                 logger.internalLog(level: .error, message: "Exporter: failed to fetch batch \(batchId)", error: nil, data: nil)
                 return false
             }
@@ -197,12 +197,12 @@ final class BaseExporter: Exporter {
     }
 
     private func exportBatch(_ batch: BatchEntity) async -> Bool {
-        let events = eventStore.getEvents(eventIds: batch.eventIds) ?? []
-        let spans = spanStore.getSpans(spanIds: batch.spanIds) ?? []
+        let events = await eventStore.getEvents(eventIds: batch.eventIds) ?? []
+        let spans = await spanStore.getSpans(spanIds: batch.spanIds) ?? []
 
         guard !events.isEmpty || !spans.isEmpty else {
             logger.internalLog(level: .error, message: "Exporter: batch \(batch.batchId) is empty, deleting", error: nil, data: nil)
-            deleteBatch(batch)
+            await deleteBatch(batch)
             return false
         }
 
@@ -221,19 +221,19 @@ final class BaseExporter: Exporter {
         switch response {
         case .success(let body, _, _):
             logger.internalLog(level: .debug, message: "Exporter: batch \(batch.batchId) sent successfully", error: nil, data: nil)
-            let hasAttachments = parseAndSaveAttachmentMetadata(responseBody: body)
-            deleteEventsAndSpans(batch, events: events, spans: spans)
+            let hasAttachments = await parseAndSaveAttachmentMetadata(responseBody: body)
+            await deleteEventsAndSpans(batch, events: events, spans: spans)
             if hasAttachments { await exportAttachments() }
 
         case .error(let errorType):
             logger.internalLog(level: .error, message: "Exporter: batch \(batch.batchId) failed with \(errorType)", error: nil, data: nil)
-            if case .clientError = errorType { deleteEventsAndSpans(batch, events: events, spans: spans) }
+            if case .clientError = errorType { await deleteEventsAndSpans(batch, events: events, spans: spans) }
         }
     }
 
     private func exportAttachments() async {
         uploadLoop: while !Task.isCancelled {
-            let attachments = attachmentStore.getAttachmentsForUpload(batchSize: 5)
+            let attachments = await attachmentStore.getAttachmentsForUpload(batchSize: 5)
             guard !attachments.isEmpty else {
                 logger.internalLog(level: .debug, message: "Exporter: no attachments to upload", error: nil, data: nil)
                 break
@@ -274,7 +274,7 @@ final class BaseExporter: Exporter {
             let headers = deserializeHeaders(headersData)
         else {
             logger.log(level: .info, message: "Exporter: Deleting attachment as it is invalid: \(attachment.id)", error: nil, data: nil)
-            attachmentStore.deleteAttachments(attachmentIds: [attachment.id])
+            await attachmentStore.deleteAttachments(attachmentIds: [attachment.id])
             return true
         }
 
@@ -285,15 +285,15 @@ final class BaseExporter: Exporter {
         logger.log(level: .info, message: "Exporter: attachement response: \(response)", error: nil, data: nil)
         switch response {
         case .success:
-            attachmentStore.deleteAttachments(attachmentIds: [attachment.id])
+            await attachmentStore.deleteAttachments(attachmentIds: [attachment.id])
             return true
         case .error(let errorType):
-            if case .clientError = errorType { attachmentStore.deleteAttachments(attachmentIds: [attachment.id]) }
+            if case .clientError = errorType { await attachmentStore.deleteAttachments(attachmentIds: [attachment.id]) }
             return false
         }
     }
 
-    private func parseAndSaveAttachmentMetadata(responseBody: String?) -> Bool {
+    private func parseAndSaveAttachmentMetadata(responseBody: String?) async -> Bool {
         guard let responseBody, let data = responseBody.data(using: .utf8) else { return false }
 
         do {
@@ -302,7 +302,7 @@ final class BaseExporter: Exporter {
 
             for attachment in attachments {
                 let headersData = attachment.headers.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
-                attachmentStore.updateUploadDetails(for: attachment.id, uploadUrl: attachment.upload_url, headers: headersData, expiresAt: attachment.expires_at)
+                await attachmentStore.updateUploadDetails(for: attachment.id, uploadUrl: attachment.upload_url, headers: headersData, expiresAt: attachment.expires_at)
             }
             return true
         } catch {
@@ -315,27 +315,27 @@ final class BaseExporter: Exporter {
         try? JSONSerialization.jsonObject(with: data) as? [String: String]
     }
 
-    private func createNewBatches() -> Int {
-        let sessionIds = eventStore.getSessionIdsWithUnBatchedEvents()
-        let unbatchedSpans = spanStore.getUnBatchedSpans(spanCount: Int64.max, ascending: true)
+    private func createNewBatches() async -> Int {
+        let sessionIds = await eventStore.getSessionIdsWithUnBatchedEvents()
+        let unbatchedSpans = await spanStore.getUnBatchedSpans(spanCount: Int64.max, ascending: true)
         guard !sessionIds.isEmpty || !unbatchedSpans.isEmpty else { return 0 }
 
-        let prioritySessionIds = sessionStore.getPrioritySessionIds()
+        let prioritySessionIds = await sessionStore.getPrioritySessionIds()
         let orderedSessionIds = prioritySessionIds.filter(sessionIds.contains) + sessionIds.filter { !prioritySessionIds.contains($0) }
 
         let payloadBasedLimit = Self.maxBatchPayloadSizeBytes / Self.estimatedEventSizeBytes
         let maxBatchSize = min(Int(configProvider.maxEventsInBatch), payloadBasedLimit)
         var inserted = 0
 
-        func flushBatch(eventIds: inout Set<String>, spanIds: inout Set<String>) {
+        func flushBatch(eventIds: inout Set<String>, spanIds: inout Set<String>) async {
             guard !eventIds.isEmpty || !spanIds.isEmpty else { return }
 
             let batchId = idProvider.uuid()
             let batch = BatchEntity(batchId: batchId, eventIds: Array(eventIds), spanIds: Array(spanIds), createdAt: timeProvider.now())
-            if batchStore.insertBatch(batch) {
+            if await batchStore.insertBatch(batch) {
                 inserted += 1
-                eventStore.updateBatchId(batchId, for: Array(eventIds))
-                spanStore.updateBatchId(batchId, for: Array(spanIds))
+                await eventStore.updateBatchId(batchId, for: Array(eventIds))
+                await spanStore.updateBatchId(batchId, for: Array(spanIds))
             } else {
                 logger.internalLog(level: .error, message: "Exporter: Failed to insert batch \(batchId)", error: nil, data: nil)
             }
@@ -349,13 +349,13 @@ final class BaseExporter: Exporter {
 
         // Process all sessions
         for sessionId in orderedSessionIds {
-            let events = eventStore.getUnBatchedEvents(eventCount: Number.max, ascending: true, sessionId: sessionId)
+            let events = await eventStore.getUnBatchedEvents(eventCount: Number.max, ascending: true, sessionId: sessionId)
 
             for eventId in events {
                 currentEventIds.insert(eventId)
 
                 if currentEventIds.count + currentSpanIds.count >= maxBatchSize {
-                    flushBatch(eventIds: &currentEventIds, spanIds: &currentSpanIds)
+                    await flushBatch(eventIds: &currentEventIds, spanIds: &currentSpanIds)
                 }
             }
         }
@@ -365,11 +365,11 @@ final class BaseExporter: Exporter {
             currentSpanIds.insert(spanId)
 
             if currentEventIds.count + currentSpanIds.count >= maxBatchSize {
-                flushBatch(eventIds: &currentEventIds, spanIds: &currentSpanIds)
+                await flushBatch(eventIds: &currentEventIds, spanIds: &currentSpanIds)
             }
         }
 
-        flushBatch(eventIds: &currentEventIds, spanIds: &currentSpanIds)
+        await flushBatch(eventIds: &currentEventIds, spanIds: &currentSpanIds)
 
         logger.internalLog(level: .debug, message: "Exporter: total batches inserted: \(inserted)", error: nil, data: nil)
         return inserted
@@ -377,20 +377,20 @@ final class BaseExporter: Exporter {
 }
 
 private extension BaseExporter {
-    func deleteEventsAndSpans(_ batch: BatchEntity, events: [EventEntity], spans: [SpanEntity]) {
-        eventStore.deleteEvents(eventIds: events.map { $0.id })
-        spanStore.deleteSpans(spanIds: spans.map { $0.spanId })
-        batchStore.deleteBatch(batch.batchId)
+    func deleteEventsAndSpans(_ batch: BatchEntity, events: [EventEntity], spans: [SpanEntity]) async {
+        await eventStore.deleteEvents(eventIds: events.map { $0.id })
+        await spanStore.deleteSpans(spanIds: spans.map { $0.spanId })
+        await batchStore.deleteBatch(batch.batchId)
     }
 
-    func deleteBatch(_ batch: BatchEntity) {
-        batchStore.deleteBatch(batch.batchId)
-        eventStore.deleteEvents(eventIds: batch.eventIds)
-        spanStore.deleteSpans(spanIds: batch.spanIds)
+    func deleteBatch(_ batch: BatchEntity) async {
+        await batchStore.deleteBatch(batch.batchId)
+        await eventStore.deleteEvents(eventIds: batch.eventIds)
+        await spanStore.deleteSpans(spanIds: batch.spanIds)
     }
 
-    func getBatchIds() -> [String] {
-        batchStore.getBatches(Int.max).map { $0.batchId }
+    func getBatchIds() async -> [String] {
+        await batchStore.getBatches(Int.max).map { $0.batchId }
     }
 }
 

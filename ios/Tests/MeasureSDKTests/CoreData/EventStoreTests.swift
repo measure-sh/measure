@@ -39,26 +39,26 @@ final class EventStoreTests: XCTestCase {
         XCTAssertEqual(events.first?.sessionId, event.sessionId)
     }
 
-    func testPersistenceAndExportOmitMissingMemoryHeadroom() throws {
-        let memory = try persistAndExportMemoryUsage(availableMemory: nil)
+    func testPersistenceAndExportOmitMissingMemoryHeadroom() async throws {
+        let memory = try await persistAndExportMemoryUsage(availableMemory: nil)
 
         XCTAssertNil(memory["available_memory"])
         XCTAssertEqual(memory["used_memory"] as? UnsignedNumber, 3072)
     }
 
-    func testPersistenceAndExportPreserveZeroMemoryHeadroom() throws {
-        let memory = try persistAndExportMemoryUsage(availableMemory: 0)
+    func testPersistenceAndExportPreserveZeroMemoryHeadroom() async throws {
+        let memory = try await persistAndExportMemoryUsage(availableMemory: 0)
 
         XCTAssertEqual(memory["available_memory"] as? UnsignedNumber, 0)
     }
 
-    func testPersistenceAndExportPreserveAvailableMemoryHeadroom() throws {
-        let memory = try persistAndExportMemoryUsage(availableMemory: 1024)
+    func testPersistenceAndExportPreserveAvailableMemoryHeadroom() async throws {
+        let memory = try await persistAndExportMemoryUsage(availableMemory: 1024)
 
         XCTAssertEqual(memory["available_memory"] as? UnsignedNumber, 1024)
     }
 
-    private func persistAndExportMemoryUsage(availableMemory: UnsignedNumber?) throws -> [String: Any] {
+    private func persistAndExportMemoryUsage(availableMemory: UnsignedNumber?) async throws -> [String: Any] {
         let memoryUsageData = MemoryUsageData(
             maxMemory: 8192,
             usedMemory: 3072,
@@ -79,20 +79,21 @@ final class EventStoreTests: XCTestCase {
 
         eventStore.insertEvent(event: EventEntity(event, needsReporting: true))
 
-        let savedEvent = try XCTUnwrap(eventStore.getEvents(eventIds: [event.id])?.first)
+        let savedEvents = await eventStore.getEvents(eventIds: [event.id])
+        let savedEvent = try XCTUnwrap(savedEvents?.first)
         let jsonData = try XCTUnwrap(EventSerializer().getSerialisedEvent(for: savedEvent))
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: jsonData) as? [String: Any])
         return try XCTUnwrap(json["memory_usage_absolute"] as? [String: Any])
     }
 
-    func testGetEventsByIds() {
+    func testGetEventsByIds() async {
         let event1 = TestDataGenerator.generateEvents(id: "1")
         let event2 = TestDataGenerator.generateEvents(id: "2")
 
         eventStore.insertEvent(event: event1)
         eventStore.insertEvent(event: event2)
 
-        let events = eventStore.getEvents(eventIds: ["1", "2"])
+        let events = await eventStore.getEvents(eventIds: ["1", "2"])
 
         XCTAssertEqual(events?.count, 2)
         XCTAssertTrue(events?.contains(where: { $0.id == "1" }) ?? false)
@@ -129,14 +130,14 @@ final class EventStoreTests: XCTestCase {
         XCTAssertEqual(events.first?.id, "2")
     }
 
-    func testGetUnBatchedEvents() {
+    func testGetUnBatchedEvents() async {
         let event1 = TestDataGenerator.generateEvents(id: "1")
         let event2 = TestDataGenerator.generateEvents(id: "2")
 
         eventStore.insertEvent(event: event1)
         eventStore.insertEvent(event: event2)
 
-        let eventIds = eventStore.getUnBatchedEvents(
+        let eventIds = await eventStore.getUnBatchedEvents(
             eventCount: 10,
             ascending: true,
             sessionId: nil
@@ -147,28 +148,28 @@ final class EventStoreTests: XCTestCase {
         XCTAssertTrue(eventIds.contains("2"))
     }
 
-    func testGetSessionIdsWithUnBatchedEvents() {
+    func testGetSessionIdsWithUnBatchedEvents() async {
         let event1 = TestDataGenerator.generateEvents(id: "1", sessionId: "session1")
         let event2 = TestDataGenerator.generateEvents(id: "2", sessionId: "session2")
 
         eventStore.insertEvent(event: event1)
         eventStore.insertEvent(event: event2)
 
-        let sessionIds = eventStore.getSessionIdsWithUnBatchedEvents()
+        let sessionIds = await eventStore.getSessionIdsWithUnBatchedEvents()
 
         XCTAssertEqual(Set(sessionIds), Set(["session1", "session2"]))
     }
 
-    func testUpdateBatchId() {
+    func testUpdateBatchId() async {
         let event1 = TestDataGenerator.generateEvents(id: "1")
         let event2 = TestDataGenerator.generateEvents(id: "2")
 
         eventStore.insertEvent(event: event1)
         eventStore.insertEvent(event: event2)
 
-        eventStore.updateBatchId("batch1", for: ["1", "2"])
+        await eventStore.updateBatchId("batch1", for: ["1", "2"])
 
-        let events = eventStore.getEvents(eventIds: ["1", "2"])
+        let events = await eventStore.getEvents(eventIds: ["1", "2"])
         XCTAssertTrue(events?.allSatisfy { $0.batchId == "batch1" } ?? false)
     }
 
@@ -195,13 +196,13 @@ final class EventStoreTests: XCTestCase {
         return try! JSONEncoder().encode(appHang) // swiftlint:disable:this force_try
     }
 
-    func testAppHangPayloadRoundTrips() {
+    func testAppHangPayloadRoundTrips() async {
         let payload = appHangPayload(state: .killed, duration: 2000)
         let event = TestDataGenerator.generateEvents(id: "1", type: "app_hang", appHang: payload, pendingResolution: true)
 
         eventStore.insertEvent(event: event)
 
-        guard let stored = eventStore.getEvents(eventIds: ["1"])?.first else {
+        guard let stored = await eventStore.getEvents(eventIds: ["1"])?.first else {
             XCTFail("Expected the app hang event to be stored.")
             return
         }
@@ -216,7 +217,7 @@ final class EventStoreTests: XCTestCase {
 
     /// An app hang is written the moment it is detected, before its outcome is known. Until it
     /// resolves it must stay out of every export query, even though `needsReporting` is set.
-    func testUnresolvedAppHangIsNotExported() {
+    func testUnresolvedAppHangIsNotExported() async {
         let hang = TestDataGenerator.generateEvents(id: "1",
                                                     type: "app_hang",
                                                     appHang: appHangPayload(state: .killed, duration: 2000),
@@ -227,11 +228,11 @@ final class EventStoreTests: XCTestCase {
         eventStore.insertEvent(event: hang)
         eventStore.insertEvent(event: other)
 
-        let unBatched = eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
+        let unBatched = await eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
         XCTAssertEqual(unBatched, ["2"], "An unresolved app hang must not be picked up for export.")
     }
 
-    func testResolveAppHangMakesEventExportable() {
+    func testResolveAppHangMakesEventExportable() async {
         // `needsReporting` carries the sampling decision from detection; resolving releases the
         // row from `pendingResolution` without revisiting it.
         let hang = TestDataGenerator.generateEvents(id: "1",
@@ -244,7 +245,7 @@ final class EventStoreTests: XCTestCase {
         let resolved = appHangPayload(state: .recovered, duration: 3184)
         eventStore.resolveAppHang(eventId: "1", payload: resolved)
 
-        guard let stored = eventStore.getEvents(eventIds: ["1"])?.first else {
+        guard let stored = await eventStore.getEvents(eventIds: ["1"])?.first else {
             XCTFail("Expected the app hang event to be stored.")
             return
         }
@@ -256,11 +257,11 @@ final class EventStoreTests: XCTestCase {
         XCTAssertEqual(decoded?.state, .recovered)
         XCTAssertEqual(decoded?.duration, 3184)
 
-        let unBatched = eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
+        let unBatched = await eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
         XCTAssertEqual(unBatched, ["1"])
     }
 
-    func testResolveAppHangPreservesASampledOutDecision() {
+    func testResolveAppHangPreservesASampledOutDecision() async {
         let hang = TestDataGenerator.generateEvents(id: "1",
                                                     type: "app_hang",
                                                     appHang: appHangPayload(state: .killed, duration: 2000),
@@ -270,10 +271,11 @@ final class EventStoreTests: XCTestCase {
 
         eventStore.resolveAppHang(eventId: "1", payload: appHangPayload(state: .recovered, duration: 3184))
 
-        let stored = eventStore.getEvents(eventIds: ["1"])?.first
+        let stored = await eventStore.getEvents(eventIds: ["1"])?.first
         XCTAssertFalse(stored?.pendingResolution ?? true, "It must stop being pending or it is stuck forever.")
         XCTAssertFalse(stored?.needsReporting ?? true, "Sampling decided this one is not reported.")
-        XCTAssertTrue(eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil).isEmpty)
+        let unBatched = await eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
+        XCTAssertTrue(unBatched.isEmpty)
     }
 
     func testResolveAppHangIgnoresUnknownEventId() {
@@ -284,7 +286,7 @@ final class EventStoreTests: XCTestCase {
 
     /// `markTimelineForReporting` sweeps a whole time window. An unresolved app hang sitting in
     /// that window must not be dragged into an export by an unrelated error.
-    func testMarkTimelineForReportingSkipsUnresolvedAppHang() {
+    func testMarkTimelineForReportingSkipsUnresolvedAppHang() async {
         let hang = TestDataGenerator.generateEvents(id: "1",
                                                     type: "app_hang",
                                                     timestampInMillis: 1_000_000,
@@ -298,12 +300,12 @@ final class EventStoreTests: XCTestCase {
 
         eventStore.markTimelineForReporting(eventTimestampMillis: 1_000_500, durationSeconds: 300, sessionId: "session1")
 
-        let events = eventStore.getEvents(eventIds: ["1", "2"]) ?? []
+        let events = await eventStore.getEvents(eventIds: ["1", "2"]) ?? []
         XCTAssertEqual(events.first(where: { $0.id == "1" })?.needsReporting, false)
         XCTAssertEqual(events.first(where: { $0.id == "2" })?.needsReporting, true)
     }
 
-    func testUnresolvedAppHangIsNotASessionWithUnBatchedEvents() {
+    func testUnresolvedAppHangIsNotASessionWithUnBatchedEvents() async {
         let hang = TestDataGenerator.generateEvents(id: "1",
                                                     type: "app_hang",
                                                     appHang: appHangPayload(state: .killed, duration: 2000),
@@ -311,10 +313,105 @@ final class EventStoreTests: XCTestCase {
                                                     pendingResolution: true)
         eventStore.insertEvent(event: hang)
 
-        XCTAssertTrue(eventStore.getSessionIdsWithUnBatchedEvents().isEmpty)
+        let sessionIdsBeforeResolving = await eventStore.getSessionIdsWithUnBatchedEvents()
+        XCTAssertTrue(sessionIdsBeforeResolving.isEmpty)
 
         eventStore.resolveAppHang(eventId: "1", payload: appHangPayload(state: .recovered, duration: 3184))
 
-        XCTAssertEqual(eventStore.getSessionIdsWithUnBatchedEvents(), ["session1"])
+        let sessionIdsAfterResolving = await eventStore.getSessionIdsWithUnBatchedEvents()
+        XCTAssertEqual(sessionIdsAfterResolving, ["session1"])
+    }
+
+    func testGetEventCountForSession() {
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1", sessionId: "session1"))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "2", sessionId: "session1"))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "3", sessionId: "session2"))
+
+        XCTAssertEqual(eventStore.getEventCount(forSessionId: "session1"), 2)
+        XCTAssertEqual(eventStore.getEventCount(forSessionId: "unknown"), 0)
+    }
+
+    func testGetUnresolvedAppHangsReturnsOnlyPendingAppHangs() {
+        let payload = appHangPayload(state: .killed, duration: 2000)
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1", type: "app_hang", appHang: payload, pendingResolution: true))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "2", type: "app_hang", appHang: payload, pendingResolution: false))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "3"))
+
+        XCTAssertEqual(eventStore.getUnresolvedAppHangs().map { $0.id }, ["1"])
+    }
+
+    func testDeleteUnsampledEventsReturnsAttachmentIdsOfDeletedEvents() {
+        let attachment = MsrAttachment(name: "a.png", type: .screenshot, size: 1, id: "a1", bytes: Data([1]), path: nil)
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1", attachments: [attachment], needsReporting: false))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "2", needsReporting: true))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "3", sessionId: "current", needsReporting: false))
+
+        XCTAssertEqual(eventStore.deleteUnsampledEvents(excludingSessionId: "current"), ["a1"])
+        XCTAssertEqual(Set(eventStore.getAllEvents().map { $0.id }), ["2", "3"])
+    }
+
+    func testReadsReturnEmptyValuesWhenContextIsUnavailable() {
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1", needsReporting: false))
+        coreDataManager.backgroundContext = nil
+
+        XCTAssertNil(eventStore.getEventsForSessions(sessions: ["session1"]))
+        XCTAssertEqual(eventStore.getEventsCount(), 0)
+        XCTAssertEqual(eventStore.getEventCount(forSessionId: "session1"), 0)
+        XCTAssertTrue(eventStore.getUnresolvedAppHangs().isEmpty)
+        XCTAssertTrue(eventStore.deleteUnsampledEvents(excludingSessionId: "current").isEmpty)
+        XCTAssertTrue(eventStore.getAllEvents().isEmpty)
+    }
+
+    func testAsyncDeleteEventsByIdsMatchesSyncDelete() async {
+        for id in ["1", "2", "3", "4"] {
+            eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: id))
+        }
+
+        deleteSynchronously(eventIds: ["1", "unknown"])
+        XCTAssertEqual(Set(eventStore.getAllEvents().map { $0.id }), ["2", "3", "4"])
+
+        await eventStore.deleteEvents(eventIds: ["2", "unknown"])
+        XCTAssertEqual(Set(eventStore.getAllEvents().map { $0.id }), ["3", "4"])
+    }
+
+    private func deleteSynchronously(eventIds: [String]) {
+        eventStore.deleteEvents(eventIds: eventIds)
+    }
+
+    func testGetUnBatchedEventsAppliesLimitOrderAndSession() async {
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1", timestampInMillis: 3000))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "2", timestampInMillis: 1000))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "3", timestampInMillis: 2000))
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "4", sessionId: "session2", timestampInMillis: 500))
+
+        let oldest = await eventStore.getUnBatchedEvents(eventCount: 2, ascending: true, sessionId: "session1")
+        let newest = await eventStore.getUnBatchedEvents(eventCount: 1, ascending: false, sessionId: nil)
+
+        XCTAssertEqual(oldest, ["2", "3"])
+        XCTAssertEqual(newest, ["1"])
+    }
+
+    func testBatchedEventsAreNotReturnedAsUnBatched() async {
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1"))
+
+        await eventStore.updateBatchId("batch1", for: ["1"])
+
+        let eventIds = await eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
+        let sessionIds = await eventStore.getSessionIdsWithUnBatchedEvents()
+        XCTAssertTrue(eventIds.isEmpty)
+        XCTAssertTrue(sessionIds.isEmpty)
+    }
+
+    func testAsyncReadsReturnEmptyValuesWhenContextIsUnavailable() async {
+        eventStore.insertEvent(event: TestDataGenerator.generateEvents(id: "1"))
+        coreDataManager.backgroundContext = nil
+
+        let events = await eventStore.getEvents(eventIds: ["1"])
+        let eventIds = await eventStore.getUnBatchedEvents(eventCount: 10, ascending: true, sessionId: nil)
+        let sessionIds = await eventStore.getSessionIdsWithUnBatchedEvents()
+
+        XCTAssertNil(events)
+        XCTAssertTrue(eventIds.isEmpty)
+        XCTAssertTrue(sessionIds.isEmpty)
     }
 }

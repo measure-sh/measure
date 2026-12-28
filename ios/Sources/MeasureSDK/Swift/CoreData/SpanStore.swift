@@ -10,17 +10,17 @@ import CoreData
 
 protocol SpanStore {
     func insertSpan(span: SpanEntity)
-    func getSpans(spanIds: [String]) -> [SpanEntity]?
-    func deleteSpans(spanIds: [String])
+    func getSpans(spanIds: [String]) async -> [SpanEntity]?
+    func deleteSpans(spanIds: [String]) async
     func deleteSpans(sessionIds: [String])
-    func getUnBatchedSpans(spanCount: Int64, ascending: Bool) -> [String]
-    func updateBatchId(_ batchId: String, for spans: [String])
+    func getUnBatchedSpans(spanCount: Int64, ascending: Bool) async -> [String]
+    func updateBatchId(_ batchId: String, for spans: [String]) async
     func getSpansCount() -> Int
     func getSpansCount(sessionId: String) -> Int
     func getAllSpans() -> [SpanEntity]
 }
 
-final class BaseSpanStore: SpanStore {
+final class BaseSpanStore: SpanStore, @unchecked Sendable {
     private let coreDataManager: CoreDataManager
     private let logger: Logger
 
@@ -63,37 +63,33 @@ final class BaseSpanStore: SpanStore {
         }
     }
 
-    func getSpans(spanIds: [String]) -> [SpanEntity]? {
+    func getSpans(spanIds: [String]) async -> [SpanEntity]? {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "SpanStore: Background context not available", error: nil, data: nil)
             return nil
         }
 
-        var result: [SpanEntity]?
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<SpanOb> = SpanOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "spanId IN %@", spanIds)
 
             do {
                 let spans = try context.fetch(fetchRequest)
-                result = spans.map { $0.toSpanEntity() }
+                return spans.map { $0.toSpanEntity() }
             } catch {
-                logger.internalLog(level: .error, message: "SpanStore: Failed to fetch spans for IDs", error: error, data: nil)
-                result = nil
+                self.logger.internalLog(level: .error, message: "SpanStore: Failed to fetch spans for IDs", error: error, data: nil)
+                return nil
             }
         }
-
-        return result
     }
 
-    func deleteSpans(spanIds: [String]) {
+    func deleteSpans(spanIds: [String]) async {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "SpanStore: Background context not available", error: nil, data: nil)
             return
         }
 
-        context.performAndWait {
+        await context.perform {
             let fetchRequest: NSFetchRequest<NSFetchRequestResult> = SpanOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "spanId IN %@", spanIds)
 
@@ -111,7 +107,7 @@ final class BaseSpanStore: SpanStore {
 
                 try context.saveIfNeeded()
             } catch {
-                logger.internalLog(level: .error, message: "SpanStore: Failed to delete spans: \(spanIds)", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "SpanStore: Failed to delete spans: \(spanIds)", error: error, data: nil)
             }
         }
     }
@@ -141,15 +137,13 @@ final class BaseSpanStore: SpanStore {
         }
     }
 
-    func getUnBatchedSpans(spanCount: Int64, ascending: Bool) -> [String] {
+    func getUnBatchedSpans(spanCount: Int64, ascending: Bool) async -> [String] {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(level: .error, message: "SpanStore: Background context not available", error: nil, data: nil)
             return []
         }
 
-        var spanIds: [String] = []
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<SpanOb> = SpanOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "batchId == nil")
             fetchRequest.fetchLimit = Int(spanCount)
@@ -159,16 +153,15 @@ final class BaseSpanStore: SpanStore {
 
             do {
                 let spans = try context.fetch(fetchRequest)
-                spanIds = spans.compactMap { $0.spanId }
+                return spans.compactMap { $0.spanId }
             } catch {
-                logger.internalLog(level: .error, message: "SpanStore: Failed to fetch unbatched spans", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "SpanStore: Failed to fetch unbatched spans", error: error, data: nil)
+                return []
             }
         }
-
-        return spanIds
     }
 
-    func updateBatchId(_ batchId: String, for spans: [String]) {
+    func updateBatchId(_ batchId: String, for spans: [String]) async {
         guard !spans.isEmpty else { return }
 
         guard let context = coreDataManager.backgroundContext else {
@@ -176,7 +169,7 @@ final class BaseSpanStore: SpanStore {
             return
         }
 
-        context.performAndWait {
+        await context.perform {
             let fetchRequest: NSFetchRequest<SpanOb> = SpanOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "spanId IN %@", spans)
 
@@ -187,7 +180,7 @@ final class BaseSpanStore: SpanStore {
                 }
                 try context.saveIfNeeded()
             } catch {
-                logger.internalLog(level: .error, message: "SpanStore: Failed to update batchId for spans: \(spans)", error: error, data: nil)
+                self.logger.internalLog(level: .error, message: "SpanStore: Failed to update batchId for spans: \(spans)", error: error, data: nil)
             }
         }
     }
@@ -198,20 +191,17 @@ final class BaseSpanStore: SpanStore {
             return 0
         }
 
-        var count = 0
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<NSNumber> = NSFetchRequest(entityName: "SpanOb")
             fetchRequest.resultType = .countResultType
 
             do {
-                count = try context.count(for: fetchRequest)
+                return try context.count(for: fetchRequest)
             } catch {
                 logger.internalLog(level: .error, message: "SpanStore: Failed to fetch spans count", error: error, data: nil)
+                return 0
             }
         }
-
-        return count
     }
 
     func getSpansCount(sessionId: String) -> Int {
@@ -220,21 +210,18 @@ final class BaseSpanStore: SpanStore {
             return 0
         }
 
-        var count = 0
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<NSNumber> = NSFetchRequest(entityName: "SpanOb")
             fetchRequest.resultType = .countResultType
             fetchRequest.predicate = NSPredicate(format: "sessionId == %@", sessionId)
 
             do {
-                count = try context.count(for: fetchRequest)
+                return try context.count(for: fetchRequest)
             } catch {
                 logger.internalLog(level: .error, message: "SpanStore: Failed to fetch spans count for sessionId: \(sessionId)", error: error, data: nil)
+                return 0
             }
         }
-
-        return count
     }
 
     func getAllSpans() -> [SpanEntity] {
@@ -243,20 +230,17 @@ final class BaseSpanStore: SpanStore {
             return []
         }
 
-        var result: [SpanEntity] = []
-
-        context.performAndWait {
+        return context.performAndWait {
             let fetchRequest: NSFetchRequest<SpanOb> = SpanOb.fetchRequest()
 
             do {
                 let spans = try context.fetch(fetchRequest)
-                result = spans.map { $0.toSpanEntity() }
+                return spans.map { $0.toSpanEntity() }
             } catch {
                 logger.internalLog(level: .error, message: "SpanStore: Failed to fetch all spans", error: error, data: nil)
+                return []
             }
         }
-
-        return result
     }
 }
 

@@ -10,14 +10,15 @@ import CoreData
 
 protocol AttachmentStore {
     func deleteAttachments(attachmentIds: [String])
-    func updateUploadDetails(for attachmentId: String, uploadUrl: String, headers: Data?, expiresAt: String?)
-    func getAttachmentsForUpload(batchSize: Number) -> [MsrUploadAttachment]
+    func deleteAttachments(attachmentIds: [String]) async
+    func updateUploadDetails(for attachmentId: String, uploadUrl: String, headers: Data?, expiresAt: String?) async
+    func getAttachmentsForUpload(batchSize: Number) async -> [MsrUploadAttachment]
     func deleteAttachments(forSessionIds sessionIds: [String])
     func getAllAttachmentPaths() -> Set<String>
     func deleteExpiredAttachments()
 }
 
-final class BaseAttachmentStore: AttachmentStore {
+final class BaseAttachmentStore: AttachmentStore, @unchecked Sendable {
     private let coreDataManager: CoreDataManager
     private let logger: Logger
     private let systemFileManager: SystemFileManager
@@ -41,39 +42,15 @@ final class BaseAttachmentStore: AttachmentStore {
             return
         }
 
-        var attachmentsToDeleteFromFS = [String]()
-        context.performAndWait {
-            let fetchRequest: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
-            fetchRequest.predicate = NSPredicate(format: "id IN %@", attachmentIds)
-
-            do {
-                let attachments = try context.fetch(fetchRequest)
-                attachments.forEach {
-                    if let path = $0.path {
-                        attachmentsToDeleteFromFS.append(path)
-                    }
-                    context.delete($0)
-                }
-
-                try context.saveIfNeeded()
-            } catch {
-                logger.internalLog(
-                    level: .error,
-                    message: "AttachmentStore: Failed to delete attachments by IDs.",
-                    error: error,
-                    data: ["attachmentIds": attachmentIds]
-                )
-            }
+        let attachmentsToDeleteFromFS = context.performAndWait {
+            deleteAttachments(attachmentIds: attachmentIds, in: context)
         }
         attachmentsToDeleteFromFS.forEach { systemFileManager.deleteFile(atPath: $0) }
     }
 
-    func updateUploadDetails(
-        for attachmentId: String,
-        uploadUrl: String,
-        headers: Data?,
-        expiresAt: String?
-    ) {
+    func deleteAttachments(attachmentIds: [String]) async {
+        guard !attachmentIds.isEmpty else { return }
+
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(
                 level: .error,
@@ -84,7 +61,56 @@ final class BaseAttachmentStore: AttachmentStore {
             return
         }
 
-        context.performAndWait {
+        let attachmentsToDeleteFromFS = await context.perform {
+            self.deleteAttachments(attachmentIds: attachmentIds, in: context)
+        }
+        attachmentsToDeleteFromFS.forEach { systemFileManager.deleteFile(atPath: $0) }
+    }
+
+    private func deleteAttachments(attachmentIds: [String], in context: NSManagedObjectContext) -> [String] {
+        var paths = [String]()
+        let fetchRequest: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
+        fetchRequest.predicate = NSPredicate(format: "id IN %@", attachmentIds)
+
+        do {
+            let attachments = try context.fetch(fetchRequest)
+            attachments.forEach {
+                if let path = $0.path {
+                    paths.append(path)
+                }
+                context.delete($0)
+            }
+
+            try context.saveIfNeeded()
+        } catch {
+            logger.internalLog(
+                level: .error,
+                message: "AttachmentStore: Failed to delete attachments by IDs.",
+                error: error,
+                data: ["attachmentIds": attachmentIds]
+            )
+        }
+
+        return paths
+    }
+
+    func updateUploadDetails(
+        for attachmentId: String,
+        uploadUrl: String,
+        headers: Data?,
+        expiresAt: String?
+    ) async {
+        guard let context = coreDataManager.backgroundContext else {
+            logger.internalLog(
+                level: .error,
+                message: "AttachmentStore: Background context not available",
+                error: nil,
+                data: nil
+            )
+            return
+        }
+
+        await context.perform {
             let fetchRequest: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
             fetchRequest.fetchLimit = 1
             fetchRequest.predicate = NSPredicate(format: "id == %@", attachmentId)
@@ -96,7 +122,7 @@ final class BaseAttachmentStore: AttachmentStore {
                     attachment.expires_at = expiresAt
                     try context.saveIfNeeded()
                 } else {
-                    logger.internalLog(
+                    self.logger.internalLog(
                         level: .warning,
                         message: "AttachmentStore: Attachment with ID \(attachmentId) not found for upload update.",
                         error: nil,
@@ -104,7 +130,7 @@ final class BaseAttachmentStore: AttachmentStore {
                     )
                 }
             } catch {
-                logger.internalLog(
+                self.logger.internalLog(
                     level: .error,
                     message: "AttachmentStore: Failed to update upload details for attachment.",
                     error: error,
@@ -114,7 +140,7 @@ final class BaseAttachmentStore: AttachmentStore {
         }
     }
 
-    func getAttachmentsForUpload(batchSize: Number) -> [MsrUploadAttachment] {
+    func getAttachmentsForUpload(batchSize: Number) async -> [MsrUploadAttachment] {
         guard let context = coreDataManager.backgroundContext else {
             logger.internalLog(
                 level: .error,
@@ -125,27 +151,24 @@ final class BaseAttachmentStore: AttachmentStore {
             return []
         }
 
-        var result: [MsrUploadAttachment] = []
-
-        context.performAndWait {
+        return await context.perform {
             let fetchRequest: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "uploadUrl != nil AND uploadUrl != ''")
             fetchRequest.fetchLimit = Int(batchSize)
 
             do {
                 let attachments = try context.fetch(fetchRequest)
-                result = attachments.compactMap { $0.toUploadEntity() }
+                return attachments.compactMap { $0.toUploadEntity() }
             } catch {
-                logger.internalLog(
+                self.logger.internalLog(
                     level: .error,
                     message: "AttachmentStore: Failed to fetch attachments for upload.",
                     error: error,
                     data: ["batchSize": batchSize]
                 )
+                return []
             }
         }
-
-        return result
     }
 
     func deleteAttachments(forSessionIds sessionIds: [String]) {
@@ -161,8 +184,8 @@ final class BaseAttachmentStore: AttachmentStore {
             return
         }
 
-        var attachmentsToDeleteFromFS = [String]()
-        context.performAndWait {
+        let attachmentsToDeleteFromFS: [String] = context.performAndWait {
+            var paths = [String]()
             let fetchRequest: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "sessionId IN %@", sessionIds)
 
@@ -178,7 +201,7 @@ final class BaseAttachmentStore: AttachmentStore {
 
                 attachments.forEach {
                     if let path = $0.path {
-                        attachmentsToDeleteFromFS.append(path)
+                        paths.append(path)
                     }
                     context.delete($0)
                 }
@@ -191,6 +214,8 @@ final class BaseAttachmentStore: AttachmentStore {
                     data: ["sessionIds": sessionIds]
                 )
             }
+
+            return paths
         }
         attachmentsToDeleteFromFS.forEach { systemFileManager.deleteFile(atPath: $0) }
     }
@@ -200,9 +225,8 @@ final class BaseAttachmentStore: AttachmentStore {
             return []
         }
 
-        var paths = Set<String>()
-
-        context.performAndWait {
+        return context.performAndWait {
+            var paths = Set<String>()
             let fetchRequest = NSFetchRequest<NSDictionary>(entityName: "AttachmentOb")
             fetchRequest.resultType = .dictionaryResultType
             fetchRequest.propertiesToFetch = ["path"]
@@ -223,9 +247,9 @@ final class BaseAttachmentStore: AttachmentStore {
                     data: nil
                 )
             }
-        }
 
-        return paths
+            return paths
+        }
     }
 
     func deleteExpiredAttachments() {
@@ -238,9 +262,8 @@ final class BaseAttachmentStore: AttachmentStore {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let now = Date()
 
-        var attachmentsToDeleteFromFS = [String]()
-
-        context.performAndWait {
+        let attachmentsToDeleteFromFS: [String] = context.performAndWait {
+            var paths = [String]()
             let fetchRequest: NSFetchRequest<AttachmentOb> = AttachmentOb.fetchRequest()
             fetchRequest.predicate = NSPredicate(format: "expires_at != nil")
 
@@ -252,7 +275,7 @@ final class BaseAttachmentStore: AttachmentStore {
                     return expiresAt < now
                 }
 
-                guard !expired.isEmpty else { return }
+                guard !expired.isEmpty else { return paths }
 
                 logger.internalLog(
                     level: .debug,
@@ -263,7 +286,7 @@ final class BaseAttachmentStore: AttachmentStore {
 
                 expired.forEach {
                     if let path = $0.path {
-                        attachmentsToDeleteFromFS.append(path)
+                        paths.append(path)
                     }
                     context.delete($0)
                 }
@@ -276,6 +299,8 @@ final class BaseAttachmentStore: AttachmentStore {
                     data: nil
                 )
             }
+
+            return paths
         }
 
         attachmentsToDeleteFromFS.forEach { systemFileManager.deleteFile(atPath: $0) }
