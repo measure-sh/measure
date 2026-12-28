@@ -19,7 +19,7 @@ require (
 	github.com/oschwald/maxminddb-golang v1.13.1
 	github.com/posthog/posthog-go v1.44.1
 	github.com/svix/svix-webhooks v1.99.1
-	github.com/valkey-io/valkey-go v1.0.80
+	github.com/valkey-io/valkey-go v1.0.81
 	github.com/wneessen/go-mail v0.8.2
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0
