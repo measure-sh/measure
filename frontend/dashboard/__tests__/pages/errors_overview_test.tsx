@@ -374,7 +374,7 @@ describe("ErrorsOverview page", () => {
     ).toBeInTheDocument();
   });
 
-  it("row link points to the detail route with teamId/appId/errorGroupId/encoded name", () => {
+  it("row link points to the detail route with teamId/appId/errorGroupId", () => {
     errorsLoaded();
     renderPage();
 
@@ -382,11 +382,7 @@ describe("ErrorsOverview page", () => {
       name: /CheckoutActivity\.kt: onClick\(\)/i,
     });
     expect(link).toBeInTheDocument();
-    const href = link.getAttribute("href");
-    expect(href).toContain("/123/errors/app-1/group-1/");
-    expect(href).toContain(
-      encodeURIComponent("java.lang.NullPointerException@CheckoutActivity.kt"),
-    );
+    expect(link.getAttribute("href")).toContain("/123/errors/app-1/group-1?");
   });
 
   it("carries the date range into the row link, not the filter", () => {
@@ -417,7 +413,7 @@ describe("ErrorsOverview page", () => {
     });
     expect(pushMock).toHaveBeenCalled();
     const target = pushMock.mock.calls[pushMock.mock.calls.length - 1][0];
-    expect(target).toContain("/123/errors/app-1/group-1/");
+    expect(target).toContain("/123/errors/app-1/group-1?");
   });
 
   describe("pagination", () => {

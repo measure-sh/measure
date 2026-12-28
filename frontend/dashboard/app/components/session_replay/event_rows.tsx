@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { memo } from "react";
+import { errorGroupPath } from "@/app/utils/error_utils";
 import { openTraceInPerfetto } from "@/app/utils/perfetto_utils";
 import { cn } from "@/app/utils/shadcn_utils";
 import { formatToCamelCase } from "@/app/utils/string_utils";
@@ -300,17 +301,13 @@ function ReplayEventDetails({
     if (eventType === "error" || eventType === "anr") {
       return {
         label: `View ${eventType === "error" ? "Error" : "ANR"} Details`,
-        href: `/${teamId}/errors/${appId}/${eventDetails.group_id}/${encodeURIComponent(
-          `${eventDetails.type}${eventDetails.file_name ? `@${eventDetails.file_name}` : ""}`,
-        )}?from=session_replay_details`,
+        href: `${errorGroupPath(teamId, appId, eventDetails.group_id)}?from=session_replay_details`,
       };
     }
     if (eventType === "app_hang") {
       return {
         label: "View App Hang Details",
-        href: `/${teamId}/errors/${appId}/${eventDetails.group_id}/${encodeURIComponent(
-          eventDetails.file_name || "unknown_file",
-        )}?from=session_replay_details`,
+        href: `${errorGroupPath(teamId, appId, eventDetails.group_id)}?from=session_replay_details`,
       };
     }
     if (eventType === "trace") {

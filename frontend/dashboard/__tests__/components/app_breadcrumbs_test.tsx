@@ -222,31 +222,28 @@ describe("AppBreadcrumbs", () => {
 
   describe("Detail pages — section link + current page", () => {
     it("renders section as link and last segment as current page", () => {
-      mockPathname = "/team-123/errors/app-1/group-1/NullPointerException";
+      mockPathname = "/team-123/errors/app-1/group-1";
       render(<AppBreadcrumbs />);
 
       const sectionLink = screen.getByText("Errors").closest("a");
       expect(sectionLink).toBeInTheDocument();
       expect(sectionLink).toHaveAttribute("href", "/team-123/errors");
 
-      const currentPage = screen.getByText("NullPointerException");
+      const currentPage = screen.getByText("group-1");
       expect(currentPage).toHaveAttribute("aria-current", "page");
       expect(currentPage.closest("a")).toBeNull();
     });
 
     it("URL-decodes the last segment", () => {
-      mockPathname =
-        "/team-123/errors/app-1/group-1/NullPointerException%40MainActivity.kt";
+      mockPathname = "/team-123/errors/app-1/group%401";
       render(<AppBreadcrumbs />);
-      expect(
-        screen.getByText("NullPointerException@MainActivity.kt"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("group@1")).toBeInTheDocument();
     });
 
     it("handles URL-encoded spaces in last segment", () => {
-      mockPathname = "/team-123/errors/app-1/group-1/ANR%20in%20CartActivity";
+      mockPathname = "/team-123/errors/app-1/group%201";
       render(<AppBreadcrumbs />);
-      expect(screen.getByText("ANR in CartActivity")).toBeInTheDocument();
+      expect(screen.getByText("group 1")).toBeInTheDocument();
     });
 
     it("shows raw traceId for trace detail pages", () => {

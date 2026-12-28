@@ -130,7 +130,7 @@ afterEach(() => {
 afterAll(() => server.close());
 
 // --- Store/component imports ---
-import ErrorDetailsPage from "@/app/[teamId]/errors/[appId]/[errorGroupId]/[errorGroupName]/page";
+import ErrorDetailsPage from "@/app/[teamId]/errors/[appId]/[errorGroupId]/page";
 import ErrorsOverviewPage from "@/app/[teamId]/errors/page";
 import { queryClient } from "@/app/query/query_client";
 import { createFiltersStore } from "@/app/stores/filters_store";
@@ -568,7 +568,6 @@ describe("Errors Detail (MSW integration)", () => {
           teamId: "test-team",
           appId,
           errorGroupId: "crash-group-001",
-          errorGroupName: "test",
         })}
       />,
     );
@@ -625,6 +624,34 @@ describe("Errors Detail (MSW integration)", () => {
 
     expect(await screen.findByText("No stack traces found")).toBeTruthy();
     expect(screen.queryByText(/Id: /)).toBeNull();
+  });
+
+  it("shows the group title when no events match", async () => {
+    const sent: URL[] = [];
+    server.use(
+      http.get("*/api/apps/:appId/errorGroups/:groupId", ({ request }) => {
+        sent.push(new URL(request.url));
+        return HttpResponse.json({
+          id: "crash-group-001",
+          title: "ViewController.swift: blockMainThread()",
+        });
+      }),
+      http.get("*/api/apps/:appId/errorGroups/:groupId/errors", () =>
+        HttpResponse.json({
+          meta: { next: false, previous: false },
+          results: null,
+        }),
+      ),
+    );
+    renderPage();
+
+    expect(await screen.findByText("No stack traces found")).toBeTruthy();
+    expect(
+      (await screen.findByTestId("exception-detail-title")).textContent,
+    ).toBe("ViewController.swift: blockMainThread()");
+    expect(sent.map((url) => url.pathname + url.search)).toEqual([
+      `/api/apps/${appId}/errorGroups/crash-group-001`,
+    ]);
   });
 
   it("renders an app hang instance with its state, duration and blocked thread", async () => {

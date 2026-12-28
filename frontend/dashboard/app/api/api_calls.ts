@@ -1289,6 +1289,15 @@ export const fetchErrorsOverviewPlotFromServer = async (
   );
 };
 
+export const fetchErrorGroupFromServer = async (
+  appId: string,
+  errorGroupId: string,
+): Promise<{ id: string; title: string }> => {
+  return await request(`/api/apps/${appId}/errorGroups/${errorGroupId}`, {
+    failsWith: "Failed to fetch error group",
+  });
+};
+
 export const fetchErrorsDetailsFromServer = async (
   appId: string,
   startDate: string,

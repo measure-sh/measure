@@ -416,7 +416,7 @@ describe("SelectionDetails", () => {
       const row = screen.getByRole("link", { name: "Cart.kt: checkout()" });
       expect(row).toHaveAttribute(
         "href",
-        "/test-team/errors/app-1/g1/IllegalStateException%40Cart.kt?d=Last+7+Days&from=journeys",
+        "/test-team/errors/app-1/g1?d=Last+7+Days&from=journeys",
       );
       expect(
         screen.getByText("IllegalStateException:cart empty"),

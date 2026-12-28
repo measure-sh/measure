@@ -465,7 +465,7 @@ export function SelectionDetailsView({
           }
         >
           {(error) => {
-            const href = linkTo(errorGroupPath(teamId, appId, error), {
+            const href = linkTo(errorGroupPath(teamId, appId, error.id), {
               from: ENTRY_POINT,
             });
             const title = errorGroupTitle(error.file_name, error.method_name);

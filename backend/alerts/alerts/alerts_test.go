@@ -400,7 +400,7 @@ func TestCreateCrashAnrAndAppHangAlerts(t *testing.T) {
 		if want := "ViewController.swift: blockMainThread()"; message != want {
 			t.Errorf("message = %q, want %q", message, want)
 		}
-		if want := "/errors/" + appID + "/" + testAppHangFingerprint + "/ViewController.swift"; !strings.HasSuffix(url, want) {
+		if want := "/errors/" + appID + "/" + testAppHangFingerprint; !strings.HasSuffix(url, want) {
 			t.Errorf("url = %q, want suffix %q", url, want)
 		}
 	})

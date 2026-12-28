@@ -130,6 +130,13 @@ const nextConfig = {
         destination: "/:teamId/errors/:rest*",
         permanent: true,
       },
+      // Error detail URLs used to end with the group's type and file. Alerts
+      // that were already sent still link to them.
+      {
+        source: "/:teamId/errors/:appId/:errorGroupId/:errorGroupName+",
+        destination: "/:teamId/errors/:appId/:errorGroupId",
+        permanent: true,
+      },
       // The Crashlytics alternatives page moved from the plural slug to the
       // singular. Forward the old URL so existing links keep working.
       {

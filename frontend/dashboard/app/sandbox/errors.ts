@@ -596,6 +596,21 @@ export const errorsRoutes: SandboxRoute[] = [
   },
   {
     method: "GET",
+    path: "/api/apps/:appId/errorGroups/:id",
+    handle: ({ params }) => {
+      const group = findGroup(params.appId, params.id);
+      if (!group) {
+        return jsonResponse({ error: "Error group not found" }, 404);
+      }
+      const { exception, anr, app_hang } = group.instances[0];
+      return jsonResponse({
+        id: group.id,
+        title: (exception ?? anr ?? app_hang)!.title,
+      });
+    },
+  },
+  {
+    method: "GET",
     path: "/api/apps/:appId/errorGroups/:id/errors",
     handle: ({ params, url }) => {
       const group = findGroup(params.appId, params.id);

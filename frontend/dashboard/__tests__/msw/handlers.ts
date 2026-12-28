@@ -172,6 +172,13 @@ export const handlers = [
     return HttpResponse.json(makeExceptionsOverviewFixture());
   }),
 
+  http.get("*/api/apps/:appId/errorGroups/:groupId", ({ params }) => {
+    return HttpResponse.json({
+      id: params.groupId,
+      title: "java.lang.NullPointerException@CheckoutActivity.kt",
+    });
+  }),
+
   // 13. GET /api/apps/:appId/errorGroups/:id/errors (unified error instances)
   http.get("*/api/apps/:appId/errorGroups/:groupId/errors", () => {
     return HttpResponse.json(makeExceptionInstanceFixture());

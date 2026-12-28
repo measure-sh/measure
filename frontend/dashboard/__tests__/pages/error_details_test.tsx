@@ -35,6 +35,7 @@ const pendingQueryState = () => ({
 
 const mockUseAppsQuery = jest.fn();
 const mockUseFilterKeysQuery = jest.fn();
+const mockUseErrorGroupQuery = jest.fn();
 const mockUseErrorsDetailsQuery = jest.fn(
   (_filter: any, _errorGroupId: string, _offset: number) => pendingQueryState(),
 );
@@ -63,6 +64,8 @@ jest.mock("@/app/query/hooks", () => ({
     isSuccess: false,
     isError: false,
   }),
+  useErrorGroupQuery: (appId: string, errorGroupId: string) =>
+    mockUseErrorGroupQuery(appId, errorGroupId),
   useErrorsDetailsQuery: (filter: any, errorGroupId: string, offset: number) =>
     mockUseErrorsDetailsQuery(filter, errorGroupId, offset),
   useErrorsDetailsPlotQuery: (filter: any, errorGroupId: string) =>
@@ -199,7 +202,7 @@ jest.mock("@/app/utils/time_utils", () => ({
   >("@/app/utils/time_utils").formatMillisToHumanReadable,
 }));
 
-import ErrorDetailsPage from "@/app/[teamId]/errors/[appId]/[errorGroupId]/[errorGroupName]/page";
+import ErrorDetailsPage from "@/app/[teamId]/errors/[appId]/[errorGroupId]/page";
 
 const mockApp = { id: "app-1", name: "measure demo", onboarded: true };
 
@@ -276,12 +279,23 @@ async function renderPage() {
           teamId: "123",
           appId: "app-1",
           errorGroupId: "g1",
-          errorGroupName: "test",
         })}
       />,
     );
   });
   return utils;
+}
+
+function rerenderPage(rerender: ReturnType<typeof render>["rerender"]) {
+  rerender(
+    <ErrorDetailsPage
+      params={promiseParams({
+        teamId: "123",
+        appId: "app-1",
+        errorGroupId: "g1",
+      })}
+    />,
+  );
 }
 
 describe("ErrorGroupDetails page", () => {
@@ -294,6 +308,10 @@ describe("ErrorGroupDetails page", () => {
       isPending: false,
       isError: false,
       isPlaceholderData: false,
+    });
+    mockUseErrorGroupQuery.mockReturnValue({
+      data: { id: "g1", title: "NullPointerException@CheckoutActivity.kt" },
+      isPending: false,
     });
     mockUseErrorsDetailsQuery.mockReset();
     mockUseErrorsDetailsQuery.mockReturnValue(pendingQueryState());
@@ -420,6 +438,20 @@ describe("ErrorGroupDetails page", () => {
 
     expect(screen.getByText("No stack traces found")).toBeInTheDocument();
     expect(screen.queryByText("Next")).not.toBeInTheDocument();
+  });
+
+  it("renders the rest of the page without a title if the group fails to load", async () => {
+    mockUseErrorGroupQuery.mockReturnValue({
+      data: undefined,
+      isPending: false,
+    });
+    detailsLoaded();
+    await renderPage();
+
+    expect(
+      screen.queryByTestId("exception-detail-title"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Id: event-1/)).toBeInTheDocument();
   });
 
   it("keeps the plots and common path and hides the event details when there are no events", async () => {
@@ -603,19 +635,6 @@ describe("ErrorGroupDetails page", () => {
         isPlaceholderData: false,
       });
     });
-
-    function rerenderPage(rerender: ReturnType<typeof render>["rerender"]) {
-      rerender(
-        <ErrorDetailsPage
-          params={promiseParams({
-            teamId: "123",
-            appId: "app-1",
-            errorGroupId: "g1",
-            errorGroupName: "test",
-          })}
-        />,
-      );
-    }
 
     function expectAppHangKeysOffered(offered: boolean) {
       expect(screen.getByTestId("filter-bar-key-groups")).toHaveTextContent(

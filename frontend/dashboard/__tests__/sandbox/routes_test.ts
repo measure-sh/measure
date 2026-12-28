@@ -747,6 +747,22 @@ const errorsCases: Case[] = [
     check: (data) => expectEmpty(data),
   },
   {
+    name: "returns an error group's title",
+    path: `${ERROR_GROUPS_BASE}/${firstGroup.id}`,
+    status: 200,
+    check: (data) =>
+      expect(data).toEqual({
+        id: firstGroup.id,
+        title: (firstGroup.instances[0].exception ??
+          firstGroup.instances[0].anr)!.title,
+      }),
+  },
+  {
+    name: "returns 404 for an unknown error group",
+    path: `${ERROR_GROUPS_BASE}/does-not-exist`,
+    status: 404,
+  },
+  {
     name: "paginates a group's instances one at a time",
     path: `${ERROR_GROUPS_BASE}/${firstGroup.id}/errors?limit=1&offset=0&${wideRangeParams().toString()}`,
     status: 200,

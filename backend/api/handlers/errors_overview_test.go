@@ -316,6 +316,70 @@ func TestGetErrorOverviewAppHangs(t *testing.T) {
 	})
 }
 
+func TestGetErrorGroup(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+
+	const fpNonfatal = "0000000000000000000000000000e004"
+
+	ownerID, teamID := seedTeamAndMemberWithRole(t, ctx, "owner")
+	appID, otherAppID := uuid.New(), uuid.New()
+	seedApp(ctx, t, appID, teamID, 90)
+	seedApp(ctx, t, otherAppID, teamID, 90)
+
+	// No events are seeded, as when all of a group's events are too old to retain.
+	seed := func(row testinfra.GroupRow) {
+		th.SeedGroupRow(ctx, t, teamID.String(), appID.String(), row)
+	}
+	seed(testinfra.GroupRow{Table: "fatal_exception_groups", Fingerprint: fpOverviewCrash, Type: "java.lang.IllegalStateException", FileName: "Old.kt", AppVersion: "1.0", Timestamp: errorsOverviewTestTime.AddDate(0, -3, 0)})
+	seed(testinfra.GroupRow{Table: "fatal_exception_groups", Fingerprint: fpOverviewCrash, Type: "java.lang.IllegalStateException", FileName: "Cart.kt", AppVersion: "2.0"})
+	seed(testinfra.GroupRow{Table: "nonfatal_exception_groups", Fingerprint: fpNonfatal, Type: "Error", FileName: "src/Home.tsx", Handled: true})
+	seed(testinfra.GroupRow{Table: "anr_groups", Fingerprint: fpOverviewANR, Type: "sh.measure.android.anr.AnrError", FileName: "MessageQueue.java"})
+	seed(testinfra.GroupRow{Table: "app_hang_groups", Fingerprint: fpOverviewAppHang, FileName: "ViewController.swift", MethodName: "blockMainThread"})
+
+	get := func(callerID string, appID uuid.UUID, fingerprint string) *httptest.ResponseRecorder {
+		c, w := newTestGinContext("GET", "/apps/"+appID.String()+"/errorGroups/"+fingerprint, nil)
+		c.Set("userId", callerID)
+		c.Params = gin.Params{{Key: "id", Value: appID.String()}, {Key: "errorGroupId", Value: fingerprint}}
+		h.GetErrorGroup(c)
+		return w
+	}
+
+	for _, tc := range []struct{ name, fingerprint, title string }{
+		{"crash, from its newest row", fpOverviewCrash, "java.lang.IllegalStateException@Cart.kt"},
+		{"nonfatal exception", fpNonfatal, "Error@src/Home.tsx"},
+		{"ANR", fpOverviewANR, "sh.measure.android.anr.AnrError@MessageQueue.java"},
+		{"app hang", fpOverviewAppHang, "ViewController.swift: blockMainThread()"},
+	} {
+		t.Run("titles a group without events: "+tc.name, func(t *testing.T) {
+			w := get(ownerID, appID, tc.fingerprint)
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200, body: %s", w.Code, w.Body.String())
+			}
+			var body map[string]string
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+				t.Fatalf("unmarshal response: %v", err)
+			}
+			if body["id"] != tc.fingerprint || body["title"] != tc.title {
+				t.Errorf("body = %v, want id %q and title %q", body, tc.fingerprint, tc.title)
+			}
+		})
+	}
+
+	t.Run("does not find a group from another app", func(t *testing.T) {
+		if w := get(ownerID, otherAppID, fpOverviewCrash); w.Code != http.StatusNotFound {
+			t.Errorf("status = %d, want 404, body: %s", w.Code, w.Body.String())
+		}
+	})
+
+	t.Run("forbids a caller outside the team", func(t *testing.T) {
+		outsiderID, _ := seedTeamAndMemberWithRole(t, ctx, "owner")
+		if w := get(outsiderID, appID, fpOverviewCrash); w.Code != http.StatusForbidden {
+			t.Errorf("status = %d, want 403, body: %s", w.Code, w.Body.String())
+		}
+	})
+}
+
 func TestGetErrorDetailErrors(t *testing.T) {
 	ctx := context.Background()
 	defer cleanupAll(ctx, t)

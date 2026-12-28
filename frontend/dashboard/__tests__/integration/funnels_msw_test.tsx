@@ -1104,7 +1104,7 @@ describe("Funnel Details (MSW integration)", () => {
           .getByRole("link", { name: "ProductActivity.kt: onAddToCart()" })
           .getAttribute("href"),
       ).toBe(
-        `/test-team/errors/${appId}/crash-group-001/${encodeURIComponent("java.lang.NullPointerException@ProductActivity.kt")}?d=Last+6+Hours&from=funnel_details`,
+        `/test-team/errors/${appId}/crash-group-001?d=Last+6+Hours&from=funnel_details`,
       );
     });
 

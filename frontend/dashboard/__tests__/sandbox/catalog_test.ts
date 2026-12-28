@@ -524,23 +524,19 @@ describe.each(apps)("catalog: $app.name", (bundle) => {
         expect(alert.message).toBe(report!.description);
         continue;
       }
-      const match = alert.url.match(/\/errors\/[^/]+\/([^/]+)\/([^/]+)$/);
+      const match = alert.url.match(/\/errors\/[^/]+\/([^/]+)$/);
       expect(match).not.toBeNull();
-      const [, groupId, encodedName] = match!;
+      const [, groupId] = match!;
       const group = errorGroups.find((g) => g.id === groupId);
       expect(group).toBeDefined();
       expect(group!.id).toBe(alert.entity_id);
       if (group!.error_type === "app_hang") {
         expect(alert.type).toBe("app_hang_spike");
-        expect(decodeURIComponent(encodedName)).toBe(group!.file_name);
         expect(alert.message).toBe(
           `${group!.file_name}: ${group!.method_name}`,
         );
         continue;
       }
-      expect(decodeURIComponent(encodedName)).toBe(
-        group!.type + (group!.file_name ? `@${group!.file_name}` : ""),
-      );
       expect(group!.severity).toBe("fatal");
       expect(alert.type).toBe(
         group!.error_type === "anr" ? "anr_spike" : "crash_spike",

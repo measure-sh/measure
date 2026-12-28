@@ -3,6 +3,7 @@ package measure
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -321,6 +322,55 @@ func errorGroupStmts(teamID, appID uuid.UUID) []*sqlf.Stmt {
 			severityClass: "fatal", severityExpr: "''", isCustomExpr: "false",
 		}),
 	}
+}
+
+var ErrErrorGroupNotFound = errors.New("error group not found")
+
+type ErrorGroupDetail struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// GetErrorGroup returns a group from the group tables, even when it has no
+// events in the viewed time range.
+func (a App) GetErrorGroup(ctx context.Context, rch driver.Conn, fingerprint string) (ErrorGroupDetail, error) {
+	ctx = chquery.WithTeamScope(ctx, a.TeamId)
+
+	groupStmts := errorGroupStmts(a.TeamId, *a.ID)
+	for _, groupStmt := range groupStmts {
+		groupStmt.Where("id = ?", fingerprint)
+	}
+
+	stmt := sqlf.
+		With("groups", unionStmts(groupStmts)).
+		From("groups").
+		Select("source_type").
+		Select("type").
+		Select("method_name").
+		Select("file_name").
+		OrderBy("last_occurrence desc").
+		Limit(1)
+	defer stmt.Close()
+
+	var sourceType, errorType, methodName, fileName string
+	err := rch.QueryRow(ctx, stmt.String(), stmt.Args()...).Scan(&sourceType, &errorType, &methodName, &fileName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrorGroupDetail{}, ErrErrorGroupNotFound
+	}
+	if err != nil {
+		return ErrorGroupDetail{}, fmt.Errorf("failed to read error group: %w", err)
+	}
+
+	detail := ErrorGroupDetail{ID: fingerprint}
+	switch sourceType {
+	case event.TypeANR:
+		detail.Title = event.ANRDisplayTitle(errorType, fileName)
+	case event.TypeAppHang:
+		detail.Title = event.AppHangDisplayTitle(fileName, methodName)
+	default:
+		detail.Title = event.ExceptionDisplayTitle(errorType, fileName)
+	}
+	return detail, nil
 }
 
 // GetErrorGroupsWithFilter lists the app's error groups with the number of

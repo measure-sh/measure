@@ -286,11 +286,11 @@ export const ErrorsOverview: React.FC<ErrorsOverviewProps> = ({ teamId }) => {
                         }: any,
                         idx: number,
                       ) => {
-                        const path = errorGroupPath(teamId, readyValue.app.id, {
+                        const path = errorGroupPath(
+                          teamId,
+                          readyValue.app.id,
                           id,
-                          type,
-                          file_name,
-                        });
+                        );
                         const href = `${path}?${detailQuery}`;
                         return (
                           <TableRow
