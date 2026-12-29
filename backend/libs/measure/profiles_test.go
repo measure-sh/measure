@@ -62,7 +62,7 @@ func TestGetProfilesWithFilter(t *testing.T) {
 			OSName: "android", OSVersion: "36",
 			DeviceManufacturer: "Google", DeviceModel: "GKWS6", DeviceName: "Pixel 9",
 			ProfileTrigger: "cold_start", ProfileFormat: "perfetto_stack_sample",
-			ProfileAttachmentsJSON: `[{"id":"` + attachmentID.String() + `","name":"profile.perfetto-trace","type":"perfetto_stack_sample","size":2048,"key":"profiles/` + attachmentID.String() + `","location":""}]`,
+			AttachmentsJSON: `[{"id":"` + attachmentID.String() + `","name":"profile.perfetto-trace","type":"perfetto_stack_sample","size":2048,"key":"profiles/` + attachmentID.String() + `","location":""}]`,
 		})
 
 		profiles, _, _, err := f.app.GetProfilesWithFilter(f.ctx, deps.RchPool, f.profileFilter(captured, captured))

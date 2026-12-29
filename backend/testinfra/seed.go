@@ -1,6 +1,7 @@
 package testinfra
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -325,20 +326,17 @@ type EventRow struct {
 	HttpStartTime  uint64
 	HttpEndTime    uint64
 
-	// Description is the bug report text, written only for Type "bug_report".
-	// For those events the seed also writes '[]' into the attachments column,
-	// the value real ingestion stores for a report without attachments.
-	// Readers of the derived bug_reports row json-decode that column and
-	// would fail on the empty-string column default.
+	// Description is written only for "bug_report" events.
 	Description string
 
-	// ProfileTrigger and ProfileFormat are written only for Type "profile".
-	// For those events the seed also writes ProfileAttachmentsJSON to the
-	// attachments column, which the profiles reader JSON-decodes. It defaults
-	// to '[]', meaning the profile has no attachments.
-	ProfileTrigger         string
-	ProfileFormat          string
-	ProfileAttachmentsJSON string
+	// ProfileTrigger and ProfileFormat are written only for "profile" events.
+	ProfileTrigger string
+	ProfileFormat  string
+
+	// AttachmentsJSON is written to the attachments column for "bug_report"
+	// and "profile" events. It defaults to "[]", as in ingestion, so readers
+	// can decode it as JSON.
+	AttachmentsJSON string
 
 	// Device/network attributes, written only when OSName is non-empty.
 	// app_filters_mv requires all nine of these non-empty to emit a row, so
@@ -555,16 +553,12 @@ func eventRowColumns(teamID, appID string, row EventRow) ([]string, []string) {
 
 	if row.Type == "bug_report" {
 		cols = append(cols, "`bug_report.description`", "attachments")
-		vals = append(vals, quote(row.Description), "'[]'")
+		vals = append(vals, quote(row.Description), quoteEscaped(cmp.Or(row.AttachmentsJSON, "[]")))
 	}
 
 	if row.Type == "profile" {
-		attachments := row.ProfileAttachmentsJSON
-		if attachments == "" {
-			attachments = "[]"
-		}
 		cols = append(cols, "`profile.trigger`", "`profile.format`", "attachments")
-		vals = append(vals, quote(row.ProfileTrigger), quote(row.ProfileFormat), quoteEscaped(attachments))
+		vals = append(vals, quote(row.ProfileTrigger), quote(row.ProfileFormat), quoteEscaped(cmp.Or(row.AttachmentsJSON, "[]")))
 	}
 
 	if row.HttpURL != "" {
@@ -1319,6 +1313,7 @@ type BugReportRow struct {
 	NoUserID           bool
 	PatchID            uuid.UUID
 	PatchVersion       string
+	AttachmentsJSON    string
 }
 
 func (r BugReportRow) filled() BugReportRow {
@@ -1403,6 +1398,7 @@ func (h *TestHelper) SeedBugReportRow(ctx context.Context, t *testing.T, teamID,
 		DeviceModel:        row.DeviceModel,
 		PatchID:            row.PatchID,
 		PatchVersion:       row.PatchVersion,
+		AttachmentsJSON:    row.AttachmentsJSON,
 	})
 
 	if row.Status != 0 {

@@ -155,11 +155,10 @@ type Config struct {
 
 	sampling *chatSampling
 
-	// The tools offered to the model and the name lookup dispatch uses for
-	// the common ones: the agent's own SQL tools plus every common tool, so
-	// the model picks the purpose-built tool when one fits and drops to SQL
-	// when none does. readOnlyModelTools leaves out the tools that change
-	// data.
+	// The model-facing tools are the agent's SQL tools plus those from
+	// agentTools. The model uses a purpose-built tool when one fits, and SQL
+	// otherwise. readOnlyModelTools excludes tools that change data.
+	// commonToolIndex maps agentTools names to tools.
 	modelTools         []chatTool
 	readOnlyModelTools []chatTool
 	commonToolIndex    map[string]Tool
@@ -214,13 +213,13 @@ func NewConfig() *Config {
 	return cfg
 }
 
-// initTools wires the tool catalog onto the config: the model-facing tool
-// list and the name index that dispatch uses for the common tools.
+// initTools builds the model-facing tool lists and the name index used to
+// dispatch agentTools calls.
 func (c *Config) initTools() {
 	c.modelTools = slices.Clone(builtinTools)
 	c.readOnlyModelTools = slices.Clone(builtinTools)
 	c.commonToolIndex = map[string]Tool{}
-	for _, t := range commonTools(c) {
+	for _, t := range agentTools(c) {
 		c.commonToolIndex[t.def.Name] = t
 		modelTool := chatTool{
 			Type: "function",
@@ -281,7 +280,8 @@ Rules:
 - Journeys, funnels, dashboards, bug report status and uploaded builds live outside the raw tables; use the journey, funnel, dashboard, bug report and build tools for them.
 - Build mapping files can't be downloaded here. If asked for one, such as a ProGuard mapping or dSYM, use get_builds and link the build's dashboard_url on the word "dashboard" in a sentence, for example: "You can download it from the [dashboard](dashboard_url)." The link must not follow a colon or stand on its own line.
 - Profile files can't be downloaded or opened here. If asked for one, such as a Perfetto trace, use get_profiles and link its dashboard_url on the word "dashboard" in a sentence, as you would for a build.
-- Copy the dashboard_url exactly as the tool returned it for that build or profile. Don't edit it or combine parts of different URLs, such as taking the start time from one profile's URL and the end time from another's.
+- Bug report attachments, such as screenshots, can't be shown or downloaded here. If asked for one, use get_bug_report and link its dashboard_url on the word "dashboard" in a sentence, as you would for a build.
+- Copy the dashboard_url exactly as returned for the build, profile or bug report. Don't edit it or combine parts of different URLs, such as taking the start time from one profile's URL and the end time from another's.
 - A journey node covers every visit to its screen or event, including visits after which the session went on to other screens. For what happened between two steps, such as the errors on a screen before a fatal error, select the path of those two nodes.
 - Journey and funnel results come from a sample of users when the time range has many events, and their sample_percent gives the percent of users in the sample. When it is below 100, say the numbers are estimates from a sample and give the percent. When it is null, the sample found no users, so say the sample had no matching users instead of saying there were none.
 - Tools cover all app versions unless a filter_expr narrows them. When a question is about a specific release, look up its exact version_name and version_code with get_filter_values, passing the entity of the tool you are about to call, and filter on them explicitly; never conclude there is little or no data while a version filter narrows the query.

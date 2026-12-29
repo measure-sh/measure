@@ -4,6 +4,8 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -147,4 +149,38 @@ func TestRunSQLIntegration(t *testing.T) {
 			t.Errorf("expected count 2 for events in span sessions, got:\n%s", out)
 		}
 	})
+}
+
+func TestAgentBugReportOmitsAttachmentURLs(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+	teamID, userID, appID := seedTeamUserApp(ctx, t)
+	setAttachmentsConfig(t, "https://dashboard.test")
+	c := &Config{Deps: deps}
+	c.initTools()
+
+	eventID := uuid.NewString()
+	th.SeedBugReportRow(ctx, t, teamID.String(), appID.String(), testinfra.BugReportRow{
+		EventID:         eventID,
+		AttachmentsJSON: fmt.Sprintf(`[{"id":%q,"name":"screenshot.webp","type":"screenshot","key":"stored-file.webp","location":"http://minio.test:9000/attachments/stored-file.webp"}]`, uuid.NewString()),
+	})
+
+	args := fmt.Sprintf(`{"app_id":%q,"bug_report_id":%q}`, appID, eventID)
+	text, err := c.commonToolIndex["get_bug_report"].call(WithUserID(ctx, userID.String()), json.RawMessage(args))
+	if err != nil {
+		t.Fatalf("get_bug_report: %v", err)
+	}
+	for _, want := range []string{
+		`"name":"screenshot.webp"`,
+		fmt.Sprintf(`"dashboard_url":"https://dashboard.test/%s/bug_reports/%s/%s"`, teamID, appID, eventID),
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("result should contain %s, got: %s", want, text)
+		}
+	}
+	for _, unwanted := range []string{"location", "stored-file", "X-Amz-Signature"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("result should not contain %s, got: %s", unwanted, text)
+		}
+	}
 }
