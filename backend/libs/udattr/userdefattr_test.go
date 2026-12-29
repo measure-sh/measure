@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+
+	"backend/libs/codec"
 )
 
 func TestParameterize(t *testing.T) {
@@ -318,5 +320,25 @@ func TestMarshalJSON(t *testing.T) {
 		if _, ok := got["big_number"].(string); !ok {
 			t.Errorf("expected big_number to be kept as string on overflow, got %T(%v)", got["big_number"], got["big_number"])
 		}
+	}
+}
+
+func TestMarshalJSONLeavesHTMLEscapingToTheCaller(t *testing.T) {
+	ud := UDAttribute{rawAttrs: map[string]any{"plan": "Food & Drink"}}
+
+	unescaped, err := codec.MarshalJSONUnescaped(ud)
+	if err != nil {
+		t.Fatalf("codec.MarshalJSONUnescaped: %v", err)
+	}
+	if want := `{"plan":"Food & Drink"}`; string(unescaped) != want {
+		t.Errorf("codec.MarshalJSONUnescaped = %s, want %s", unescaped, want)
+	}
+
+	escaped, err := json.Marshal(ud)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if want := `{"plan":"Food \u0026 Drink"}`; string(escaped) != want {
+		t.Errorf("json.Marshal = %s, want %s", escaped, want)
 	}
 }

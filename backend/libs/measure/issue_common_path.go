@@ -26,6 +26,21 @@ const (
 	minConfidencePct   uint8 = 30
 )
 
+// IssueGroupCommonPath holds the steps shared by sessions in an issue group
+// and the number of sessions analyzed.
+type IssueGroupCommonPath struct {
+	SessionsAnalyzed uint64      `json:"sessions_analyzed"`
+	Steps            []ReproStep `json:"steps"`
+}
+
+// ReproStep describes an event on the common path. ConfidencePct is the
+// percentage of analyzed sessions containing this event at the same position.
+type ReproStep struct {
+	Description   string  `json:"description"`
+	ThreadName    string  `json:"thread_name"`
+	ConfidencePct float64 `json:"confidence_pct"`
+}
+
 func formatExceptionMessage(exType, message, fileName, methodName string) string {
 	// Try type and message first
 	if exType != "" && message != "" {
@@ -58,10 +73,10 @@ func cleanNullBytes(s string) string {
 	return s
 }
 
-// GetIssueGroupCommonPath computes the most common user navigation path leading
-// to a specific crash or ANR group. It validates the group exists, queries
-// ClickHouse for session data, and returns JSON with sessions_analyzed and steps.
-func GetIssueGroupCommonPath(ctx context.Context, rch driver.Conn, releaseMode bool, teamID, appID uuid.UUID, groupType group.GroupType, fingerprint string) (json.RawMessage, error) {
+// GetIssueGroupCommonPath computes the most common navigation path leading to
+// an issue group. It returns an error if a crash or ANR group doesn't exist;
+// this check is skipped for the unified error type.
+func GetIssueGroupCommonPath(ctx context.Context, rch driver.Conn, releaseMode bool, teamID, appID uuid.UUID, groupType group.GroupType, fingerprint string) (*IssueGroupCommonPath, error) {
 	app := App{
 		ID:     &appID,
 		TeamId: teamID,
@@ -449,12 +464,6 @@ func GetIssueGroupCommonPath(ctx context.Context, rch driver.Conn, releaseMode b
 
 	defer rows.Close()
 
-	type ReproStep struct {
-		Description   string  `json:"description"`
-		ThreadName    string  `json:"thread_name"`
-		ConfidencePct float64 `json:"confidence_pct"`
-	}
-
 	steps := []ReproStep{}
 	seenDescriptions := make(map[string]bool)
 
@@ -572,13 +581,8 @@ func GetIssueGroupCommonPath(ctx context.Context, rch driver.Conn, releaseMode b
 		return nil, fmt.Errorf("error iterating over rows: %v", err)
 	}
 
-	type result struct {
-		SessionsAnalyzed uint64      `json:"sessions_analyzed"`
-		Steps            []ReproStep `json:"steps"`
-	}
-
-	return json.Marshal(result{
+	return &IssueGroupCommonPath{
 		SessionsAnalyzed: sessionsAnalyzed,
 		Steps:            steps,
-	})
+	}, nil
 }

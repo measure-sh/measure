@@ -71,12 +71,12 @@ func (h Handlers) GetErrorGroupCommonPath(c *gin.Context) {
 
 	app.TeamId = *team.ID
 
-	data, err := measure.GetIssueGroupCommonPath(ctx, deps.RchPool, gin.Mode() == gin.ReleaseMode, *team.ID, id, group.GroupTypeError, groupId)
+	commonPath, err := measure.GetIssueGroupCommonPath(ctx, deps.RchPool, gin.Mode() == gin.ReleaseMode, *team.ID, id, group.GroupTypeError, groupId)
 	if err != nil {
 		fmt.Println(err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.Data(http.StatusOK, "application/json", data)
+	c.JSON(http.StatusOK, commonPath)
 }
