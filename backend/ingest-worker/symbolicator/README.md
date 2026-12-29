@@ -83,7 +83,7 @@ Tests spin up three containers via testcontainers:
 
 - **PostgreSQL** - Stores `build_mappings` entries (JVM and Dart tests need mapping lookups; Apple tests skip DB entirely)
 - **MinIO** - S3-compatible object storage holding ProGuard mappings, dSYM binaries, and ELF debug symbols in unified layout
-- **Symbolicator** - The Sentry symbolicator service (`ghcr.io/getsentry/symbolicator:26.10.1`)
+- **Symbolicator** - The Sentry symbolicator service (`ghcr.io/getsentry/symbolicator:26.12.2`)
 
 A **Sentry source HTTP handler** also runs on the host, serving ProGuard files from MinIO via the Sentry source protocol (`?debug_id=` to list, `?id=` to download). The symbolicator container reaches it via `host.docker.internal`.
 
