@@ -2916,7 +2916,7 @@ func TestMCPToolsList(t *testing.T) {
 		"get_devices_by_launch_time", "get_devices_by_span_duration", "get_devices_by_memory_usage",
 		"get_bug_reports", "get_bug_reports_over_time", "get_bug_report",
 		"update_bug_report_status",
-		"get_builds", "get_profiles",
+		"get_builds", "get_profiles", "get_profile_download_url",
 		"get_span_names", "get_span_instances", "get_span_metrics_over_time",
 		"get_trace", "get_alerts", "get_journey", "get_journey_nodes",
 		"get_journey_path_users", "get_journey_errors", "get_journey_traces",
@@ -6690,6 +6690,98 @@ func TestMCPGetNetworkEndpointTimeline(t *testing.T) {
 	})
 }
 
+func TestMCPGetProfileDownloadURL(t *testing.T) {
+	ctx := context.Background()
+	cleanupAll(ctx, t)
+	setConfig(t, func(c *server.Config) {
+		c.AgentOrigin = "https://agent.test"
+		c.AWSEndpoint = "http://minio.test:9000"
+		c.AttachmentsBucket = "attachments"
+		c.AttachmentsBucketRegion = "us-east-1"
+		c.AttachmentsAccessKey = "test-access-key"
+		c.AttachmentsSecretAccessKey = "test-secret-key"
+		c.AttachmentOrigin = ""
+	})
+
+	userID, teamID, appID := uuid.New(), uuid.New(), uuid.New()
+	seedUser(ctx, t, userID.String(), "profiledownload@mcp.test")
+	seedTeam(ctx, t, teamID, "profile download team")
+	seedTeamMembership(ctx, t, teamID, userID.String(), "owner")
+	seedApp(ctx, t, appID, teamID, 30)
+	rawToken := seedMCPSession(ctx, t, userID.String(), "c1", time.Now().Add(time.Hour))
+
+	second := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
+	seedProfile := func(captured time.Time, attachments string) string {
+		id := uuid.NewString()
+		seedEventRows(ctx, t, teamID.String(), appID.String(), 1, testinfra.EventRow{
+			Type: "profile", EventID: id, SessionID: uuid.NewString(), Timestamp: captured,
+			ProfileTrigger: "anr", ProfileFormat: "perfetto_trace", ProfileAttachmentsJSON: attachments,
+		})
+		return id
+	}
+	attachment := func(key string) string {
+		return fmt.Sprintf(`[{"id":%q,"name":"trace.perfetto-trace","type":"perfetto_trace","key":%q,"location":""}]`, uuid.NewString(), key)
+	}
+	captured := second.Add(318 * time.Millisecond)
+	profileID := seedProfile(captured, attachment("wanted.perfetto-trace"))
+	seedProfile(second.Add(700*time.Millisecond), attachment("other.perfetto-trace"))
+	withoutFile := seedProfile(captured, "[]")
+
+	call := func(profileID string, timestamp time.Time) map[string]any {
+		return callMCPTool(t, rawToken, "get_profile_download_url", map[string]any{
+			"app_id": appID.String(), "profile_id": profileID, "timestamp": timestamp.Format(time.RFC3339Nano),
+		})
+	}
+
+	t.Run("returns a signed URL for the requested profile", func(t *testing.T) {
+		resp := call(profileID, captured)
+		text := extractTextContent(t, resp)
+		if isToolError(resp) {
+			t.Fatalf("unexpected tool error: %s", text)
+		}
+		var download struct {
+			DownloadURL string    `json:"download_url"`
+			ExpiresAt   time.Time `json:"expires_at"`
+			FileName    string    `json:"file_name"`
+			Format      string    `json:"format"`
+		}
+		if err := json.Unmarshal([]byte(text), &download); err != nil {
+			t.Fatalf("unmarshal download: %v", err)
+		}
+		if download.FileName != "trace.perfetto-trace" || download.Format != "perfetto_trace" || !download.ExpiresAt.After(time.Now()) {
+			t.Errorf("unexpected download details: %+v", download)
+		}
+
+		link, err := url.Parse(download.DownloadURL)
+		if err != nil {
+			t.Fatalf("parse download_url: %v", err)
+		}
+		object, err := url.Parse(link.Query().Get("payload"))
+		if err != nil {
+			t.Fatalf("parse payload: %v", err)
+		}
+		if link.Host != "agent.test" || link.Path != "/proxy/attachments" || object.Path != "/attachments/wanted.perfetto-trace" || object.Query().Get("X-Amz-Signature") == "" {
+			t.Errorf("download_url %q should be a signed URL for the requested profile", download.DownloadURL)
+		}
+	})
+
+	for _, tc := range []struct {
+		name, profileID string
+		timestamp       time.Time
+		want            string
+	}{
+		{"timestamp does not match a profile", profileID, captured.Add(time.Minute), "profile not found"},
+		{"profile has no file", withoutFile, captured, "no file to download"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := call(tc.profileID, tc.timestamp)
+			if text := extractTextContent(t, resp); !isToolError(resp) || !strings.Contains(text, tc.want) {
+				t.Errorf("expected a tool error containing %q; got: %s", tc.want, text)
+			}
+		})
+	}
+}
+
 func TestMCPAccessControl(t *testing.T) {
 	ctx := context.Background()
 	cleanupAll(ctx, t)
@@ -6738,6 +6830,7 @@ func TestMCPAccessControl(t *testing.T) {
 		{"get_bug_report", map[string]any{"app_id": appA.String(), "bug_report_id": "br-1"}},
 		{"get_builds", map[string]any{"app_id": appA.String(), "from": from, "to": to}},
 		{"get_profiles", map[string]any{"app_id": appA.String(), "from": from, "to": to}},
+		{"get_profile_download_url", map[string]any{"app_id": appA.String(), "profile_id": uuid.New().String(), "timestamp": from}},
 		{"get_span_names", map[string]any{"app_id": appA.String()}},
 		{"get_span_instances", map[string]any{"app_id": appA.String(), "span_name": "span-1", "from": from, "to": to}},
 		{"get_span_metrics_over_time", map[string]any{"app_id": appA.String(), "span_name": "span-1", "timezone": "UTC", "from": from, "to": to}},
@@ -6782,6 +6875,7 @@ func TestMCPInvalidAppIDFormat(t *testing.T) {
 		{"get_bug_reports", map[string]any{"app_id": "not-a-uuid"}},
 		{"get_builds", map[string]any{"app_id": "not-a-uuid"}},
 		{"get_profiles", map[string]any{"app_id": "not-a-uuid"}},
+		{"get_profile_download_url", map[string]any{"app_id": "not-a-uuid", "profile_id": uuid.New().String(), "timestamp": "2026-01-05T10:00:00Z"}},
 		{"get_span_names", map[string]any{"app_id": "not-a-uuid"}},
 		{"get_session", map[string]any{"app_id": "not-a-uuid", "session_id": "some-id"}},
 		{"get_bug_report", map[string]any{"app_id": "not-a-uuid", "bug_report_id": "some-id"}},

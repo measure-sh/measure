@@ -2,7 +2,9 @@ package measure
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"backend/libs/chquery"
@@ -13,6 +15,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/leporo/sqlf"
 )
+
+var ErrProfileNotFound = errors.New("profile not found")
 
 // Profile is one captured profile in the profiles list.
 type Profile struct {
@@ -111,6 +115,40 @@ func (a App) GetProfilesWithFilter(ctx context.Context, rch driver.Conn, flt *fi
 	previous = flt.Offset > 0
 
 	return
+}
+
+// GetProfileAttachments returns the attachments for a profile. The events table
+// has no index on event id, so the timestamp limits the rows ClickHouse reads.
+// clickhouse-go sends timestamps at whole-second precision, so the query matches
+// the timestamp's whole second.
+func (a App) GetProfileAttachments(ctx context.Context, rch driver.Conn, profileID uuid.UUID, timestamp time.Time) (attachments []event.Attachment, err error) {
+	ctx = chquery.WithTeamScope(ctx, a.TeamId)
+	start := timestamp.UTC().Truncate(time.Second)
+
+	stmt := sqlf.From("events").
+		Select("attachments").
+		Where("team_id = toUUID(?)", a.TeamId).
+		Where("app_id = toUUID(?)", a.ID).
+		Where("type = ?", event.TypeProfile).
+		Where("timestamp >= ? AND timestamp < ?", start, start.Add(time.Second)).
+		Where("id = toUUID(?)", profileID).
+		Limit(1)
+	defer stmt.Close()
+
+	ctx, querySpan := tracer.Start(ctx, "profiles.attachments")
+	defer querySpan.End()
+
+	var rawAttachments string
+	err = rch.QueryRow(ctx, stmt.String(), stmt.Args()...).Scan(&rawAttachments)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrProfileNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	err = json.Unmarshal([]byte(rawAttachments), &attachments)
+	return attachments, err
 }
 
 // applyProfilePredicate adds the filter expression to a profile events query.

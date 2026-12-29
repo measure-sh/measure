@@ -27,6 +27,9 @@ import (
 // & is no hyphen twin of a build key since Caddy drops twins of allowlisted headers.
 const AttachmentFilenameMetaKey = "attachment-name"
 
+// AttachmentURLExpiry is how long a presigned attachment URL remains valid.
+const AttachmentURLExpiry = 48 * time.Hour
+
 type LocationConfig struct {
 	IsCloud                 bool
 	AWSEndpoint             string
@@ -366,7 +369,6 @@ func (a *Attachment) responseOverrides(proxied bool) (disposition, contentType s
 func (a *Attachment) PreSignURL(ctx context.Context, config PreSignConfig) (err error) {
 	proxied := !config.IsCloud && config.AttachmentOrigin == ""
 	disposition, contentType := a.responseOverrides(proxied)
-	expires := 48 * time.Hour
 
 	if config.IsCloud {
 		client, errStorage := objstore.CreateGCSClient(ctx)
@@ -380,7 +382,7 @@ func (a *Attachment) PreSignURL(ctx context.Context, config PreSignConfig) (err 
 		url, errStorage := client.Bucket(config.AttachmentsBucket).SignedURL(a.Key, &storage.SignedURLOptions{
 			Scheme:          storage.SigningSchemeV4,
 			Method:          "GET",
-			Expires:         time.Now().Add(expires),
+			Expires:         time.Now().Add(AttachmentURLExpiry),
 			QueryParameters: signedResponseParams(disposition, contentType),
 		})
 
@@ -396,7 +398,7 @@ func (a *Attachment) PreSignURL(ctx context.Context, config PreSignConfig) (err 
 	client := objstore.CreateS3Client(ctx, config.AttachmentsAccessKey, config.AttachmentsSecretAccessKey, config.AttachmentsBucketRegion, config.AWSEndpoint)
 
 	presignClient := s3.NewPresignClient(client, func(o *s3.PresignOptions) {
-		o.Expires = expires
+		o.Expires = AttachmentURLExpiry
 	})
 
 	getObjectInput := &s3.GetObjectInput{

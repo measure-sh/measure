@@ -107,6 +107,16 @@ func TestDashboardToolsOfferedToTheAgentLoop(t *testing.T) {
 	}
 }
 
+func TestProfileDownloadURLIsNotOfferedToTheAgentLoop(t *testing.T) {
+	c := &Config{}
+	c.initTools()
+	for _, tool := range c.modelTools {
+		if tool.Function.Name == "get_profile_download_url" {
+			t.Error("get_profile_download_url is only for MCP clients")
+		}
+	}
+}
+
 // The dashboard tools check their input before they read the app, so a
 // Config without dependencies is enough.
 func TestDashboardToolsRejectInvalidInput(t *testing.T) {
