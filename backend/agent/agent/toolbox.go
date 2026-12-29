@@ -372,12 +372,47 @@ func newTool[I, O any](
 // MCPTools returns all tools served by the agent service over MCP: the common
 // tools and those offered only to MCP clients.
 func MCPTools(cfg *Config) []Tool {
-	return append(commonTools(cfg), profileDownloadURLTool(cfg), askQuestionTool(cfg))
+	return append(commonTools(cfg), bugReportTool(cfg), profileDownloadURLTool(cfg), askQuestionTool(cfg))
+}
+
+// agentTools returns the tools offered to the agent's own loop, including its
+// version of get_bug_report.
+func agentTools(cfg *Config) []Tool {
+	return append(commonTools(cfg), agentBugReportTool(cfg))
+}
+
+// bugReportTool gives MCP clients bug report details and signed attachment
+// URLs.
+func bugReportTool(cfg *Config) Tool {
+	return newTool(&mcpsdk.Tool{
+		Name: "get_bug_report",
+		Description: "Get a bug report with full details, including whether a session replay is available. " +
+			"Each attachment's location is a signed download URL. dashboard_url opens the report in the dashboard.",
+		InputSchema: mcpMustInferSchema[mcpGetBugReportInput](),
+		Annotations: readOnlyTool,
+	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetBugReportInput) (*mcpsdk.CallToolResult, any, error) {
+		return cfg.mcpGetBugReport(ctx, in)
+	})
+}
+
+// agentBugReportTool gives the agent bug report details without attachment
+// URLs. The agent links to the report in the dashboard, where users can view
+// attachments.
+func agentBugReportTool(cfg *Config) Tool {
+	return newTool(&mcpsdk.Tool{
+		Name: "get_bug_report",
+		Description: "Get a bug report with full details, including whether a session replay is available. " +
+			"Attachments, such as screenshots, can't be viewed or downloaded with this tool. Use dashboard_url to open the report and view them.",
+		InputSchema: mcpMustInferSchema[mcpGetBugReportInput](),
+		Annotations: readOnlyTool,
+	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetBugReportInput) (*mcpsdk.CallToolResult, any, error) {
+		return cfg.agentGetBugReport(ctx, in)
+	})
 }
 
 // profileDownloadURLTool gives MCP clients a signed URL to download a profile
 // file. It is excluded from commonTools so it is not shared by the agent. The agent
-// links to the dashboard, where users must sign in.
+// links to the dashboard, where users can download the file.
 func profileDownloadURLTool(cfg *Config) Tool {
 	return newTool(&mcpsdk.Tool{
 		Name: "get_profile_download_url",
@@ -679,16 +714,6 @@ func commonTools(cfg *Config) []Tool {
 			Annotations: readOnlyTool,
 		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetBugReportsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
 			return cfg.mcpGetBugReportsOverTime(ctx, in)
-		}),
-
-		// get_bug_report
-		newTool(&mcpsdk.Tool{
-			Name:        "get_bug_report",
-			Description: "Get a single bug report with full details, including whether a session replay is available for its session",
-			InputSchema: mcpMustInferSchema[mcpGetBugReportInput](),
-			Annotations: readOnlyTool,
-		}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetBugReportInput) (*mcpsdk.CallToolResult, any, error) {
-			return cfg.mcpGetBugReport(ctx, in)
 		}),
 
 		// update_bug_report_status
@@ -2871,22 +2896,73 @@ func (c *Config) mcpGetBugReportsOverTime(ctx context.Context, in mcpGetBugRepor
 }
 
 func (c *Config) mcpGetBugReport(ctx context.Context, in mcpGetBugReportInput) (*mcpsdk.CallToolResult, any, error) {
+	bugReport, err := c.linkedBugReport(ctx, in)
+	if err != nil {
+		return nil, nil, err
+	}
+	return mcpJSONResult(bugReport), nil, nil
+}
+
+func (c *Config) agentGetBugReport(ctx context.Context, in mcpGetBugReportInput) (*mcpsdk.CallToolResult, any, error) {
+	bugReport, err := c.linkedBugReport(ctx, in)
+	if err != nil {
+		return nil, nil, err
+	}
+	attachments := make([]agentBugReportAttachment, len(bugReport.Attachments))
+	for i, attachment := range bugReport.Attachments {
+		attachments[i] = agentBugReportAttachment{
+			ID:   attachment.ID,
+			Name: attachment.Name,
+			Type: attachment.Type,
+			Size: attachment.Size,
+		}
+	}
+	return mcpJSONResult(agentBugReport{mcpBugReport: bugReport, Attachments: attachments}), nil, nil
+}
+
+// linkedBugReport loads a bug report and adds its dashboard URL.
+func (c *Config) linkedBugReport(ctx context.Context, in mcpGetBugReportInput) (mcpBugReport, error) {
 	deps := c.Deps
 	if in.BugReportID == "" {
-		return nil, nil, fmt.Errorf("bug_report_id is required")
+		return mcpBugReport{}, fmt.Errorf("bug_report_id is required")
 	}
 
 	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
 	if err != nil {
-		return nil, nil, err
+		return mcpBugReport{}, err
 	}
 
 	app := &measure.App{ID: &appID, TeamId: teamID}
-	bugReport, bugErr := app.GetBugReportById(ctx, deps.RchPool, presignConfig(deps), in.BugReportID)
-	if bugErr != nil {
-		return nil, nil, fmt.Errorf("failed to get bug report details: %v", bugErr)
+	detail, err := app.GetBugReportById(ctx, deps.RchPool, presignConfig(deps), in.BugReportID)
+	if err != nil {
+		return mcpBugReport{}, fmt.Errorf("failed to get bug report details: %v", err)
 	}
-	return mcpJSONResult(bugReport), nil, nil
+
+	bugReport := mcpBugReport{BugReportDetail: detail}
+	if origin := strings.TrimSuffix(deps.Config.SiteOrigin, "/"); origin != "" {
+		bugReport.DashboardURL = fmt.Sprintf("%s/%s/bug_reports/%s/%s", origin, teamID, appID, detail.EventID)
+	}
+	return bugReport, nil
+}
+
+// mcpBugReport is the bug report returned to MCP clients by get_bug_report.
+type mcpBugReport struct {
+	measure.BugReportDetail
+	DashboardURL string `json:"dashboard_url,omitempty"`
+}
+
+// agentBugReport is the bug report returned to the agent, with attachment
+// metadata instead of signed URLs.
+type agentBugReport struct {
+	mcpBugReport
+	Attachments []agentBugReportAttachment `json:"attachments"`
+}
+
+type agentBugReportAttachment struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	Type string    `json:"type"`
+	Size uint64    `json:"size"`
 }
 
 func (c *Config) mcpGetSpanNames(ctx context.Context, in mcpGetSpanNamesInput) (*mcpsdk.CallToolResult, any, error) {

@@ -5278,6 +5278,44 @@ func TestMCPGetBugReport(t *testing.T) {
 			t.Errorf("expected response to contain bug report description, got: %s", body)
 		}
 	})
+	t.Run("returns signed attachment URLs and a dashboard link", func(t *testing.T) {
+		appID, teamID, rawToken := setupToolTest(t, "brdet4@mcp.test")
+		setConfig(t, func(c *server.Config) {
+			c.SiteOrigin = "https://dashboard.test"
+			c.AWSEndpoint = "http://minio.test:9000"
+			c.AttachmentsBucket = "attachments"
+			c.AttachmentsBucketRegion = "us-east-1"
+			c.AttachmentsAccessKey = "test-access-key"
+			c.AttachmentsSecretAccessKey = "test-secret-key"
+			c.AttachmentOrigin = "https://storage.test"
+		})
+		eventID := uuid.NewString()
+		th.SeedBugReportRow(ctx, t, teamID.String(), appID.String(), testinfra.BugReportRow{
+			EventID:         eventID,
+			AttachmentsJSON: fmt.Sprintf(`[{"id":%q,"name":"screenshot.webp","type":"screenshot","key":"screenshot.webp","location":""}]`, uuid.NewString()),
+		})
+
+		resp := callMCPTool(t, rawToken, "get_bug_report", map[string]any{"app_id": appID.String(), "bug_report_id": eventID})
+		text := extractTextContent(t, resp)
+		if isToolError(resp) {
+			t.Fatalf("unexpected tool error: %s", text)
+		}
+		var bugReport struct {
+			DashboardURL string `json:"dashboard_url"`
+			Attachments  []struct {
+				Location string `json:"location"`
+			} `json:"attachments"`
+		}
+		if err := json.Unmarshal([]byte(text), &bugReport); err != nil {
+			t.Fatalf("unmarshal bug report: %v", err)
+		}
+		if want := fmt.Sprintf("https://dashboard.test/%s/bug_reports/%s/%s", teamID, appID, eventID); bugReport.DashboardURL != want {
+			t.Errorf("dashboard_url = %q, want %q", bugReport.DashboardURL, want)
+		}
+		if len(bugReport.Attachments) != 1 || !strings.Contains(bugReport.Attachments[0].Location, "X-Amz-Signature=") {
+			t.Errorf("attachments = %+v, want one with a signed URL", bugReport.Attachments)
+		}
+	})
 }
 
 func TestMCPGetBuilds(t *testing.T) {
@@ -6715,7 +6753,7 @@ func TestMCPGetProfileDownloadURL(t *testing.T) {
 		id := uuid.NewString()
 		seedEventRows(ctx, t, teamID.String(), appID.String(), 1, testinfra.EventRow{
 			Type: "profile", EventID: id, SessionID: uuid.NewString(), Timestamp: captured,
-			ProfileTrigger: "anr", ProfileFormat: "perfetto_trace", ProfileAttachmentsJSON: attachments,
+			ProfileTrigger: "anr", ProfileFormat: "perfetto_trace", AttachmentsJSON: attachments,
 		})
 		return id
 	}

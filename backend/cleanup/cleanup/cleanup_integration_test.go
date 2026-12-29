@@ -98,7 +98,7 @@ func attachmentsJSON(keys ...string) string {
 
 // eventAt returns a profile event carrying attachments at ts.
 func eventAt(ts time.Time, attachments string) testinfra.EventRow {
-	return testinfra.EventRow{Type: "profile", Timestamp: ts, ProfileAttachmentsJSON: attachments}
+	return testinfra.EventRow{Type: "profile", Timestamp: ts, AttachmentsJSON: attachments}
 }
 
 // seedObjects creates the bucket holding keys.

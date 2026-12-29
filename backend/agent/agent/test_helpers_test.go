@@ -96,6 +96,21 @@ func seedTeamUserApp(ctx context.Context, t *testing.T) (teamID, userID, appID u
 	return teamID, userID, appID
 }
 
+// setAttachmentsConfig sets the dashboard site origin and storage settings
+// required to sign attachment URLs until the test ends.
+func setAttachmentsConfig(t *testing.T, siteOrigin string) {
+	t.Helper()
+	original := *deps.Config
+	t.Cleanup(func() { *deps.Config = original })
+	deps.Config.SiteOrigin = siteOrigin
+	deps.Config.AWSEndpoint = "http://minio.test:9000"
+	deps.Config.AttachmentsBucket = "attachments"
+	deps.Config.AttachmentsBucketRegion = "us-east-1"
+	deps.Config.AttachmentsAccessKey = "test-access-key"
+	deps.Config.AttachmentsSecretAccessKey = "test-secret-key"
+	deps.Config.AttachmentOrigin = "https://storage.test"
+}
+
 // ----------------------------------------------------------------------------
 // LLM stub — one httptest server scripts a turn's successive chat calls.
 // ----------------------------------------------------------------------------
