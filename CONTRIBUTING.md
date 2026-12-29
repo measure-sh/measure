@@ -97,8 +97,8 @@ Install llama.cpp and start the model server. It downloads the model on first st
 ```sh
 llama-server -hf unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL --no-mmproj \
   --alias qwen4-35b-a3b --host 127.0.0.1 --port 8089 \
-  -c 131072 -np 1 --cache-ram 4096 --reasoning off \
-  --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 \
+  -c 131072 -np 1 -ub 2048 --cache-ram 4096 --reasoning off \
+  --temp 0.7 --top-p 0.8 --top-k 20 --min-p 0 --presence-penalty 1.5 \
   --spec-type draft-mtp --spec-draft-n-max 2
 ```
 
