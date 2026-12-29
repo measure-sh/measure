@@ -368,10 +368,25 @@ func newTool[I, O any](
 	return Tool{def: def, params: params, register: register, call: call}
 }
 
-// MCPTools returns every tool the agent service serves over MCP: the common
-// tools plus ask_question.
+// MCPTools returns all tools served by the agent service over MCP: the common
+// tools and those offered only to MCP clients.
 func MCPTools(cfg *Config) []Tool {
-	return append(commonTools(cfg), askQuestionTool(cfg))
+	return append(commonTools(cfg), profileDownloadURLTool(cfg), askQuestionTool(cfg))
+}
+
+// profileDownloadURLTool gives MCP clients a signed URL to download a profile
+// file. It is excluded from commonTools so it is not shared by the agent. The agent
+// links to the dashboard, where users must sign in.
+func profileDownloadURLTool(cfg *Config) Tool {
+	return newTool(&mcpsdk.Tool{
+		Name: "get_profile_download_url",
+		Description: "Get a download URL for a profile file, such as a Perfetto trace. Call get_profiles first, " +
+			"then provide the profile id and timestamp. The presigned URL works until expires_at.",
+		InputSchema: mcpMustInferSchema[mcpGetProfileDownloadURLInput](),
+		Annotations: readOnlyTool,
+	}, func(ctx context.Context, req *mcpsdk.CallToolRequest, in mcpGetProfileDownloadURLInput) (*mcpsdk.CallToolResult, any, error) {
+		return cfg.mcpGetProfileDownloadURL(ctx, in)
+	})
 }
 
 // askQuestionTool wraps the brain as an MCP tool. It is deliberately not in
@@ -1646,6 +1661,11 @@ type mcpGetProfilesInput struct {
 	FilterExpr string `json:"filter_expr,omitempty"`
 	Limit      int    `json:"limit,omitempty" jsonschema:"Maximum number of profiles to return (defaults to 10; maximum 30)"`
 	Offset     int    `json:"offset,omitempty" jsonschema:"Number of profiles to skip for pagination (defaults to 0)"`
+}
+type mcpGetProfileDownloadURLInput struct {
+	AppID     string `json:"app_id" jsonschema:"UUID of the app"`
+	ProfileID string `json:"profile_id" jsonschema:"ID of the profile returned by get_profiles"`
+	Timestamp string `json:"timestamp" jsonschema:"Timestamp of the profile returned by get_profiles in RFC3339 format"`
 }
 type mcpUpdateBugReportStatusInput struct {
 	AppID       string `json:"app_id" jsonschema:"UUID of the app"`
@@ -3408,9 +3428,9 @@ func profileDashboardURL(origin string, teamID, appID uuid.UUID, timestamp time.
 }
 
 // mcpProfileSummary contains the fields returned for a profile by
-// get_profiles. It omits attachments because their storage locations require
-// sign-in. The dashboard link opens the Profiles page, where users can
-// download the profile or open it in Perfetto.
+// get_profiles. It omits attachments because their stored locations cannot be
+// used to download files. The dashboard link opens the Profiles page, where
+// users can download the profile or open it in Perfetto.
 type mcpProfileSummary struct {
 	ID                 uuid.UUID `json:"id"`
 	SessionID          uuid.UUID `json:"session_id"`
@@ -3425,6 +3445,55 @@ type mcpProfileSummary struct {
 	DeviceModel        string    `json:"device_model"`
 	DeviceName         string    `json:"device_name"`
 	DashboardURL       string    `json:"dashboard_url,omitempty"`
+}
+
+func (c *Config) mcpGetProfileDownloadURL(ctx context.Context, in mcpGetProfileDownloadURLInput) (*mcpsdk.CallToolResult, any, error) {
+	appID, teamID, err := c.mcpResolveAppAccess(ctx, in.AppID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	profileID, err := uuid.Parse(in.ProfileID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("profile_id is not a valid UUID")
+	}
+	timestamp, err := time.Parse(time.RFC3339, in.Timestamp)
+	if err != nil {
+		return nil, nil, fmt.Errorf("timestamp is not a valid RFC3339 time: %v", err)
+	}
+
+	app := measure.App{ID: &appID, TeamId: teamID}
+	attachments, err := app.GetProfileAttachments(ctx, c.Deps.RchPool, profileID, timestamp)
+	if errors.Is(err, measure.ErrProfileNotFound) {
+		return nil, nil, fmt.Errorf("profile not found; use the id and timestamp returned by get_profiles")
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get profile: %v", err)
+	}
+	if len(attachments) == 0 {
+		return nil, nil, fmt.Errorf("profile has no file to download; choose another profile from get_profiles")
+	}
+
+	attachment := attachments[0]
+	expiresAt := time.Now().UTC().Add(event.AttachmentURLExpiry)
+	if err := attachment.PreSignURL(ctx, presignConfig(c.Deps)); err != nil {
+		return nil, nil, fmt.Errorf("failed to create the profile download URL: %v", err)
+	}
+
+	data, _ := json.Marshal(mcpProfileDownload{
+		DownloadURL: attachment.Location,
+		ExpiresAt:   expiresAt,
+		FileName:    attachment.Name,
+		Format:      attachment.Type,
+	})
+	return mcpTextResult(string(data)), nil, nil
+}
+
+type mcpProfileDownload struct {
+	DownloadURL string    `json:"download_url"`
+	ExpiresAt   time.Time `json:"expires_at"`
+	FileName    string    `json:"file_name"`
+	Format      string    `json:"format"`
 }
 
 // --------------------------------------------------------------------------
