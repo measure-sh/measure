@@ -198,6 +198,7 @@ const CopyAgentPrompt: React.FC<CopyAgentPromptProps> = ({
       ["app", appName],
       ["type", errorEvent.type],
       ["severity", errorEvent.severity],
+      ["name", errorEvent.exception?.name],
       ["message", errorEvent.exception?.message],
       ["state", errorEvent.app_hang?.state],
       ["duration_ms", errorEvent.app_hang?.duration],

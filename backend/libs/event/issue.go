@@ -64,6 +64,7 @@ type EventException struct {
 
 type ExceptionView struct {
 	Title       string           `json:"title"`
+	Name        string           `json:"name"`
 	Stacktrace  string           `json:"stacktrace"`
 	Message     string           `json:"message"`
 	Cause       string           `json:"cause"`
@@ -182,6 +183,11 @@ func (e *EventException) ComputeView() {
 	}
 
 	f := e.Exception.GetFramework()
+
+	if f == FrameworkApple && e.Exception.HasExceptions() && e.Exception.Exceptions[0].Message != "" {
+		e.ExceptionView.Name = e.Exception.Exceptions[0].Type
+		e.ExceptionView.Message = e.Exception.Exceptions[0].Message
+	}
 
 	var buf bytes.Buffer
 	w := &buf
