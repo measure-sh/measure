@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"backend/libs/codec"
 )
 
 // attrKeyPattern defines the regular
@@ -135,7 +137,9 @@ func (u UDAttribute) MarshalJSON() (data []byte, err error) {
 		}
 	}
 
-	return json.Marshal(attrs)
+	// Return &, <, and > unescaped so the caller's encoder can decide whether
+	// to escape them.
+	return codec.MarshalJSONUnescaped(attrs)
 }
 
 // UnmarshalJSON unmarshalls bytes resembling user defined

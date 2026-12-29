@@ -120,17 +120,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		fingerprint := "fp-empty-crash-sessions-12345"
 		th.SeedExceptionGroup(ctx, t, teamID.String(), appID.String(), fingerprint)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []any  `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 		if result.SessionsAnalyzed != 0 {
 			t.Errorf("sessions_analyzed = %d, want 0", result.SessionsAnalyzed)
@@ -148,17 +140,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		fingerprint := "fp-empty-anr-sessions-123456"
 		th.SeedAnrGroup(ctx, t, teamID.String(), appID.String(), fingerprint)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []any  `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 		if result.SessionsAnalyzed != 0 {
 			t.Errorf("sessions_analyzed = %d, want 0", result.SessionsAnalyzed)
@@ -185,17 +169,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		seedEventWithSession(ctx, t, teamID.String(), appID.String(), sessionID, now.Add(-2*time.Second))
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []any  `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 		if result.SessionsAnalyzed < 1 {
 			t.Errorf("sessions_analyzed = %d, want >= 1", result.SessionsAnalyzed)
@@ -215,17 +191,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		seedEventWithSession(ctx, t, teamID.String(), appID.String(), sessionID, now.Add(-2*time.Second))
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "anr", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []any  `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 		if result.SessionsAnalyzed < 1 {
 			t.Errorf("sessions_analyzed = %d, want >= 1", result.SessionsAnalyzed)
@@ -250,19 +218,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 			seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, false, now)
 		}
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		// Check no duplicate descriptions
@@ -295,18 +253,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		excJSON := `[{"type":"NullPointerException","message":"null ref","frames":[]}]`
 		seedIssueEventWithDataInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, true, excJSON, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -337,18 +286,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		excJSON := `[{"type":"NullPointerException","message":"null ref","frames":[]}]`
 		seedIssueEventWithSeverityInSession(ctx, t, teamID.String(), appID.String(), sessionID, fingerprint, "handled", excJSON, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -377,18 +317,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		excJSON := `[{"type":"NullPointerException","message":"null ref","frames":[]}]`
 		seedIssueEventWithSeverityInSession(ctx, t, teamID.String(), appID.String(), sessionID, fingerprint, "unhandled", excJSON, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -421,18 +352,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		anrJSON := `[{"type":"ANR","message":"Input dispatching timed out","frames":[]}]`
 		seedIssueEventWithDataInSession(ctx, t, teamID.String(), appID.String(), sessionID, "anr", fingerprint, false, anrJSON, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -471,18 +393,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 			Timestamp:      now,
 		})
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -515,18 +428,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		// No exceptions JSON, SeedIssueEventInSession leaves it empty
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -558,18 +462,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		seedScreenViewInSession(ctx, t, teamID.String(), appID.String(), sessionID, "ProfileScreen", now.Add(-2*time.Second))
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "anr", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeANR, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -605,18 +500,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 			})
 		}
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeError, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeError, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 		descriptions := make([]string, len(result.Steps))
 		for i, step := range result.Steps {
@@ -664,18 +550,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		seedScreenViewInSession(ctx, t, teamID.String(), appID.String(), sessionID, "CheckoutScreen", now.Add(-2*time.Second))
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			Steps []struct {
-				Description string `json:"description"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		found := false
@@ -707,16 +584,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		sessionID := uuid.New().String()
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 		if result.SessionsAnalyzed != 0 {
 			t.Errorf("sessions_analyzed = %d, want 0 (1-event session should be excluded)", result.SessionsAnalyzed)
@@ -747,20 +617,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		seedScreenViewInSession(ctx, t, teamID.String(), appID.String(), rareSessionID, "RareScreen", now.Add(-2*time.Second))
 		seedIssueEventInSession(ctx, t, teamID.String(), appID.String(), rareSessionID, "exception", fingerprint, false, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []struct {
-				Description   string  `json:"description"`
-				ConfidencePct float64 `json:"confidence_pct"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		for _, s := range result.Steps {
@@ -796,21 +655,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 		seedScreenViewInSession(ctx, t, teamID.String(), appID.String(), sessionID, "DetailScreen", now.Add(-2*time.Second))
 		seedIssueEventWithDataInSession(ctx, t, teamID.String(), appID.String(), sessionID, "exception", fingerprint, false, excJSON, now)
 
-		data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+		result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
-		}
-
-		var result struct {
-			SessionsAnalyzed uint64 `json:"sessions_analyzed"`
-			Steps            []struct {
-				Description   string  `json:"description"`
-				ThreadName    string  `json:"thread_name"`
-				ConfidencePct float64 `json:"confidence_pct"`
-			} `json:"steps"`
-		}
-		if err := json.Unmarshal(data, &result); err != nil {
-			t.Fatalf("unmarshal: %v", err)
 		}
 
 		if result.SessionsAnalyzed != 1 {
@@ -881,18 +728,9 @@ func TestGetIssueGroupCommonPath(t *testing.T) {
 					Timestamp:      now,
 				})
 
-				data, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
+				result, err := GetIssueGroupCommonPath(ctx, deps.RchPool, false, teamID, appID, group.GroupTypeCrash, fingerprint)
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
-				}
-
-				var result struct {
-					Steps []struct {
-						Description string `json:"description"`
-					} `json:"steps"`
-				}
-				if err := json.Unmarshal(data, &result); err != nil {
-					t.Fatalf("unmarshal: %v", err)
 				}
 				if len(result.Steps) == 0 {
 					t.Fatal("want steps, got none")

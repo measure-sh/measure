@@ -17,6 +17,7 @@ import (
 
 	"backend/libs/ambient"
 	"backend/libs/chquery"
+	"backend/libs/codec"
 	"backend/libs/dynamicquery"
 	"backend/libs/event"
 	"backend/libs/filter"
@@ -358,7 +359,7 @@ func newTool[I, O any](
 				return strings.Join(parts, "\n"), nil
 			}
 		}
-		data, err := json.Marshal(out)
+		data, err := codec.MarshalJSONUnescaped(out)
 		if err != nil {
 			return "", fmt.Errorf("failed to encode result: %v", err)
 		}
@@ -416,7 +417,7 @@ func askQuestionTool(cfg *Config) Tool {
 		if err != nil {
 			return nil, nil, err
 		}
-		return nil, out, nil
+		return mcpJSONResult(out), out, nil
 	})
 }
 
@@ -1949,6 +1950,12 @@ func mcpTextResult(text string) *mcpsdk.CallToolResult {
 	}
 }
 
+// mcpJSONResult keeps URLs readable in text sent to the model.
+func mcpJSONResult(v any) *mcpsdk.CallToolResult {
+	data, _ := codec.MarshalJSONUnescaped(v)
+	return mcpTextResult(string(data))
+}
+
 // mcpListLimit caps the number of rows a list tool returns, keeping each
 // result small enough for the model to read.
 func mcpListLimit(limit int) int {
@@ -2204,8 +2211,7 @@ func (c *Config) mcpListApps(ctx context.Context, _ mcpListAppsInput) (*mcpsdk.C
 	if apps == nil {
 		apps = []appRow{}
 	}
-	data, _ := json.Marshal(apps)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(apps), nil, nil
 }
 
 func (c *Config) mcpGetFilterKeys(ctx context.Context, in mcpGetFilterKeysInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2230,8 +2236,7 @@ func (c *Config) mcpGetFilterKeys(ctx context.Context, in mcpGetFilterKeysInput)
 		"key_groups":            filter.ListKeyGroups(keys),
 		"custom_keys_truncated": customKeysTruncated,
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetFilterValues(ctx context.Context, in mcpGetFilterValuesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2281,8 +2286,7 @@ func (c *Config) mcpGetFilterValues(ctx context.Context, in mcpGetFilterValuesIn
 		"values":    valueList.Values,
 		"truncated": valueList.Truncated,
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetMetrics(ctx context.Context, in mcpGetMetricsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2357,8 +2361,7 @@ func (c *Config) mcpGetMetrics(ctx context.Context, in mcpGetMetricsInput) (*mcp
 		result["sizes"] = sizes
 	}
 
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 // metricResult leaves out a value with no data behind it, which is a
@@ -2414,8 +2417,7 @@ func (c *Config) mcpGetAppHealthOverTime(ctx context.Context, in mcpGetAppHealth
 		"app_hangs": build(appHangs),
 	}
 
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetErrors(ctx context.Context, in mcpGetErrorsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2445,9 +2447,7 @@ func (c *Config) mcpGetErrors(ctx context.Context, in mcpGetErrorsInput) (*mcpsd
 			return nil, nil, fmt.Errorf("failed to get error group trends: %v", err)
 		}
 	}
-	data, _ := json.Marshal(groups)
-
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(groups), nil, nil
 }
 
 func (c *Config) mcpGetError(ctx context.Context, in mcpGetErrorInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2476,9 +2476,7 @@ func (c *Config) mcpGetError(ctx context.Context, in mcpGetErrorInput) (*mcpsdk.
 	if evErr != nil {
 		return nil, nil, fmt.Errorf("failed to get error details: %v", evErr)
 	}
-	data, _ := json.Marshal(events)
-
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(events), nil, nil
 }
 
 func (c *Config) mcpGetErrorsOverTime(ctx context.Context, in mcpGetErrorsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2500,9 +2498,7 @@ func (c *Config) mcpGetErrorsOverTime(ctx context.Context, in mcpGetErrorsOverTi
 	if plotErr != nil {
 		return nil, nil, fmt.Errorf("failed to get error overview plot: %v", plotErr)
 	}
-	data, _ := json.Marshal(instances)
-
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(instances), nil, nil
 }
 
 func (c *Config) mcpGetErrorOverTime(ctx context.Context, in mcpGetErrorOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2527,9 +2523,7 @@ func (c *Config) mcpGetErrorOverTime(ctx context.Context, in mcpGetErrorOverTime
 	if plotErr != nil {
 		return nil, nil, fmt.Errorf("failed to get error detail plot: %v", plotErr)
 	}
-	data, _ := json.Marshal(instances)
-
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(instances), nil, nil
 }
 
 func (c *Config) mcpGetErrorDistribution(ctx context.Context, in mcpGetErrorDistributionInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2554,18 +2548,14 @@ func (c *Config) mcpGetErrorDistribution(ctx context.Context, in mcpGetErrorDist
 		if distErr != nil {
 			return nil, nil, fmt.Errorf("failed to get error distribution: %v", distErr)
 		}
-		data, _ := json.Marshal(distribution)
-
-		return mcpTextResult(string(data)), nil, nil
+		return mcpJSONResult(distribution), nil, nil
 	}
 
 	distribution, distErr := app.GetErrorGroupAttributesDistribution(distCtx, deps.RchPool, in.ErrorGroupID, flt)
 	if distErr != nil {
 		return nil, nil, fmt.Errorf("failed to get error distribution: %v", distErr)
 	}
-	data, _ := json.Marshal(distribution)
-
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(distribution), nil, nil
 }
 
 func (c *Config) mcpGetSessions(ctx context.Context, in mcpGetSessionsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2591,8 +2581,7 @@ func (c *Config) mcpGetSessions(ctx context.Context, in mcpGetSessionsInput) (*m
 	if sessErr != nil {
 		return nil, nil, fmt.Errorf("failed to get session timelines: %v", sessErr)
 	}
-	data, _ := json.Marshal(sessions)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(sessions), nil, nil
 }
 
 func (c *Config) mcpGetSessionsOverTime(ctx context.Context, in mcpGetSessionsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2614,8 +2603,7 @@ func (c *Config) mcpGetSessionsOverTime(ctx context.Context, in mcpGetSessionsOv
 	if plotErr != nil {
 		return nil, nil, fmt.Errorf("failed to get session timelines plot: %v", plotErr)
 	}
-	data, _ := json.Marshal(instances)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(instances), nil, nil
 }
 
 func (c *Config) mcpGetSession(ctx context.Context, in mcpGetSessionInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2638,8 +2626,7 @@ func (c *Config) mcpGetSession(ctx context.Context, in mcpGetSessionInput) (*mcp
 	if sessErr != nil {
 		return nil, nil, fmt.Errorf("failed to get session details: %v", sessErr)
 	}
-	data, _ := json.Marshal(session)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(session), nil, nil
 }
 
 func (c *Config) mcpGetMemoryUsageOverTime(ctx context.Context, in mcpGetMemoryUsageOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2663,8 +2650,7 @@ func (c *Config) mcpGetMemoryUsageOverTime(ctx context.Context, in mcpGetMemoryU
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to fetch memory usage over time: %w", err)
 	}
-	data, _ := json.Marshal(points)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(points), nil, nil
 }
 
 func (c *Config) mcpGetMemoryUsageByDeviceTier(ctx context.Context, in mcpGetMemoryUsageByDeviceTierInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2681,8 +2667,7 @@ func (c *Config) mcpGetMemoryUsageByDeviceTier(ctx context.Context, in mcpGetMem
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to fetch memory usage by device tier: %w", err)
 	}
-	data, _ := json.Marshal(breakdown)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(breakdown), nil, nil
 }
 
 func (c *Config) mcpGetHighMemorySessions(ctx context.Context, in mcpGetHighMemorySessionsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2716,8 +2701,7 @@ func (c *Config) mcpGetHighMemorySessions(ctx context.Context, in mcpGetHighMemo
 			"previous": previous,
 		},
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetDeviceSessionsOverTime(ctx context.Context, in mcpGetDeviceSessionsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2736,8 +2720,7 @@ func (c *Config) mcpGetDeviceSessionsOverTime(ctx context.Context, in mcpGetDevi
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to fetch device sessions over time: %w", err)
 	}
-	data, _ := json.Marshal(points)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(points), nil, nil
 }
 
 // mcpPrepareDevicesPage reads inputs shared by device list tools. An empty
@@ -2772,14 +2755,13 @@ func mcpDevicesPageResult[Row any](rows []Row, next, previous bool, err error, w
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to fetch devices by %s: %w", what, err)
 	}
-	data, _ := json.Marshal(map[string]any{
+	return mcpJSONResult(map[string]any{
 		"results": rows,
 		"meta": map[string]bool{
 			"next":     next,
 			"previous": previous,
 		},
-	})
-	return mcpTextResult(string(data)), nil, nil
+	}), nil, nil
 }
 
 func (c *Config) mcpGetDevicesBySessions(ctx context.Context, in mcpGetDevicesBySessionsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2863,8 +2845,7 @@ func (c *Config) mcpGetBugReports(ctx context.Context, in mcpGetBugReportsInput)
 	if bugErr != nil {
 		return nil, nil, fmt.Errorf("failed to get bug reports: %v", bugErr)
 	}
-	data, _ := json.Marshal(bugReports)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(bugReports), nil, nil
 }
 
 func (c *Config) mcpGetBugReportsOverTime(ctx context.Context, in mcpGetBugReportsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2886,8 +2867,7 @@ func (c *Config) mcpGetBugReportsOverTime(ctx context.Context, in mcpGetBugRepor
 	if plotErr != nil {
 		return nil, nil, fmt.Errorf("failed to get bug reports plot: %v", plotErr)
 	}
-	data, _ := json.Marshal(instances)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(instances), nil, nil
 }
 
 func (c *Config) mcpGetBugReport(ctx context.Context, in mcpGetBugReportInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2906,8 +2886,7 @@ func (c *Config) mcpGetBugReport(ctx context.Context, in mcpGetBugReportInput) (
 	if bugErr != nil {
 		return nil, nil, fmt.Errorf("failed to get bug report details: %v", bugErr)
 	}
-	data, _ := json.Marshal(bugReport)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(bugReport), nil, nil
 }
 
 func (c *Config) mcpGetSpanNames(ctx context.Context, in mcpGetSpanNamesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2930,8 +2909,7 @@ func (c *Config) mcpGetSpanNames(ctx context.Context, in mcpGetSpanNamesInput) (
 	if spanErr != nil {
 		return nil, nil, fmt.Errorf("failed to get span names: %v", spanErr)
 	}
-	data, _ := json.Marshal(names)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(names), nil, nil
 }
 
 func (c *Config) mcpGetSpanInstances(ctx context.Context, in mcpGetSpanInstancesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2961,8 +2939,7 @@ func (c *Config) mcpGetSpanInstances(ctx context.Context, in mcpGetSpanInstances
 	if spanErr != nil {
 		return nil, nil, fmt.Errorf("failed to get span instances: %v", spanErr)
 	}
-	data, _ := json.Marshal(spans)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(spans), nil, nil
 }
 
 func (c *Config) mcpGetSpanMetricsOverTime(ctx context.Context, in mcpGetSpanMetricsOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -2987,8 +2964,7 @@ func (c *Config) mcpGetSpanMetricsOverTime(ctx context.Context, in mcpGetSpanMet
 	if plotErr != nil {
 		return nil, nil, fmt.Errorf("failed to get span metrics plot: %v", plotErr)
 	}
-	data, _ := json.Marshal(instances)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(instances), nil, nil
 }
 
 func (c *Config) mcpGetTrace(ctx context.Context, in mcpGetTraceInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3007,8 +2983,7 @@ func (c *Config) mcpGetTrace(ctx context.Context, in mcpGetTraceInput) (*mcpsdk.
 	if traceErr != nil {
 		return nil, nil, fmt.Errorf("failed to get trace details: %v", traceErr)
 	}
-	data, _ := json.Marshal(trace)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(trace), nil, nil
 }
 
 func (c *Config) mcpGetAlerts(ctx context.Context, in mcpGetAlertsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3032,8 +3007,7 @@ func (c *Config) mcpGetAlerts(ctx context.Context, in mcpGetAlertsInput) (*mcpsd
 	if alertErr != nil {
 		return nil, nil, fmt.Errorf("failed to get alerts: %v", alertErr)
 	}
-	data, _ := json.Marshal(alerts)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(alerts), nil, nil
 }
 
 // get_journey gives this number of nodes, and this number of links when
@@ -3089,8 +3063,7 @@ func (c *Config) mcpGetJourney(ctx context.Context, in mcpGetJourneyInput) (*mcp
 		journey = journey.WithNodes(in.NodeIDs, maxLinks)
 	}
 
-	data, _ := json.Marshal(journey)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(journey), nil, nil
 }
 
 func (c *Config) mcpGetJourneyNodes(ctx context.Context, in mcpGetJourneyNodesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3113,8 +3086,7 @@ func (c *Config) mcpGetJourneyNodes(ctx context.Context, in mcpGetJourneyNodesIn
 		return nodes[i].Users > nodes[j].Users
 	})
 
-	data, _ := json.Marshal(map[string]any{"nodes": nodes})
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(map[string]any{"nodes": nodes}), nil, nil
 }
 
 func (c *Config) mcpGetJourneyPathUsers(ctx context.Context, in mcpGetJourneyPathUsersInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3132,8 +3104,7 @@ func (c *Config) mcpGetJourneyPathUsers(ctx context.Context, in mcpGetJourneyPat
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get journey path users: %v", err)
 	}
-	data, _ := json.Marshal(pathUsers)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(pathUsers), nil, nil
 }
 
 func (c *Config) mcpPrepareJourneySelection(ctx context.Context, rawAppID, nodeID string, path []string, from, to, filterExpr string, samplePercent float64, limit, offset int) (*filter.Filter, measure.JourneySelection, error) {
@@ -3171,11 +3142,10 @@ func mcpSetSamplePercent(flt *filter.Filter, percent float64) error {
 }
 
 func mcpJourneyListResult(key string, list any, samplePercent *float64) *mcpsdk.CallToolResult {
-	data, _ := json.Marshal(map[string]any{
+	return mcpJSONResult(map[string]any{
 		key:              list,
 		"sample_percent": samplePercent,
 	})
-	return mcpTextResult(string(data))
 }
 
 func (c *Config) mcpGetJourneyErrors(ctx context.Context, in mcpGetJourneyErrorsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3245,12 +3215,12 @@ func (c *Config) mcpGetErrorCommonPath(ctx context.Context, in mcpGetErrorCommon
 		return nil, nil, err
 	}
 
-	data, pathErr := measure.GetIssueGroupCommonPath(ctx, deps.RchPool, gin.Mode() == gin.ReleaseMode, teamID, appID, group.GroupTypeError, in.ErrorGroupID)
+	commonPath, pathErr := measure.GetIssueGroupCommonPath(ctx, deps.RchPool, gin.Mode() == gin.ReleaseMode, teamID, appID, group.GroupTypeError, in.ErrorGroupID)
 	if pathErr != nil {
 		return nil, nil, fmt.Errorf("failed to get error common path: %v", pathErr)
 	}
 
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(commonPath), nil, nil
 }
 
 func (c *Config) mcpUpdateBugReportStatus(ctx context.Context, in mcpUpdateBugReportStatusInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3321,8 +3291,7 @@ func (c *Config) mcpGetBuilds(ctx context.Context, in mcpGetBuildsInput) (*mcpsd
 			summaries[i].Files[j] = mcpBuildFile{ID: file.ID, MappingType: file.MappingType, FileSize: file.FileSize, LastUpdated: file.LastUpdated}
 		}
 	}
-	data, _ := json.Marshal(summaries)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(summaries), nil, nil
 }
 
 // buildDashboardURL links to the app's Builds page, filtered to this build
@@ -3408,8 +3377,7 @@ func (c *Config) mcpGetProfiles(ctx context.Context, in mcpGetProfilesInput) (*m
 			summaries[i].DashboardURL = profileDashboardURL(origin, teamID, appID, profile.Timestamp)
 		}
 	}
-	data, _ := json.Marshal(summaries)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(summaries), nil, nil
 }
 
 // profileDashboardURL links to the app's Profiles page with a time range
@@ -3480,13 +3448,12 @@ func (c *Config) mcpGetProfileDownloadURL(ctx context.Context, in mcpGetProfileD
 		return nil, nil, fmt.Errorf("failed to create the profile download URL: %v", err)
 	}
 
-	data, _ := json.Marshal(mcpProfileDownload{
+	return mcpJSONResult(mcpProfileDownload{
 		DownloadURL: attachment.Location,
 		ExpiresAt:   expiresAt,
 		FileName:    attachment.Name,
 		Format:      attachment.Type,
-	})
-	return mcpTextResult(string(data)), nil, nil
+	}), nil, nil
 }
 
 type mcpProfileDownload struct {
@@ -3519,8 +3486,7 @@ func (c *Config) mcpGetNetworkTrends(ctx context.Context, in mcpGetNetworkTrends
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get network trends: %v", err)
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetAppStatusCodesOverTime(ctx context.Context, in mcpGetAppHttpStatusCodesOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3546,8 +3512,7 @@ func (c *Config) mcpGetAppStatusCodesOverTime(ctx context.Context, in mcpGetAppH
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get network status overview over time: %v", err)
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetNetworkLatencyOverTime(ctx context.Context, in mcpGetNetworkLatencyOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3573,8 +3538,7 @@ func (c *Config) mcpGetNetworkLatencyOverTime(ctx context.Context, in mcpGetNetw
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get network latency over time: %v", err)
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetHttpEndpointStatusCodesOverTime(ctx context.Context, in mcpGetHttpEndpointStatusCodesOverTimeInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3603,8 +3567,7 @@ func (c *Config) mcpGetHttpEndpointStatusCodesOverTime(ctx context.Context, in m
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get network endpoint status codes over time: %v", err)
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func (c *Config) mcpGetNetworkTimeline(ctx context.Context, in mcpGetNetworkTimelineInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3618,8 +3581,7 @@ func (c *Config) mcpGetNetworkTimeline(ctx context.Context, in mcpGetNetworkTime
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get network request timeline: %v", err)
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 // --------------------------------------------------------------------------
@@ -3644,13 +3606,12 @@ func (c *Config) mcpLoadFunnel(ctx context.Context, appID uuid.UUID, rawFunnelID
 // mcpFunnelStepResult names the two steps a step tool covered next to its
 // list, so a caller that passed the wrong step can tell from the result.
 func mcpFunnelStepResult(funnel measure.Funnel, stepRange measure.FunnelStepRange, key string, list any, samplePercent *float64) *mcpsdk.CallToolResult {
-	data, _ := json.Marshal(map[string]any{
+	return mcpJSONResult(map[string]any{
 		"from_step":      funnel.Steps[stepRange.From].EventName,
 		"to_step":        funnel.Steps[stepRange.To].EventName,
 		key:              list,
 		"sample_percent": samplePercent,
 	})
-	return mcpTextResult(string(data))
 }
 
 func (c *Config) mcpPrepareFunnelStep(ctx context.Context, rawAppID, rawFunnelID string, step *int, from, to, filterExpr string, samplePercent float64, limit, offset int) (measure.Funnel, *filter.Filter, measure.FunnelStepRange, error) {
@@ -3708,8 +3669,7 @@ func (c *Config) mcpGetFunnels(ctx context.Context, in mcpGetFunnelsInput) (*mcp
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get funnels: %v", err)
 	}
-	data, _ := json.Marshal(funnels)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnels), nil, nil
 }
 
 func (c *Config) mcpGetPinnedFunnels(ctx context.Context, in mcpGetPinnedFunnelsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3721,8 +3681,7 @@ func (c *Config) mcpGetPinnedFunnels(ctx context.Context, in mcpGetPinnedFunnels
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get pinned funnels: %v", err)
 	}
-	data, _ := json.Marshal(funnels)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnels), nil, nil
 }
 
 func (c *Config) mcpGetFunnel(ctx context.Context, in mcpGetFunnelInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3734,8 +3693,7 @@ func (c *Config) mcpGetFunnel(ctx context.Context, in mcpGetFunnelInput) (*mcpsd
 	if err != nil {
 		return nil, nil, err
 	}
-	data, _ := json.Marshal(funnel)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnel), nil, nil
 }
 
 func (c *Config) mcpGetFunnelEventNames(ctx context.Context, in mcpGetFunnelEventNamesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3747,11 +3705,10 @@ func (c *Config) mcpGetFunnelEventNames(ctx context.Context, in mcpGetFunnelEven
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get funnel event names: %v", err)
 	}
-	data, _ := json.Marshal(map[string]any{
+	return mcpJSONResult(map[string]any{
 		"event_names": names,
 		"truncated":   truncated,
-	})
-	return mcpTextResult(string(data)), nil, nil
+	}), nil, nil
 }
 
 func (c *Config) mcpGetFunnelConversion(ctx context.Context, in mcpGetFunnelConversionInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3767,8 +3724,7 @@ func (c *Config) mcpGetFunnelConversion(ctx context.Context, in mcpGetFunnelConv
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get funnel conversion: %v", err)
 	}
-	data, _ := json.Marshal(conversion)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(conversion), nil, nil
 }
 
 func (c *Config) mcpGetFunnelTrend(ctx context.Context, in mcpGetFunnelTrendInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3796,8 +3752,7 @@ func (c *Config) mcpGetFunnelTrend(ctx context.Context, in mcpGetFunnelTrendInpu
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get funnel trend: %v", err)
 	}
-	data, _ := json.Marshal(trend)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(trend), nil, nil
 }
 
 func (c *Config) mcpGetFunnelCadence(ctx context.Context, in mcpGetFunnelCadenceInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3824,8 +3779,7 @@ func (c *Config) mcpGetFunnelCadence(ctx context.Context, in mcpGetFunnelCadence
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to get funnel cadence: %v", err)
 	}
-	data, _ := json.Marshal(cadence)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(cadence), nil, nil
 }
 
 func (c *Config) mcpGetFunnelStepErrors(ctx context.Context, in mcpGetFunnelStepErrorsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3910,8 +3864,7 @@ func (c *Config) mcpCreateFunnel(ctx context.Context, in mcpCreateFunnelInput) (
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to create funnel: %v", err)
 	}
-	data, _ := json.Marshal(funnel)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnel), nil, nil
 }
 
 func (c *Config) mcpUpdateFunnel(ctx context.Context, in mcpUpdateFunnelInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3952,8 +3905,7 @@ func (c *Config) mcpUpdateFunnel(ctx context.Context, in mcpUpdateFunnelInput) (
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to update funnel: %v", err)
 	}
-	data, _ := json.Marshal(funnel)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnel), nil, nil
 }
 
 func (c *Config) mcpDeleteFunnel(ctx context.Context, in mcpDeleteFunnelInput) (*mcpsdk.CallToolResult, any, error) {
@@ -3996,8 +3948,7 @@ func (c *Config) mcpSetFunnelPinned(ctx context.Context, in mcpSetFunnelPinnedIn
 	case err != nil:
 		return nil, nil, fmt.Errorf("failed to change funnel pin: %v", err)
 	}
-	data, _ := json.Marshal(funnel)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnel), nil, nil
 }
 
 func (c *Config) mcpReorderPinnedFunnels(ctx context.Context, in mcpReorderPinnedFunnelsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4023,8 +3974,7 @@ func (c *Config) mcpReorderPinnedFunnels(ctx context.Context, in mcpReorderPinne
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to reorder pinned funnels: %v", err)
 	}
-	data, _ := json.Marshal(funnels)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(funnels), nil, nil
 }
 
 // --------------------------------------------------------------------------
@@ -4092,8 +4042,7 @@ func (c *Config) mcpRunDashboardTile(ctx context.Context, teamID, appID uuid.UUI
 	if err != nil {
 		return nil, nil, mcpDashboardError("run the tile query", err)
 	}
-	data, _ := json.Marshal(result)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(result), nil, nil
 }
 
 func mcpDashboardCollections(names []string) ([]*measure.DashboardCollection, error) {
@@ -4126,8 +4075,7 @@ func (c *Config) mcpGetDashboards(ctx context.Context, in mcpGetDashboardsInput)
 	if err != nil {
 		return nil, nil, mcpDashboardError("get dashboards", err)
 	}
-	data, _ := json.Marshal(mcpDashboardInfos(dashboards))
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(mcpDashboardInfos(dashboards)), nil, nil
 }
 
 func (c *Config) mcpGetPinnedDashboards(ctx context.Context, in mcpGetPinnedDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4139,8 +4087,7 @@ func (c *Config) mcpGetPinnedDashboards(ctx context.Context, in mcpGetPinnedDash
 	if err != nil {
 		return nil, nil, mcpDashboardError("get pinned dashboards", err)
 	}
-	data, _ := json.Marshal(mcpDashboardInfos(dashboards))
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(mcpDashboardInfos(dashboards)), nil, nil
 }
 
 func (c *Config) mcpGetDashboard(ctx context.Context, in mcpGetDashboardInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4156,16 +4103,14 @@ func (c *Config) mcpGetDashboard(ctx context.Context, in mcpGetDashboardInput) (
 	if err != nil {
 		return nil, nil, mcpDashboardError("get dashboard", err)
 	}
-	data, _ := json.Marshal(dashboard)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(dashboard), nil, nil
 }
 
 func (c *Config) mcpGetDashboardCollections(ctx context.Context, in mcpGetDashboardCollectionsInput) (*mcpsdk.CallToolResult, any, error) {
 	if _, _, err := c.mcpResolveAppAccess(ctx, in.AppID); err != nil {
 		return nil, nil, err
 	}
-	data, _ := json.Marshal(measure.ListDashboardCollections())
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(measure.ListDashboardCollections()), nil, nil
 }
 
 func (c *Config) mcpGetDashboardFields(ctx context.Context, in mcpGetDashboardFieldsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4181,13 +4126,12 @@ func (c *Config) mcpGetDashboardFields(ctx context.Context, in mcpGetDashboardFi
 	if err != nil {
 		return nil, nil, mcpDashboardError("get dashboard fields", err)
 	}
-	data, _ := json.Marshal(map[string]any{
+	return mcpJSONResult(map[string]any{
 		"fields":                  fields,
 		"field_groups":            measure.DashboardTileFieldGroups(fields),
 		"custom_fields_truncated": truncated,
 		"name_errors":             measure.DashboardPrefixNameErrors(collections, in.Names),
-	})
-	return mcpTextResult(string(data)), nil, nil
+	}), nil, nil
 }
 
 func (c *Config) mcpGetDashboardFieldValues(ctx context.Context, in mcpGetDashboardFieldValuesInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4213,11 +4157,10 @@ func (c *Config) mcpGetDashboardFieldValues(ctx context.Context, in mcpGetDashbo
 	if err != nil {
 		return nil, nil, mcpDashboardError("get dashboard field values", err)
 	}
-	data, _ := json.Marshal(map[string]any{
+	return mcpJSONResult(map[string]any{
 		"values":    valueList.Values,
 		"truncated": valueList.Truncated,
-	})
-	return mcpTextResult(string(data)), nil, nil
+	}), nil, nil
 }
 
 func (c *Config) mcpGetDashboardTileData(ctx context.Context, in mcpGetDashboardTileDataInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4270,8 +4213,7 @@ func (c *Config) mcpCreateDashboard(ctx context.Context, in mcpCreateDashboardIn
 	if err != nil {
 		return nil, nil, mcpDashboardError("create dashboard", err)
 	}
-	data, _ := json.Marshal(dashboard)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(dashboard), nil, nil
 }
 
 func (c *Config) mcpUpdateDashboard(ctx context.Context, in mcpUpdateDashboardInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4306,8 +4248,7 @@ func (c *Config) mcpUpdateDashboard(ctx context.Context, in mcpUpdateDashboardIn
 	if err != nil {
 		return nil, nil, mcpDashboardError("update dashboard", err)
 	}
-	data, _ := json.Marshal(dashboard)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(dashboard), nil, nil
 }
 
 func (c *Config) mcpDeleteDashboard(ctx context.Context, in mcpDeleteDashboardInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4344,8 +4285,7 @@ func (c *Config) mcpSetDashboardPinned(ctx context.Context, in mcpSetDashboardPi
 	if err != nil {
 		return nil, nil, mcpDashboardError("change dashboard pin", err)
 	}
-	data, _ := json.Marshal(dashboard)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(dashboard), nil, nil
 }
 
 func (c *Config) mcpReorderPinnedDashboards(ctx context.Context, in mcpReorderPinnedDashboardsInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4371,8 +4311,7 @@ func (c *Config) mcpReorderPinnedDashboards(ctx context.Context, in mcpReorderPi
 	if err != nil {
 		return nil, nil, mcpDashboardError("reorder pinned dashboards", err)
 	}
-	data, _ := json.Marshal(mcpDashboardInfos(dashboards))
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(mcpDashboardInfos(dashboards)), nil, nil
 }
 
 func (c *Config) mcpCreateDashboardTile(ctx context.Context, in mcpCreateDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4406,8 +4345,7 @@ func (c *Config) mcpCreateDashboardTile(ctx context.Context, in mcpCreateDashboa
 	if err != nil {
 		return nil, nil, mcpDashboardError("create tile", err)
 	}
-	data, _ := json.Marshal(created)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(created), nil, nil
 }
 
 func (c *Config) mcpUpdateDashboardTile(ctx context.Context, in mcpUpdateDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4458,8 +4396,7 @@ func (c *Config) mcpUpdateDashboardTile(ctx context.Context, in mcpUpdateDashboa
 	if err != nil {
 		return nil, nil, mcpDashboardError("update tile", err)
 	}
-	data, _ := json.Marshal(tile)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(tile), nil, nil
 }
 
 func (c *Config) mcpDeleteDashboardTile(ctx context.Context, in mcpDeleteDashboardTileInput) (*mcpsdk.CallToolResult, any, error) {
@@ -4514,8 +4451,7 @@ func (c *Config) mcpSetDashboardLayout(ctx context.Context, in mcpSetDashboardLa
 	if err != nil {
 		return nil, nil, mcpDashboardError("save dashboard layout", err)
 	}
-	data, _ := json.Marshal(dashboard)
-	return mcpTextResult(string(data)), nil, nil
+	return mcpJSONResult(dashboard), nil, nil
 }
 
 // presignConfig builds the storage config event.PreSignURL needs from the

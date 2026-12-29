@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -191,6 +192,27 @@ func TestAskQuestionEndToEnd(t *testing.T) {
 		if loaded[0].msg.Role != "user" || !strings.Contains(loaded[0].msg.Content, "The caller asked about these apps") {
 			t.Errorf("the question should carry the focus note, got role %q content %q", loaded[0].msg.Role, loaded[0].msg.Content)
 		}
+	}
+}
+
+// Keep links readable in ask_question text so models can use their URLs.
+func TestAskQuestionTextKeepsLinksReadable(t *testing.T) {
+	ctx := context.Background()
+	defer cleanupAll(ctx, t)
+	_, userID, appID := seedTeamUserApp(ctx, t)
+
+	c, _ := newTestAgent(t,
+		`{"choices":[{"message":{"role":"assistant","content":"See the [dashboard](https://example.com/builds?a=1&sd=2)."}}],"usage":{"prompt_tokens":20,"completion_tokens":5}}`,
+	)
+	ctx = WithUserID(ctx, userID.String())
+
+	args := fmt.Sprintf(`{"app_ids":[%q],"question":"where can I download the mapping file?"}`, appID)
+	text, err := askQuestionTool(c).call(ctx, json.RawMessage(args))
+	if err != nil {
+		t.Fatalf("ask_question: %v", err)
+	}
+	if want := "https://example.com/builds?a=1&sd=2"; !strings.Contains(text, want) {
+		t.Errorf("text = %s, want it to contain %s", text, want)
 	}
 }
 
