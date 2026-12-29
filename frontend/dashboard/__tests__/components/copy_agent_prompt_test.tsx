@@ -593,6 +593,15 @@ describe("CopyAgentPrompt", () => {
       );
     });
 
+    it("includes the name of an NSException", () => {
+      const event = mockCrashEvent();
+      const copied = copiedTextFor({
+        ...event,
+        exception: { ...event.exception, name: "NSRangeException" },
+      });
+      expect(copied).toContain("- name: NSRangeException");
+    });
+
     it("includes session and event identifiers", () => {
       const copied = copiedTextFor(mockCrashEvent());
       expect(copied).toContain("- session_id: session-abc");

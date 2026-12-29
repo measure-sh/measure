@@ -376,6 +376,7 @@ const emptyErrorGroupDetailsItem = {
     memory_error: null,
   } as {
     title: string;
+    name?: string;
     stacktrace: string;
     message: string;
     cause: string;

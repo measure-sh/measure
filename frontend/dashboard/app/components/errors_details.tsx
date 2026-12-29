@@ -344,6 +344,12 @@ export const ErrorsDetailsView: React.FC<ErrorsDetailsViewProps> = ({
 
   const extraAttributeRows: Array<[string, unknown]> = [];
   if (firstResult) {
+    if (firstResult.exception?.name) {
+      extraAttributeRows.push(["name", firstResult.exception.name]);
+      if (firstResult.exception.message) {
+        extraAttributeRows.push(["message", firstResult.exception.message]);
+      }
+    }
     // A memory error shows its cause in its own section.
     if (firstResult.exception?.cause && !firstResult.exception.memory_error) {
       extraAttributeRows.push(["cause", firstResult.exception.cause]);

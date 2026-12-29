@@ -757,6 +757,41 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.getByText(/premium/)).toBeInTheDocument();
   });
 
+  it("renders name and message rows for an NSException", async () => {
+    await renderPageWithEvent({
+      exception: {
+        title: "SIGABRT@ViewController.swift",
+        name: "NSRangeException",
+        stacktrace: "Thread 0 Crashed:",
+        message: "index 1 beyond bounds for empty array",
+        cause: "",
+        memory_error: null,
+      },
+    });
+
+    const rows = screen.getAllByTestId("exception-detail-attribute");
+    expect(rows[0]).toHaveTextContent("nameNSRangeException");
+    expect(rows[1]).toHaveTextContent(
+      "messageindex 1 beyond bounds for empty array",
+    );
+  });
+
+  it("omits the message row when the exception has no name", async () => {
+    await renderPageWithEvent({
+      exception: {
+        title: "NullPointerException@Main.kt",
+        name: "",
+        stacktrace: "NullPointerException: value is null",
+        message: "value is null",
+        cause: "",
+        memory_error: null,
+      },
+    });
+
+    expect(screen.queryByText("name")).not.toBeInTheDocument();
+    expect(screen.queryByText("message")).not.toBeInTheDocument();
+  });
+
   it("omits num_code, code, meta, and custom attributes rows when absent", async () => {
     await renderPageWithEvent({});
     expect(screen.queryByText("num_code")).not.toBeInTheDocument();
