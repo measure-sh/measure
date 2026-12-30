@@ -22,6 +22,8 @@ The agent uses two models:
 - **Small model** (`LLM_AGENT_MODEL_SMALL`) handles light work: summarizing long conversations and working out which app a Slack question is about. It does not call tools, so any capable chat model works. Pick a fast, inexpensive one.
 - **Medium model** (`LLM_AGENT_MODEL_MEDIUM`) answers the questions by calling Measure's tools, so it **must support tool (function) calling**. Pick a stronger model, since this is where most of the answer quality comes from.
 
+You can limit OpenRouter to providers that do not store your prompts by enabling zero data retention in your account's privacy settings. Models without an eligible provider will stop working, so check your models first. See OpenRouter's [zero data retention docs](https://openrouter.ai/docs/guides/features/zdr).
+
 Both models should have a context window of at least 64k tokens so they can hold a long conversation comfortably.
 
 You can use the same model for both, as long as it supports tool calling. Browse the available models at [openrouter.ai/models](https://openrouter.ai/models), confirm the medium model lists tool (function) calling support, and use the model's API id, for example `deepseek/deepseek-v4-pro`.
