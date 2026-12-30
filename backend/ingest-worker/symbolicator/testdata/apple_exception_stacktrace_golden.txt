@@ -1,4 +1,3 @@
-Thread 0 Crashed:
   0   libsystem_kernel.dylib        0x00000001028d0000   00000001028d885c + 8
   1   libsystem_pthread.dylib       0x0000000102630000   00000001026362a8 + 264
   2   libsystem_c.dylib             0x0000000180139000   00000001801ad950 + 100

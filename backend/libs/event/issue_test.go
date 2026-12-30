@@ -148,7 +148,7 @@ func TestAppleExceptionView(t *testing.T) {
 			if got := e.ExceptionView.Message; got != tc.wantMessage {
 				t.Errorf("Expected message %q, but got %q", tc.wantMessage, got)
 			}
-			if got, want := e.ExceptionView.Stacktrace, "Thread 1 Crashed:\n\n"; got != want {
+			if got, want := e.ExceptionView.Stacktrace, "\n"; got != want {
 				t.Errorf("Expected stacktrace %q, but got %q", want, got)
 			}
 		})

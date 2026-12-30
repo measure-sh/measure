@@ -473,6 +473,66 @@ func TestGetType(t *testing.T) {
 	})
 }
 
+func TestGetThreadName(t *testing.T) {
+	cases := []struct {
+		name      string
+		exception Exception
+		expected  string
+	}{
+		{
+			name: "Main thread crash",
+			exception: Exception{Framework: FrameworkApple, Exceptions: ExceptionUnits{{
+				ExceptionUnitiOS: &ExceptionUnitiOS{Signal: "SIGABRT", ThreadName: "Thread 0 Crashed"},
+			}}},
+			expected: "Thread 0 Crashed",
+		},
+		{
+			name: "Unnamed background thread crash",
+			exception: Exception{Framework: FrameworkApple, Exceptions: ExceptionUnits{{
+				ExceptionUnitiOS: &ExceptionUnitiOS{Signal: "SIGABRT", ThreadName: "Thread 1 Crashed", ThreadSequence: 1},
+			}}},
+			expected: "Thread 1 Crashed",
+		},
+		{
+			name: "Named background thread crash",
+			exception: Exception{Framework: FrameworkApple, Exceptions: ExceptionUnits{{
+				ExceptionUnitiOS: &ExceptionUnitiOS{Signal: "SIGABRT", ThreadName: "com.facebook.react.runtime.JavaScript", ThreadSequence: 1},
+			}}},
+			expected: "com.facebook.react.runtime.JavaScript",
+		},
+		{
+			name: "Handled exception on a background thread",
+			exception: Exception{Framework: FrameworkApple, Exceptions: ExceptionUnits{{
+				ExceptionUnitiOS: &ExceptionUnitiOS{Signal: "SIGABRT", ThreadName: "Thread 8", ThreadSequence: 8},
+			}}},
+			expected: "Thread 8",
+		},
+		{
+			name: "Apple exception without a thread name returns empty",
+			exception: Exception{Framework: FrameworkApple, Exceptions: ExceptionUnits{{
+				ExceptionUnitiOS: &ExceptionUnitiOS{Signal: "SIGABRT"},
+			}}},
+		},
+		{
+			name:      "Apple error without exceptions returns empty",
+			exception: Exception{Framework: FrameworkApple},
+		},
+		{
+			name: "JVM exception returns empty",
+			exception: Exception{Framework: FrameworkJVM, Exceptions: ExceptionUnits{{
+				Type: "java.lang.RuntimeException",
+			}}},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.exception.GetThreadName(); tc.expected != got {
+				t.Errorf("Expected %q, but got %q", tc.expected, got)
+			}
+		})
+	}
+}
+
 func TestGetMessage(t *testing.T) {
 	t.Run("Android unhandled exception's message can be derived", func(t *testing.T) {
 		exception := Exception{

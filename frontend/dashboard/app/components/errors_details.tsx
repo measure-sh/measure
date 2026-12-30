@@ -339,6 +339,7 @@ export const ErrorsDetailsView: React.FC<ErrorsDetailsViewProps> = ({
     "Thread: " +
     (firstResult?.anr?.blamed_thread ||
       firstResult?.app_hang?.thread_name ||
+      firstResult?.exception?.thread_name ||
       firstResult?.attribute.thread_name ||
       "");
 
