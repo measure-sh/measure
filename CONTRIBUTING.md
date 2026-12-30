@@ -234,7 +234,7 @@ Use this to run the answer evals:
 ```sh
 cd backend/agent
 LLM_AGENT_KEY=<openrouter-key> \
-EVAL_MODELS=deepseek/deepseek-v4-pro@azure/us,deepseek/deepseek-v4-pro-0813@deepseek \
+EVAL_MODELS=deepseek/deepseek-v4-pro@azure/us,deepseek/deepseek-v4-pro-0813@deepinfra/fp8 \
 EVAL_JUDGE_MODEL=deepseek/deepseek-v4-flash@deepinfra/fp8 \
 EVAL_TRIALS=3 \
 go test -tags eval -run 'TestEvalAnswers$' -parallel 8 -timeout 60m -v -count=1 ./agent/
