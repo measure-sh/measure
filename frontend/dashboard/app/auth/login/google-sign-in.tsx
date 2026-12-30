@@ -1,9 +1,8 @@
 "use client";
 
 import { encodeOAuthState } from "@/app/auth/oauth";
-import { Button } from "@/app/components/button";
+import { GoogleSignInButton } from "@/app/components/auth/sign_in_buttons";
 import { navigateTo } from "@/app/utils/navigation";
-import Image from "next/image";
 
 const googleClientID = process.env.NEXT_PUBLIC_OAUTH_GOOGLE_KEY;
 
@@ -29,21 +28,5 @@ export default function GoogleSignIn() {
     navigateTo(url.toString());
   };
 
-  return (
-    <Button
-      variant="outline"
-      size={"lg"}
-      className="justify-center w-full font-display border-2 border-border"
-      onClick={doGoogleLogin}
-    >
-      <Image
-        src="/images/google_logo.svg"
-        width={24}
-        height={24}
-        className="w-4 h-4"
-        alt={"Google logo"}
-      />
-      <span> Sign in with Google</span>
-    </Button>
-  );
+  return <GoogleSignInButton onClick={doGoogleLogin} />;
 }
