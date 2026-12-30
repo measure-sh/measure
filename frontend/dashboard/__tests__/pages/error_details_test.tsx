@@ -757,6 +757,23 @@ describe("ErrorGroupDetails page", () => {
     expect(screen.getByText(/premium/)).toBeInTheDocument();
   });
 
+  it("prefers the exception's thread name over the attribute", async () => {
+    await renderPageWithEvent({
+      exception: {
+        title: "SIGABRT@ViewController.swift",
+        thread_name: "Thread 1 Crashed",
+        stacktrace: "0   DemoApp   main",
+        message: "",
+        cause: "",
+        memory_error: null,
+      },
+    });
+
+    expect(
+      screen.getByRole("button", { name: "Thread: Thread 1 Crashed" }),
+    ).toBeInTheDocument();
+  });
+
   it("renders name and message rows for an NSException", async () => {
     await renderPageWithEvent({
       exception: {

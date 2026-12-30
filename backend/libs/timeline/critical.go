@@ -117,6 +117,11 @@ func ComputeExceptions(ctx context.Context, appId *uuid.UUID, events []event.Eve
 			eventType = "error"
 		}
 
+		threadName := e.Exception.GetThreadName()
+		if threadName == "" {
+			threadName = e.Attribute.ThreadName
+		}
+
 		exceptions := Exception{
 			eventType,
 			&e.UserDefinedAttribute,
@@ -132,7 +137,7 @@ func ComputeExceptions(ctx context.Context, appId *uuid.UUID, events []event.Eve
 			e.Exception.GetMethodName(),
 			e.Exception.GetFileName(),
 			e.Exception.GetLineNumber(),
-			e.Attribute.ThreadName,
+			threadName,
 			e.Exception.Stacktrace(),
 			e.Exception.Foreground,
 			e.Exception.Error,

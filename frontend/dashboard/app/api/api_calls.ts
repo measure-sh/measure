@@ -377,6 +377,7 @@ const emptyErrorGroupDetailsItem = {
   } as {
     title: string;
     name?: string;
+    thread_name?: string;
     stacktrace: string;
     message: string;
     cause: string;

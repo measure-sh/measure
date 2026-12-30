@@ -602,6 +602,15 @@ describe("CopyAgentPrompt", () => {
       expect(copied).toContain("- name: NSRangeException");
     });
 
+    it("prefers the exception's thread name over the attribute", () => {
+      const event = mockCrashEvent();
+      const copied = copiedTextFor({
+        ...event,
+        exception: { ...event.exception, thread_name: "Thread 1 Crashed" },
+      });
+      expect(copied).toContain("## Stack trace (thread: Thread 1 Crashed)");
+    });
+
     it("includes session and event identifiers", () => {
       const copied = copiedTextFor(mockCrashEvent());
       expect(copied).toContain("- session_id: session-abc");

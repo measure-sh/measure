@@ -528,6 +528,10 @@ func GetIssueGroupCommonPath(ctx context.Context, rch driver.Conn, releaseMode b
 				))
 			}
 
+			if threadName := exception.GetThreadName(); threadName != "" {
+				step.ThreadName = threadName
+			}
+
 		case "anr":
 			var anr event.ANR
 			if anrData != "" {

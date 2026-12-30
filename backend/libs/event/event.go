@@ -1990,6 +1990,22 @@ func (e Exception) GetMessage() string {
 	}
 }
 
+// GetThreadName provides the name of the thread
+// an Apple exception took place on, or empty
+// for other frameworks.
+func (e Exception) GetThreadName() string {
+	if e.GetFramework() != FrameworkApple || !e.HasExceptions() {
+		return ""
+	}
+
+	unit := e.Exceptions[0].ExceptionUnitiOS
+	if unit == nil {
+		return ""
+	}
+
+	return unit.ThreadName
+}
+
 // GetFileName provides the file name of
 // the exception.
 func (e Exception) GetFileName() string {
@@ -2151,24 +2167,18 @@ func (e Exception) Stacktrace() string {
 		//   0   BinaryName   0xaddr   method + offset   (file:line)
 		//
 		// symbolicated:
-		// <thread_name>:
 		// <seq>   <binary_name>                  <binary_address>   <method_name>   (<file_name>:<line_num>)
 		//
 		// unsymbolicated:
-		// <thread_name>:
 		// <seq>   <binary_name>                  <binary_address>   <symbol_address> + <offset>
 		//
 		// completely unsymbolicated (missing binary name):
-		// <thread_name>:
 		// <seq>   ???                            <binary_address>   <symbol_address> + <offset>
 		//
 		// long symbols (SwiftUI):
-		// <thread_name>:
 		// <seq>   <binary_name>                  <binary_address>   <truncated_method_name>...   (<file_name>:<line_num>)
 		//     Full symbol:<full_method_name>
 		for _, exception := range e.Exceptions {
-			b.WriteString(exception.ThreadName)
-			b.WriteString(":\n")
 			for _, frame := range exception.Frames {
 				b.WriteString(frame.String(FrameworkApple))
 				b.WriteString("\n")

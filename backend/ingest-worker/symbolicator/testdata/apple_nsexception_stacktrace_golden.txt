@@ -1,4 +1,3 @@
-Thread 0 Crashed:
   0   CoreFoundation                0x00000001803ba000   00000001804f39dc + 160
   1   libobjc.A.dylib               0x0000000180070000   000000018009c084 + 72
   2   CoreFoundation                0x00000001803ba000   00000001803bb2e8 + 240

@@ -65,6 +65,7 @@ type EventException struct {
 type ExceptionView struct {
 	Title       string           `json:"title"`
 	Name        string           `json:"name"`
+	ThreadName  string           `json:"thread_name"`
 	Stacktrace  string           `json:"stacktrace"`
 	Message     string           `json:"message"`
 	Cause       string           `json:"cause"`
@@ -176,6 +177,7 @@ func threadViews(threads []artdump.Thread) []ThreadView {
 func (e *EventException) ComputeView() {
 	e.ExceptionView = ExceptionView{
 		Title:       e.Exception.GetDisplayTitle(),
+		ThreadName:  e.Exception.GetThreadName(),
 		Stacktrace:  e.Exception.Stacktrace(),
 		Message:     e.Exception.GetMessage(),
 		Cause:       e.Exception.Cause,

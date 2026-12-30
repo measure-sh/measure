@@ -1,4 +1,3 @@
-Thread 0 Crashed:
   0   libsystem_kernel.dylib        1044f4000   00000001044fd108 + 37128
   1   libsystem_c.dylib             1800fd000   00000001801704ec + 472300
   2   Wikipedia                     102770000   uncaught_exception_handler   (PLCrashReporter.m:361)

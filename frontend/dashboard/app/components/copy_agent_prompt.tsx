@@ -264,7 +264,9 @@ const CopyAgentPrompt: React.FC<CopyAgentPromptProps> = ({
       errorEvent.app_hang?.stacktrace ??
       "";
     const threadName =
-      errorEvent.app_hang?.thread_name || errorEvent.attribute.thread_name;
+      errorEvent.app_hang?.thread_name ||
+      errorEvent.exception?.thread_name ||
+      errorEvent.attribute.thread_name;
     if (hasValue(stacktrace)) {
       sections.push(
         `## Stack trace (thread: ${threadName})\n` + codeBlock(stacktrace),

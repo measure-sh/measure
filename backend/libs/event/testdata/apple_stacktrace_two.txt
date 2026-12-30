@@ -1,4 +1,3 @@
-Thread 0 Crashed:
   0   libsystem_kernel.dylib        0x000000024b4b8000   __pthread_kill + 8
   1   libsystem_pthread.dylib       0x00000001fb83b000   pthread_kill + 268
   2   libsystem_c.dylib             0x00000001a84f6000   abort + 148
