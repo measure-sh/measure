@@ -11,7 +11,6 @@ const maxRedirectUriLength = 200;
 type Details = {
   client_name: string;
   client_host: string;
-  redirect_host: string;
   redirect_uri: string;
   redirect_is_loopback: boolean;
 };
@@ -98,24 +97,21 @@ function Consent({ details }: { details: Details }) {
   return (
     <>
       <h1 className="font-display text-center text-xl">
-        {displayName(details)} wants to access your Measure account
+        <span className="font-bold">{displayName(details)}</span> wants to
+        access your Measure account
       </h1>
-      <p className="font-body text-center text-xs text-muted-foreground">
-        Name provided by the app, not verified
+      <p className="font-body text-sm text-muted-foreground">
+        The client name is provided by the app and is not verified.
+        {details.redirect_is_loopback && " This app runs on this computer."}
       </p>
-      <p className="font-body text-center text-sm">
-        You&apos;ll be sent back to{" "}
-        <span className="font-semibold">{details.redirect_host}</span>
+      <p className="font-body text-sm text-muted-foreground wrap-anywhere">
+        You&apos;ll be redirected to{" "}
+        <span className="font-bold">
+          {truncate(details.redirect_uri ?? "", maxRedirectUriLength)}
+        </span>{" "}
+        after <span className="whitespace-nowrap">sign-in.</span> Continue only
+        if you started this request.
       </p>
-      <p className="font-mono text-center text-xs text-muted-foreground break-all">
-        {truncate(details.redirect_uri ?? "", maxRedirectUriLength)}
-      </p>
-      {details.redirect_is_loopback && (
-        <p className="font-body text-center text-sm text-muted-foreground">
-          This app runs on this computer. Continue only if you started this
-          sign-in.
-        </p>
-      )}
     </>
   );
 }

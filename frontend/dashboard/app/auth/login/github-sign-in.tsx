@@ -1,9 +1,8 @@
 "use client";
 
 import { signInWithGitHub } from "@/app/auth/oauth";
-import { Button } from "@/app/components/button";
+import { GitHubSignInButton } from "@/app/components/auth/sign_in_buttons";
 import { navigateTo } from "@/app/utils/navigation";
-import Image from "next/image";
 
 export default function GitHubSignIn() {
   const doGitHubLogin = async () => {
@@ -26,28 +25,5 @@ export default function GitHubSignIn() {
     }
   };
 
-  return (
-    <Button
-      variant="outline"
-      size={"lg"}
-      className="group justify-center w-full font-display border-2 border-border"
-      onClick={doGitHubLogin}
-    >
-      <Image
-        src="/images/github_logo_black.svg"
-        width={24}
-        height={24}
-        className="w-4 h-4 dark:hidden"
-        alt={"GitHub logo"}
-      />
-      <Image
-        src="/images/github_logo_white.svg"
-        width={24}
-        height={24}
-        className="w-4 h-4 hidden dark:block"
-        alt={"GitHub logo"}
-      />
-      <span> Sign in with GitHub</span>
-    </Button>
-  );
+  return <GitHubSignInButton onClick={doGitHubLogin} />;
 }

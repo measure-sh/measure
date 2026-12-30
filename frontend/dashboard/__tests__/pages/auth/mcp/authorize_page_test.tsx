@@ -51,7 +51,7 @@ describe("MCP authorize page", () => {
     process.env.AGENT_BASE_URL = "https://agent.example.com";
   });
 
-  it("fetches details uncached & renders client, redirect host & loopback warning", async () => {
+  it("fetches details uncached & renders client & loopback warning", async () => {
     detailsReply(details);
     await renderPage();
 
@@ -59,9 +59,10 @@ describe("MCP authorize page", () => {
     expect(url).toContain("https://agent.example.com/oauth/authorize/details?");
     expect(init).toEqual({ cache: "no-store" });
     expect(
-      screen.getByText("Claude wants to access your Measure account"),
+      screen.getByRole("heading", {
+        name: "Claude wants to access your Measure account",
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText("localhost")).toBeInTheDocument();
     expect(screen.getByText(/runs on this computer/)).toBeInTheDocument();
   });
 
@@ -86,15 +87,17 @@ describe("MCP authorize page", () => {
   it("falls back to the client host then a generic name & truncates long names", async () => {
     detailsReply({ ...details, client_name: "" });
     const first = await renderPage();
-    expect(screen.getByText(/^claude.ai wants/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /^claude.ai wants/ }),
+    ).toBeInTheDocument();
     first.unmount();
 
     detailsReply({ ...details, client_name: "x".repeat(100) });
     await renderPage();
     expect(
-      screen.getByText(
-        `${"x".repeat(60)}… wants to access your Measure account`,
-      ),
+      screen.getByRole("heading", {
+        name: `${"x".repeat(60)}… wants to access your Measure account`,
+      }),
     ).toBeInTheDocument();
   });
 
@@ -102,16 +105,12 @@ describe("MCP authorize page", () => {
     detailsReply({ ...details, redirect_is_loopback: false });
     const { container } = await renderPage();
     expect(screen.queryByText(/runs on this computer/)).not.toBeInTheDocument();
-    expect(screen.queryByText("Continue with GitHub")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sign in with GitHub")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Allow"));
 
-    expect(screen.getByText("Shares your email address")).toBeInTheDocument();
-    expect(
-      screen.getByText("Shares your name & email address"),
-    ).toBeInTheDocument();
     const form = screen
-      .getByText("Continue with GitHub")
+      .getByText("Sign in with GitHub")
       .closest("form") as HTMLFormElement;
     expect(form).toHaveAttribute("method", "post");
     expect(form).toHaveAttribute("action", "/auth/mcp/consent");
