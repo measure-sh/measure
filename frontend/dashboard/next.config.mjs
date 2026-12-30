@@ -26,6 +26,7 @@ const LINKED_NOINDEX_SOURCES = [
   "/sandbox",
   "/sandbox/:path*",
   "/sandbox-attachments/:path*",
+  "/newsletters/:path*",
 ];
 
 /** @type {import('next').NextConfig} */
