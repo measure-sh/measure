@@ -364,3 +364,8 @@ div.sticky:has(> input[data-object-search-input]) {
         transform: translateX(-50%);
     }
 }
+
+/* The newsletter form shows Google's reCAPTCHA notice in text instead. */
+.grecaptcha-badge {
+    visibility: hidden;
+}

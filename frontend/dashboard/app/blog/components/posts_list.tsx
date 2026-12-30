@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import NewsletterPanel from "./newsletter_panel";
 import { PostCard, TagChip, type BlogPostSummary } from "./post_card";
 
 interface PostsListProps {
   posts: BlogPostSummary[];
   tags: { tag: string; count: number }[];
 }
+
+const POSTS_BEFORE_NEWSLETTER = 4;
 
 /** Blog index list with a client-side title and tag filter. */
 export default function PostsList({ posts, tags }: PostsListProps) {
@@ -47,8 +50,15 @@ export default function PostsList({ posts, tags }: PostsListProps) {
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {visible.map((post) => (
-            <PostCard key={post.slug} post={post} />
+          {visible.map((post, index) => (
+            <Fragment key={post.slug}>
+              <PostCard post={post} />
+              {query.trim() === "" &&
+                index ===
+                  Math.min(visible.length, POSTS_BEFORE_NEWSLETTER) - 1 && (
+                  <NewsletterPanel />
+                )}
+            </Fragment>
           ))}
         </div>
       )}
