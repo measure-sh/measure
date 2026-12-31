@@ -62,6 +62,16 @@ class _BugReportInputState extends State<BugReportInput>
     }
   }
 
+  // Screen readers send this action in place of a touch, so the gesture
+  // detector does not see it.
+  void _onSemanticsTap() {
+    final controller = widget.controller;
+    if (!controller.selection.isValid) {
+      controller.selection = TextSelection.collapsed(offset: controller.text.length);
+    }
+    editableTextKey.currentState?.requestKeyboard();
+  }
+
   // A method and not a closure in build, because EditableText drops the
   // selection handles when it gets a new builder.
   Widget _buildContextMenu(BuildContext context, EditableTextState state) {
@@ -111,6 +121,7 @@ class _BugReportInputState extends State<BugReportInput>
     return Semantics(
       container: true,
       label: widget.placeholder,
+      onTap: _onSemanticsTap,
       child: _gestures.buildGestureDetector(
         behavior: HitTestBehavior.translucent,
         child: Padding(padding: const EdgeInsets.all(24), child: field),

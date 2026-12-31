@@ -332,6 +332,19 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('opens the keyboard when a screen reader taps the description', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(createBugReportApp());
+
+      tester.semantics.tap(
+        find.semantics.byLabel('Briefly describe the issue you are facing'),
+      );
+      await tester.pump();
+
+      expect(tester.testTextInput.isVisible, isTrue);
+      semantics.dispose();
+    });
+
     testWidgets('shows selection handles after a long press', (tester) async {
       await tester.pumpWidget(createBugReportApp());
       await tester.enterText(find.byType(EditableText), 'crash on checkout');
