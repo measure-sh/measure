@@ -26,3 +26,9 @@ linter:
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+
+analyzer:
+  errors:
+    # The example stays on the widgets in Flutter so that it also builds on the
+    # oldest version the SDK supports.
+    deprecated_member_use: ignore

@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flutter-version: ["3.41.0", "3.41.9"]
+        flutter-version: ["3.41.0", "3.50.4"]
     defaults:
       run:
         working-directory: flutter
@@ -49,6 +49,11 @@ jobs:
       - name: Install Melos
         run: dart pub global activate melos 5.3.0
 
+      # The app uses material_ui and cupertino_ui, which need Flutter 3.47.
+      - name: Leave out the example app
+        if: matrix.flutter-version == '3.41.0'
+        run: rm -r example
+
       - name: Bootstrap workspace
         run: melos bootstrap
 
@@ -57,6 +62,58 @@ jobs:
 
       - name: Run all tests
         run: melos run test:all
+
+  flutter-android-plugin:
+    name: Android plugin build (Flutter ${{ matrix.flutter-version }}, built-in Kotlin ${{ matrix.built-in-kotlin }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest versions the plugin supports.
+          - flutter-version: "3.41.0"
+            agp: "8.9.1"
+            gradle: "8.11.1"
+            kotlin: "2.0.0"
+            built-in-kotlin: false
+          - flutter-version: "3.50.4"
+            agp: "9.3.1"
+            gradle: "9.5.0"
+            kotlin: "2.4.20"
+            built-in-kotlin: false
+          - flutter-version: "3.50.4"
+            agp: "9.3.1"
+            gradle: "9.5.0"
+            kotlin: "2.4.20"
+            built-in-kotlin: true
+    timeout-minutes: 30
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          cache: "gradle"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter-version }}
+          cache: true
+
+      # The plugin can depend on an Android SDK version that is not released yet.
+      - name: Publish Android SDK to maven local
+        working-directory: android/measure-android
+        run: ./gradlew :measure:publishToMavenLocal
+        env:
+          ORG_GRADLE_PROJECT_RELEASE_SIGNING_ENABLED: false
+
+      - name: Build an app with the plugin
+        run: flutter/scripts/build-android-plugin.sh ${{ matrix.agp }} ${{ matrix.gradle }} ${{ matrix.kotlin }} ${{ matrix.built-in-kotlin }}
 
   ios-sdk-pins:
     name: iOS SDK pin consistency
@@ -75,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flutter-version: ["3.41.0", "3.44.7"]
+        flutter-version: ["3.41.0", "3.50.4"]
     defaults:
       run:
         working-directory: flutter/packages/measure_flutter/example
