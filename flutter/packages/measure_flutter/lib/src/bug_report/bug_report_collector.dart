@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/src/bug_report/shake_detector.dart';
 import 'package:measure_flutter/src/bug_report/ui/bug_report.dart';
 import 'package:measure_flutter/src/bug_report/ui/image_picker.dart';
