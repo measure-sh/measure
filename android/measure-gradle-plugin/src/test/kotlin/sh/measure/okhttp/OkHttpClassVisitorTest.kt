@@ -36,6 +36,7 @@ class OkHttpClassVisitorTest(private val fixture: String) {
         fun fixtures(): List<Array<Any>> = listOf(
             arrayOf("OkHttpClient.class"),
             arrayOf("OkHttpClient_5_3_2.class"),
+            arrayOf("OkHttpClient_5_5_1.class"),
         )
     }
 }
