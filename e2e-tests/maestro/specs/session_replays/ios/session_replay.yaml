@@ -74,6 +74,7 @@ appId: ${APP_ID}
 - runFlow:
     file: ../send_logs.yaml
 - tapOn: "Back"
+- tapOn: "Back"
 
 - extendedWaitUntil:
     visible: "Compose Multiplatform"
