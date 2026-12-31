@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 import 'package:measure_flutter/src/config/config_provider.dart';
 import 'package:measure_flutter/src/logger/log_level.dart';
@@ -56,6 +56,7 @@ class DefaultScreenshotCollector extends ScreenshotCollector {
         renderObject,
         context as Element,
         configProvider.screenshotMaskLevel,
+        widgetFilter: configProvider.widgetFilter,
       );
 
       ui.Image image = await renderObject.toImage(pixelRatio: 1);

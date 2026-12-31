@@ -1,3 +1,7 @@
+// Apps that have not moved to material_ui and cupertino_ui still use these
+// widgets, so they are matched by type until Flutter removes them.
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -97,6 +101,13 @@ String? getScrollableWidgetName(Widget widget) {
   };
 }
 
+/// Whether [widget] is one of the widgets matched by type in this file.
+bool isFrameworkWidget(Widget widget) {
+  return getFrameworkWidgetName(widget) != null ||
+      getWidgetElementType(widget) != 'container' ||
+      widget is Stepper;
+}
+
 /// Returns the element type for the given widget based on its semantic purpose.
 /// Returns "container" as the default if no specific match is found.
 String getWidgetElementType(Widget widget) {
@@ -159,3 +170,6 @@ String getWidgetElementType(Widget widget) {
     _ => 'container',
   };
 }
+
+/// Returns the message of [widget] if it is a tooltip, null otherwise.
+String? getTooltipMessage(Widget widget) => widget is Tooltip ? widget.message : null;

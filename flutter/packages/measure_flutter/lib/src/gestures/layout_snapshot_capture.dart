@@ -1,11 +1,11 @@
 import 'dart:developer';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../measure_flutter.dart';
 import 'layout_snapshot_widget_filters.dart';
+import 'widget_recognizer.dart';
 
 enum GestureDetectionMode {
   /// Detect clicked or long clicked element
@@ -34,7 +34,7 @@ class _CaptureState {
   final Offset? detectionPosition;
   final GestureDetectionMode? detectionMode;
   final Element rootElement;
-  final Map<Type, String>? widgetFilter;
+  final WidgetRecognizer recognizer;
   final double devicePixelRatio;
 
   Element? gestureElement;
@@ -49,7 +49,7 @@ class _CaptureState {
     this.screenBounds,
     this.detectionPosition,
     this.detectionMode,
-    this.widgetFilter,
+    required this.recognizer,
     required this.devicePixelRatio,
   });
 }
@@ -75,7 +75,7 @@ class LayoutSnapshotCapture {
         screenBounds: screenBounds,
         detectionPosition: detectionPosition,
         detectionMode: detectionMode,
-        widgetFilter: widgetFilter,
+        recognizer: WidgetRecognizer(widgetFilter),
         devicePixelRatio: devicePixelRatio,
       );
 
@@ -139,7 +139,7 @@ class LayoutSnapshotCapture {
 
     final bounds = _getBounds(renderObject);
     final isInScreenBounds = _isInScreenBounds(bounds, state.screenBounds);
-    final matchedType = _getWidgetTypeName(element.widget, state.widgetFilter);
+    final matchedType = state.recognizer.snapshotName(element.widget);
 
     // Hit testing for gesture detection
     var skipHitTestForChildren = skipHitTest;
@@ -159,8 +159,7 @@ class LayoutSnapshotCapture {
     // 3. Widget matches filter
     if (isGestureElement || (isInScreenBounds && matchedType != null)) {
       return [
-        _createNode(element, children, isGestureElement, matchedType, bounds,
-            state.devicePixelRatio)
+        _createNode(element, children, isGestureElement, matchedType, bounds, state)
       ];
     }
 
@@ -231,7 +230,7 @@ class LayoutSnapshotCapture {
 
       // Position is within bounds - check if it's a gesture widget
       final widgetType = state.detectionMode == GestureDetectionMode.click
-          ? getClickableWidgetName(element.widget)
+          ? state.recognizer.tappableName(element.widget)
           : getScrollableWidgetName(element.widget);
 
       if (widgetType != null) {
@@ -244,11 +243,6 @@ class LayoutSnapshotCapture {
     } catch (e) {
       return false;
     }
-  }
-
-  /// Gets widget type name from user filter or framework defaults.
-  static String? _getWidgetTypeName(Widget widget, Map<Type, String>? widgetFilter) {
-    return widgetFilter?[widget.runtimeType] ?? getFrameworkWidgetName(widget);
   }
 
   /// Checks if element has a valid RenderBox with size.
@@ -284,12 +278,13 @@ class LayoutSnapshotCapture {
     bool isGestureElement,
     String? widgetName,
     Rect bounds,
-    double devicePixelRatio,
+    _CaptureState state,
   ) {
+    final devicePixelRatio = state.devicePixelRatio;
     final widget = element.widget;
     return SnapshotNode(
       label: widgetName ?? widget.runtimeType.toString(),
-      type: getWidgetElementType(widget),
+      type: state.recognizer.elementType(widget),
       x: bounds.left * devicePixelRatio,
       y: bounds.top * devicePixelRatio,
       width: bounds.width * devicePixelRatio,

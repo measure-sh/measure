@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/src/config/screenshot_mask_level.dart';
 import 'package:measure_flutter/src/gestures/layout_snapshot_widget_filters.dart';
+import 'package:measure_flutter/src/gestures/widget_recognizer.dart';
 import 'package:measure_flutter/src/screenshot/msr_mask.dart';
 
 /// Finds the regions of a captured screenshot that must be masked for privacy,
@@ -18,8 +19,10 @@ class ScreenshotMask {
   List<Rect> findRectsToMask(
     RenderRepaintBoundary boundary,
     Element rootElement,
-    ScreenshotMaskLevel level,
-  ) {
+    ScreenshotMaskLevel level, {
+    Map<Type, String>? widgetFilter,
+  }) {
+    final recognizer = WidgetRecognizer(widgetFilter);
     final rects = <Rect>[];
     final masked = <RenderObject>{};
 
@@ -28,7 +31,9 @@ class ScreenshotMask {
       if (_isHidden(renderObject)) return;
 
       final widget = element.widget;
-      final isClickable = clickable || getClickableWidgetName(widget) != null;
+      final isClickable = clickable ||
+          getClickableWidgetName(widget) != null ||
+          recognizer.isInputField(widget);
 
       if (renderObject is RenderBox &&
           renderObject.hasSize &&
