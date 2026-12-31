@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 
 class LogScreen extends StatefulWidget {

@@ -1,8 +1,8 @@
 import 'dart:isolate';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:measure_dio/measure_dio.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 import 'package:stack_trace/stack_trace.dart';
