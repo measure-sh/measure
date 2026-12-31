@@ -1,12 +1,12 @@
 ---
 title: "Theming"
-seoTitle: "Theme the built-in bug report screen on Android and iOS"
-description: "Restyle the built-in bug report screen with custom colors, text sizes, and spacing on Android and iOS."
+seoTitle: "Theme the built-in bug report screen on Android, iOS, and Flutter"
+description: "Restyle the built-in bug report screen with your own colors and text on Android, iOS, and Flutter."
 ---
 
-The built-in bug report UI ships with a default look, and on Android and iOS you can restyle it to match your app. Override its colors, text sizes, and spacing so the report screen feels like the rest of your product.
+The built-in bug report UI ships with a default look, and on Android, iOS, and Flutter you can restyle it to match your app. Override its colors and text so the report screen feels like the rest of your product. On Android and iOS, you can change text sizes and spacing too.
 
-<Tabs groupId="platform" items={["Android", "iOS"]} persist>
+<Tabs groupId="platform" items={["Android", "iOS", "Flutter"]} persist>
 <Tab value="Android">
 
 The screen uses the `Theme.MsrBugReport` theme, and its colors come from named color resources. Android resolves resources by name and lets your app override them. So redefining `msr_background`, `msr_text_primary`, or any of the others in your own `colors.xml` restyles the bug report screen.
@@ -42,6 +42,49 @@ Measure.launchBugReport(takeScreenshot: true, bugReportConfig: config)
 ```
 
 Set `isDarkMode` to match the user's preference. `BugReportConfig` also carries `text` and `fonts`, so you can localize the labels and swap the fonts from the same object. See [BugReportConfig](https://github.com/measure-sh/measure/blob/main/ios/Sources/MeasureSDK/Swift/BugReport/BugReportConfig) for every token you can set.
+
+</Tab>
+<Tab value="Flutter">
+
+Pass a `BugReportTheme` to `createBugReportWidget`. Set the colors and labels you want to change, and the rest keep their defaults:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:measure_flutter/measure_flutter.dart';
+
+Measure.instance.createBugReportWidget(
+  theme: const BugReportTheme(
+    colors: BugReportColors(
+      primaryColor: Color(0xFF1565C0),
+      backgroundColor: Color(0xFFFFFFFF),
+      brightness: Brightness.light,
+    ),
+    text: BugReportText(
+      appBarTitle: 'Send feedback',
+      sendButton: 'Submit',
+    ),
+  ),
+);
+```
+
+`BugReportColors` has these options:
+
+| Option | Changes |
+|---|---|
+| `primaryColor` | The buttons and the text cursor |
+| `backgroundColor` | The background of the whole screen |
+| `textColor` | The title and the description |
+| `secondaryTextColor` | The placeholder and messages |
+| `borderColor` | The outlines around the gallery button and the screenshots |
+| `brightness` | Whether the default colors are the light or the dark ones |
+
+The default colors follow the system's light or dark setting. If your app has its own setting, pass it as `brightness`. A color you set is used in both modes, so choose it to match the current one.
+
+<Callout type="info">
+
+From version 0.11.0, the screen no longer takes its colors from your app's theme. Set them here if you relied on that.
+
+</Callout>
 
 </Tab>
 </Tabs>

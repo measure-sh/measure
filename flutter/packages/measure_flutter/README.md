@@ -17,6 +17,8 @@ Some features include:
 
 ## Integration
 
+The SDK supports Flutter 3.41 and later, including Flutter 3.50 and the `material_ui` and `cupertino_ui` packages.
+
 ### Install the SDK
 
 Add the following dependency to your `pubspec.yaml` file:

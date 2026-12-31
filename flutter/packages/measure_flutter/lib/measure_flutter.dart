@@ -925,18 +925,21 @@ class Measure implements MeasureApi {
   ///
   /// **Example:**
   /// ```dart
-  /// void showBugReportDialog() {
-  ///   showDialog(
-  ///     context: context,
-  ///     builder: (context) => Measure.instance.createBugReportWidget(
-  ///       theme: BugReportTheme(
-  ///         primaryColor: Colors.blue,
-  ///         backgroundColor: Colors.white,
+  /// void openBugReport(BuildContext context) {
+  ///   Navigator.of(context).push(
+  ///     MaterialPageRoute<Widget>(
+  ///       builder: (context) => Measure.instance.createBugReportWidget(
+  ///         theme: const BugReportTheme(
+  ///           colors: BugReportColors(
+  ///             primaryColor: Color(0xFF1565C0),
+  ///             backgroundColor: Color(0xFFFFFFFF),
+  ///           ),
+  ///         ),
+  ///         attributes: {
+  ///           'screen': StringAttr('HomeScreen'),
+  ///           'user_type': StringAttr('premium'),
+  ///         },
   ///       ),
-  ///       attributes: {
-  ///         'screen': StringAttr('HomeScreen'),
-  ///         'user_type': StringAttr('premium'),
-  ///       },
   ///     ),
   ///   );
   /// }
