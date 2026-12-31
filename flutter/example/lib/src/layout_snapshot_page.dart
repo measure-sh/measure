@@ -1,6 +1,6 @@
 import 'dart:developer' as developer show log;
 
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 class LayoutSnapshotPage extends StatelessWidget {
   const LayoutSnapshotPage({super.key});
