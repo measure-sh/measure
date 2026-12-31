@@ -117,10 +117,10 @@ class WidgetAnalyzerBuilder extends Builder {
             continue;
           }
           final library = await resolver.libraryFor(input);
-          for (final classElement in library.topLevelElements.whereType<ClassElement>()) {
+          for (final classElement in library.classes) {
             if (_isWidgetClass(classElement)) {
               final name = classElement.name;
-              if (!_isPrivateWidget(name)) {
+              if (name != null && !_isPrivateWidget(name)) {
                 allWidgets[name] = classElement;
               }
             }
@@ -143,7 +143,7 @@ class WidgetAnalyzerBuilder extends Builder {
   }
 
   Future<void> _scanLibraryForWidgets(LibraryElement library, Map<String, InterfaceElement> widgets) async {
-    for (final element in library.topLevelElements.whereType<ClassElement>()) {
+    for (final element in library.classes) {
       final supertype = element.supertype;
       if (supertype != null) {
         _checkTypeForWidgets(supertype, widgets);
@@ -158,7 +158,7 @@ class WidgetAnalyzerBuilder extends Builder {
       }
       for (final method in element.methods) {
         _checkTypeForWidgets(method.returnType, widgets);
-        for (final param in method.parameters) {
+        for (final param in method.formalParameters) {
           _checkTypeForWidgets(param.type, widgets);
         }
 
@@ -169,13 +169,9 @@ class WidgetAnalyzerBuilder extends Builder {
             for (final unit in result.units) {
               for (final declaration in unit.unit.declarations) {
                 if (declaration is ClassDeclaration) {
-                  for (final member in declaration.members) {
-                    if (member is MethodDeclaration && member.name.lexeme == method.name) {
-                      final visitor = _MethodBodyVisitor();
-                      member.accept(visitor);
-                      widgets.addAll(visitor.widgets);
-                    }
-                  }
+                  final visitor = _MethodBodyVisitor(method.name);
+                  declaration.accept(visitor);
+                  widgets.addAll(visitor.widgets);
                 }
               }
             }
@@ -192,7 +188,7 @@ class WidgetAnalyzerBuilder extends Builder {
     if (element is InterfaceElement) {
       if (_checkExtendsWidgetRecursively(element, <InterfaceElement>{})) {
         final name = element.name;
-        if (!_isPrivateWidget(name)) {
+        if (name != null && !_isPrivateWidget(name)) {
           widgets[name] = element;
         }
       }
@@ -211,7 +207,7 @@ class WidgetAnalyzerBuilder extends Builder {
     final imports = <String>{};
 
     for (final element in widgets.values) {
-      final libraryUri = element.source.uri.toString();
+      final libraryUri = element.library.uri.toString();
 
       if (libraryUri.startsWith(_kPackageUriPrefix) || libraryUri.startsWith(_kDartUriPrefix)) {
         imports.add("import '$libraryUri';");
@@ -252,7 +248,7 @@ class WidgetAnalyzerBuilder extends Builder {
     }
 
     final libraryElement = element.library;
-    final library = libraryElement.source.uri.toString();
+    final library = libraryElement.uri.toString();
 
     if (element.name == 'Widget' && library.contains(_kFlutterLibraryIdentifier)) {
       return true;
@@ -281,23 +277,51 @@ class WidgetAnalyzerBuilder extends Builder {
   }
 }
 
-/// AST visitor for method bodies to find widget instantiations
+/// AST visitor to find widget instantiations in the bodies of the methods
+/// named [methodName].
+///
+/// Visits a whole class instead of iterating over its members, as the API to
+/// access class members differs across the supported analyzer versions.
 class _MethodBodyVisitor extends RecursiveAstVisitor<void> {
+  final String? methodName;
   final Map<String, InterfaceElement> widgets = {};
+  bool _isInMethod = false;
+
+  _MethodBodyVisitor(this.methodName);
+
+  @override
+  void visitMethodDeclaration(MethodDeclaration node) {
+    if (node.name.lexeme != methodName) {
+      return;
+    }
+    _isInMethod = true;
+    super.visitMethodDeclaration(node);
+    _isInMethod = false;
+  }
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    final type = node.staticType;
-    if (type != null && _isWidget(type)) {
-      final element = type.element;
-      if (element is InterfaceElement) {
-        final name = element.name;
-        if (!name.startsWith('_')) {
-          widgets[name] = element;
-        }
+    _addWidget(node.staticType);
+    super.visitInstanceCreationExpression(node);
+  }
+
+  @override
+  void visitDotShorthandConstructorInvocation(DotShorthandConstructorInvocation node) {
+    _addWidget(node.staticType);
+    super.visitDotShorthandConstructorInvocation(node);
+  }
+
+  void _addWidget(DartType? type) {
+    if (!_isInMethod || type == null || !_isWidget(type)) {
+      return;
+    }
+    final element = type.element;
+    if (element is InterfaceElement) {
+      final name = element.name;
+      if (name != null && !name.startsWith('_')) {
+        widgets[name] = element;
       }
     }
-    super.visitInstanceCreationExpression(node);
   }
 
   bool _isWidget(DartType type) {
@@ -315,7 +339,7 @@ class _MethodBodyVisitor extends RecursiveAstVisitor<void> {
     }
 
     final libraryElement = element.library;
-    final library = libraryElement.source.uri.toString();
+    final library = libraryElement.uri.toString();
 
     if (element.name == 'Widget' && library.contains(_kFlutterLibraryIdentifier)) {
       return true;

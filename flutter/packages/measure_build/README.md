@@ -27,6 +27,10 @@ dart run build_runner build
 
 This generates `lib/msr_widgets.g.dart` containing a map named `widgetFilter`.
 
+Files that use Dart syntax newer than the resolved `analyzer` version supports are skipped with a warning,
+and their widgets are missing from the map. If you see this warning, run `flutter pub upgrade --unlock-transitive measure_build build_runner`
+and generate the file again.
+
 ### 3. Use in Measure SDK initialization
 
 Import the generated file and pass the map to your Measure configuration:

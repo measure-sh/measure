@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:build_test/build_test.dart';
 import 'package:measure_build/src/builders/widget_analyzer_builder.dart';
 import 'package:test/test.dart';
@@ -29,6 +31,15 @@ class Container extends StatelessWidget {
   Widget build(Object context) => this;
 }
 ''';
+
+// Primary constructors need Dart 3.13, older versions resolve to an analyzer
+// that cannot parse them.
+final bool _supportsPrimaryConstructors = () {
+  final version = Platform.version.split('.');
+  final major = int.parse(version[0]);
+  final minor = int.parse(version[1]);
+  return major > 3 || (major == 3 && minor >= 13);
+}();
 
 void main() {
   group('WidgetAnalyzerBuilder', () {
@@ -315,5 +326,98 @@ void main() {
 
       );
     });
+
+    test('detects widgets in files using null-aware elements', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg9|lib/my_widget.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class MyWidget extends StatelessWidget {
+              const MyWidget();
+
+              List<int> values(int? value) => [?value];
+
+              @override
+              Widget build(Object context) => Container();
+            }
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
+          'test_pkg9|lib/msr_widgets.g.dart': decodedMatches(
+            contains("MyWidget: 'MyWidget'"),
+          ),
+        },
+      );
+    });
+
+    test('detects widgets created using dot shorthands', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg10|lib/my_widget.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class MyWidget extends StatelessWidget {
+              const MyWidget();
+
+              @override
+              Widget build(Object context) {
+                Container container = .new();
+                return container;
+              }
+            }
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
+          'test_pkg10|lib/msr_widgets.g.dart': decodedMatches(
+            allOf([
+              contains("MyWidget: 'MyWidget'"),
+              contains("Container: 'Container'"),
+            ]),
+          ),
+        },
+      );
+    });
+
+    test('detects widgets using primary constructors', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg11|lib/my_widget.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class const MyWidget(final int value) extends StatelessWidget {
+              @override
+              Widget build(Object context) => Container();
+            }
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
+          'test_pkg11|lib/msr_widgets.g.dart': decodedMatches(
+            contains("MyWidget: 'MyWidget'"),
+          ),
+        },
+      );
+    }, skip: _supportsPrimaryConstructors ? false : 'Requires Dart 3.13 or newer');
   });
 }
