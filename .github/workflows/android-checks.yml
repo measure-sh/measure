@@ -53,12 +53,7 @@ jobs:
           cache: 'gradle'
       - name: Publish SDK to maven local
         working-directory: android/measure-android
-        run: ./gradlew :measure:publishToMavenLocal
-        env:
-          # dependabot PRs get no secrets
-          ORG_GRADLE_PROJECT_RELEASE_SIGNING_ENABLED: ${{ github.actor != 'dependabot[bot]' }}
-          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_ARTIFACT_SIGNING_KEY }}
-          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_ARTIFACT_SIGNING_PASSWORD }}
+        run: ./gradlew :measure:publishToMavenLocal -PRELEASE_SIGNING_ENABLED=false
       - name: Run Gradle plugin checks
         working-directory: android/measure-gradle-plugin
         run: ./gradlew test --no-daemon --no-parallel --no-configuration-cache --stacktrace
