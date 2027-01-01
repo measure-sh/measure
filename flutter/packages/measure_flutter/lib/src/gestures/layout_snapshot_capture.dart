@@ -85,13 +85,38 @@ class LayoutSnapshotCapture {
       }
 
       return LayoutSnapshotCaptureResult(
-        snapshot: nodes.last,
+        snapshot: _withRoot(nodes, rootElement.renderObject as RenderBox, devicePixelRatio),
         gestureElement: state.gestureElement,
         gestureElementType: state.gestureElementType,
       );
     } finally {
       Timeline.finishSync();
     }
+  }
+
+  /// Returns a single node that covers the whole app and holds all [nodes].
+  ///
+  /// The app widget is usually that node. It is missing when the SDK does not
+  /// recognize it, for example in an obfuscated app without a widget map.
+  static SnapshotNode _withRoot(
+    List<SnapshotNode> nodes,
+    RenderBox rootRenderBox,
+    double devicePixelRatio,
+  ) {
+    final bounds = _getBounds(rootRenderBox);
+    final width = bounds.width * devicePixelRatio;
+    final height = bounds.height * devicePixelRatio;
+    if (nodes.length == 1 && nodes.single.width == width && nodes.single.height == height) {
+      return nodes.single;
+    }
+    return SnapshotNode(
+      label: 'MeasureWidget',
+      x: bounds.left * devicePixelRatio,
+      y: bounds.top * devicePixelRatio,
+      width: width,
+      height: height,
+      children: nodes,
+    );
   }
 
   /// Recursively traverses the element tree.
@@ -283,7 +308,7 @@ class LayoutSnapshotCapture {
     final devicePixelRatio = state.devicePixelRatio;
     final widget = element.widget;
     return SnapshotNode(
-      label: widgetName ?? widget.runtimeType.toString(),
+      label: widgetName ?? state.gestureElementType!,
       type: state.recognizer.elementType(widget),
       x: bounds.left * devicePixelRatio,
       y: bounds.top * devicePixelRatio,

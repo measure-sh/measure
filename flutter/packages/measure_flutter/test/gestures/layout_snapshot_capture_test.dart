@@ -190,6 +190,44 @@ void main() {
       );
     });
 
+    testWidgets('keeps every widget when none of them covers the screen', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              Align(alignment: Alignment.topLeft, child: Text('Title')),
+              Align(alignment: Alignment.bottomLeft, child: Text('Body')),
+            ],
+          ),
+        ),
+      );
+
+      final element = tester.element(find.byType(Stack));
+      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 2);
+
+      final root = result!.snapshot;
+      expect((root.label, root.x, root.y), ('MeasureWidget', 0, 0));
+      expect((root.width, root.height), (1600, 1200));
+      expect(root.children.map((node) => node.label), ['Text', 'Text']);
+    });
+
+    testWidgets('names the tapped widget like the tap event does', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        _RenamedGestureDetector(onTap: () {}, child: const SizedBox.expand()),
+      );
+
+      final result = LayoutSnapshotCapture.capture(
+        tester.element(find.byType(_RenamedGestureDetector)),
+        detectionPosition: const Offset(10, 10),
+        detectionMode: GestureDetectionMode.click,
+        devicePixelRatio: 1,
+      );
+
+      expect(result!.gestureElementType, 'GestureDetector');
+      expect(result.snapshot.label, 'GestureDetector');
+    });
+
     testWidgets('filters by screen bounds', (WidgetTester tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -564,6 +602,11 @@ void main() {
       expect(buttonSnapshot!.type, equals('button'));
     });
   });
+}
+
+// Stands in for an obfuscated build, where the type has another name.
+class _RenamedGestureDetector extends GestureDetector {
+  _RenamedGestureDetector({super.onTap, super.child});
 }
 
 // Helper function to check if a widget type exists in the tree
