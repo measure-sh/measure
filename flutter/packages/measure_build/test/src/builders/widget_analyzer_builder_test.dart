@@ -365,6 +365,39 @@ const Map<Type, String> widgetFilter = {
       );
     });
 
+    test('leaves out the basic widgets of Flutter', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/src/widgets/framework.dart': mockFlutterWidgets,
+          'flutter|lib/widgets.dart': "export 'src/widgets/framework.dart';",
+          'flutter|lib/src/material/button.dart': buttonLibrary,
+          'test_pkg14|lib/my_widget.dart': '''
+            import 'package:flutter/src/material/button.dart';
+            import 'package:flutter/widgets.dart';
+
+            class MyContainer extends Container {
+              const MyContainer();
+            }
+
+            final widgets = [Container(), MyContainer(), Button<Container>()];
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'test_pkg14|lib/msr_widgets.g.dart': decodedMatches(allOf([
+            contains("MyContainer: 'MyContainer'"),
+            contains("Button<i1.Container>: 'Button'"),
+            isNot(contains("'Container'")),
+          ])),
+        },
+      );
+    });
+
     test('leaves out types that the generated file cannot name', () async {
       final builder = WidgetAnalyzerBuilder(
         buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},

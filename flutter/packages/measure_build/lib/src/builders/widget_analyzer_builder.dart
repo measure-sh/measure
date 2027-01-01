@@ -33,6 +33,7 @@ const String _kDartUriPrefix = 'dart:';
 const String _kDartInternalUriPrefix = 'dart:_';
 const String _kDartCoreUri = 'dart:core';
 const String _kFlutterLibraryIdentifier = 'flutter';
+const String _kFlutterWidgetsPrefix = 'package:flutter/src/widgets/';
 
 /// Dart libraries that do not exist on Android and iOS.
 const Set<String> _kUnsupportedLibraries = {
@@ -54,7 +55,8 @@ const Set<String> _kUnsupportedLibraries = {
 ///
 /// This builder scans all Dart files in configured directories (defaults to `lib`),
 /// analyzes classes, methods, and their instantiations to discover
-/// all widgets that extend from Flutter's base `Widget` class.
+/// all widgets that extend from Flutter's base `Widget` class. Flutter's own
+/// basic widgets, such as `Padding`, are left out.
 ///
 /// By default, the generated dart file is written to
 /// `lib/msr_widgets.g.dart` and contains a const map named
@@ -279,6 +281,7 @@ class _WidgetVisitor extends RecursiveAstVisitor<void> {
     if (name != null &&
         !name.startsWith('_') &&
         !_kExcludedWidgets.contains(name) &&
+        !_isBasicWidget(type) &&
         _isWidget(type)) {
       // A nullable type is not a different widget at runtime.
       widgets.add(type.element.instantiate(
@@ -287,6 +290,14 @@ class _WidgetVisitor extends RecursiveAstVisitor<void> {
       ));
     }
     type.typeArguments.forEach(addType);
+  }
+
+  /// Whether [type] is one of Flutter's basic widgets, such as `Padding` or
+  /// `Semantics`. Material and Cupertino widgets are built from many of them,
+  /// and they would crowd out the app's own widgets in a layout snapshot. The
+  /// SDK names the useful ones, such as `Text` and `Row`, without the map.
+  bool _isBasicWidget(InterfaceType type) {
+    return type.element.library.uri.toString().startsWith(_kFlutterWidgetsPrefix);
   }
 
   bool _isWidget(InterfaceType type) {
