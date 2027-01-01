@@ -29,6 +29,6 @@ linter:
 
 analyzer:
   errors:
-    # The example stays on the widgets in Flutter so that it also builds on the
-    # oldest version the SDK supports.
+    # Flutter's own Material widgets are deprecated. Their replacement needs
+    # Flutter 3.47, and this app must also build on 3.41.
     deprecated_member_use: ignore
