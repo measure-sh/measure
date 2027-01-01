@@ -52,6 +52,7 @@ A screen can hold thousands of widgets, so snapshots include only common widget 
 | Structure       | `Scaffold`, `CupertinoPageScaffold`, `MaterialApp`, `CupertinoApp`, `Container`, `Row`, `Column`, `Card`                               |
 | Scrolling       | `ListView`, `PageView`, `SingleChildScrollView`, `ScrollView`                                                                          |
 | Text            | `Text`, `RichText`                                                                                                                     |
+| Images          | `Image`, `Icon`                                                                                                                        |
 
 The Material and Cupertino widgets in this list are included whether your app imports them from Flutter or from the `material_ui` and `cupertino_ui` packages. Widgets from the packages are matched by name, and obfuscation changes names. If you use them and build with `--obfuscate`, generate a widget map as described below, or they'll be missing from your snapshots.
 
@@ -59,7 +60,7 @@ The Material and Cupertino widgets in this list are included whether your app im
 
 If your app is built from custom widgets, the default list won't say much about your UI. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package scans your project and generates a map of the widget types your code declares or uses, including widgets from packages you depend on, so snapshots show your real widget names. Private widgets (names starting with `_`) are left out.
 
-Flutter's basic widgets, such as `Padding`, `Semantics`, and `Image`, are also left out of the map, because Material and Cupertino widgets contain so many of them that your own would be hard to find. The ones in the list above still appear.
+Flutter's basic widgets, such as `Padding`, `Semantics`, and `SizedBox`, are also left out of the map, because Material and Cupertino widgets contain so many of them that your own would be hard to find. The ones in the list above still appear.
 
 1. **Add the dev dependencies** in `pubspec.yaml`:
 
