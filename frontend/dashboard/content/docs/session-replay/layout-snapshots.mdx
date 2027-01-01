@@ -58,9 +58,9 @@ The Material and Cupertino widgets in this list are included whether your app im
 
 ### Include your own widgets
 
-If your app is built from custom widgets, the default list won't say much about your UI. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package scans your project and generates a map of the widget types your code declares or uses, including widgets from packages you depend on, so snapshots show your real widget names. Private widgets (names starting with `_`) are left out.
+Snapshots don't include your own widgets until you give the SDK a list of them. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package generates that list, called a widget map, from your code. It covers the widgets you write and the ones you use from other packages.
 
-Flutter's basic widgets, such as `Padding`, `Semantics`, and `SizedBox`, are also left out of the map, because Material and Cupertino widgets contain so many of them that your own would be hard to find. The ones in the list above still appear.
+The map skips private widgets (names starting with `_`) and Flutter's basic widgets, such as `Padding`, `Semantics`, and `SizedBox`. A single Material button contains several of these, and they would crowd out your own widgets in the snapshot. Leaving them out of the map doesn't affect the widgets in the table above.
 
 1. **Add the dev dependencies** in `pubspec.yaml`:
 
