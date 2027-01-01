@@ -30,7 +30,7 @@ export default function Page() {
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-12">
-      <div className="mb-8 flex flex-col gap-2">
+      <div className="mb-10 flex max-w-xl flex-col gap-2">
         <h1 className="text-3xl font-semibold">Blog</h1>
         <p className="text-fd-muted-foreground">{blogDescription}</p>
       </div>
