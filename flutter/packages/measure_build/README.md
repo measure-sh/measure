@@ -5,8 +5,8 @@ Flutter's base `Widget` class. This generated map is used by the Measure SDK to 
 snapshots with proper widget type information.
 
 The map holds your own widgets, Material and Cupertino widgets, and widgets from other packages. It leaves out Flutter's
-basic widgets, such as `Padding`, `Semantics` and `Image`, to keep snapshots readable. The SDK already includes the most
-useful ones, such as `Text`, `Row` and `ListView`.
+basic widgets, such as `Padding`, `Semantics` and `SizedBox`, to keep snapshots readable. The SDK already includes the most
+useful ones, such as `Text`, `Image` and `ListView`.
 
 Material and Cupertino widgets can come from Flutter and from the `material_ui` and `cupertino_ui` packages, even in one
 app. Generate the map if your app uses those packages and is built with `--obfuscate`. The SDK can't recognize their

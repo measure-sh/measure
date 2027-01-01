@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/layout_snapshot_capture.dart';
@@ -158,6 +160,34 @@ void main() {
       expect(_containsWidgetType(result.snapshot, 'Row'), isTrue);
       expect(_containsWidgetType(result.snapshot, 'ElevatedButton'), isTrue);
       expect(_containsWidgetType(result.snapshot, 'IconButton'), isTrue);
+    });
+
+    testWidgets('captures images and icons', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            children: [
+              Image.memory(
+                base64Decode(
+                  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+                ),
+                width: 40,
+                height: 40,
+              ),
+              const Icon(Icons.star),
+            ],
+          ),
+        ),
+      );
+
+      final element = tester.element(find.byType(Row));
+      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+
+      expect(
+        result!.snapshot.children.map((node) => (node.label, node.type)),
+        [('Image', 'image'), ('Icon', 'image')],
+      );
     });
 
     testWidgets('filters by screen bounds', (WidgetTester tester) async {

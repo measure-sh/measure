@@ -38,6 +38,8 @@ String? getFrameworkWidgetName(Widget widget) {
     ScrollView _ => 'ScrollView',
     Text _ => 'Text',
     RichText _ => 'RichText',
+    Image _ => 'Image',
+    Icon _ => 'Icon',
     _ => null,
   };
   return type;
@@ -136,6 +138,10 @@ String getWidgetElementType(Widget widget) {
     // Text types
     Text _ => 'text',
     RichText _ => 'text',
+
+    // Image types
+    Image _ => 'image',
+    Icon _ => 'image',
 
     // Input types
     TextField _ => 'input',
