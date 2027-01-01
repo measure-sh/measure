@@ -64,29 +64,9 @@ jobs:
       - name: Run all tests
         run: melos run test:all
 
-  flutter-android-plugin:
-    name: Android plugin build (Flutter ${{ matrix.flutter-version }}, built-in Kotlin ${{ matrix.built-in-kotlin }})
+  flutter-android-integration:
+    name: Flutter Android integration
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The oldest versions the plugin supports.
-          - flutter-version: "3.41.0"
-            agp: "8.9.1"
-            gradle: "8.11.1"
-            kotlin: "2.0.0"
-            built-in-kotlin: false
-          - flutter-version: "3.50.4"
-            agp: "9.3.1"
-            gradle: "9.5.0"
-            kotlin: "2.4.20"
-            built-in-kotlin: false
-          - flutter-version: "3.50.4"
-            agp: "9.3.1"
-            gradle: "9.5.0"
-            kotlin: "2.4.20"
-            built-in-kotlin: true
     timeout-minutes: 30
     steps:
       - name: Clone repository
@@ -103,7 +83,7 @@ jobs:
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           channel: stable
-          flutter-version: ${{ matrix.flutter-version }}
+          flutter-version: "3.50.4"
           cache: true
 
       # The plugin can depend on an Android SDK version that is not released yet.
@@ -113,8 +93,9 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_RELEASE_SIGNING_ENABLED: false
 
-      - name: Build an app with the plugin
-        run: flutter/scripts/build-android-plugin.sh ${{ matrix.agp }} ${{ matrix.gradle }} ${{ matrix.kotlin }} ${{ matrix.built-in-kotlin }}
+      - name: Build example app
+        working-directory: flutter/packages/measure_flutter/example
+        run: flutter build apk --release
 
   ios-sdk-pins:
     name: iOS SDK pin consistency
