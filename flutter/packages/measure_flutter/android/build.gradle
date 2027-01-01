@@ -26,6 +26,8 @@ apply plugin: "com.android.library"
 def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger()
 def builtInKotlin = agpMajor >= 9 && providers.gradleProperty("android.builtInKotlin").getOrElse("true").toBoolean()
 if (!builtInKotlin) {
+    // Flutter searches this file for the usual "apply plugin" line and warns
+    // every app that uses the plugin, even when the line is conditional.
     pluginManager.apply("kotlin-android")
 }
 
@@ -67,6 +69,8 @@ android {
     }
 }
 
-tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile).configureEach {
-    compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+    }
 }
