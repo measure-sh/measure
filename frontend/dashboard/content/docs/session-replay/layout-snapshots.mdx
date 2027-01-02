@@ -80,6 +80,8 @@ The map skips private widgets (names starting with `_`) and Flutter's basic widg
 
    A file that can't be read is skipped with a warning, and the build carries on. Widgets used only in that file are left out of the map.
 
+   In a large app this takes about a minute. [Ente Photos](https://github.com/ente-io/ente), an open source app with about 1,180 Dart files, takes 54 seconds on an Apple M2 Pro, not counting its other code generators. Every rebuild scans the whole app, so changing one file takes about as long. If that's too slow for `watch`, run `build` after you add new widgets instead.
+
 3. **Pass the map to the SDK** during initialization:
 
    ```dart
