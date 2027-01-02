@@ -231,6 +231,7 @@ dependencies {
     androidTestImplementation(libs.androidx.rules)
     androidTestImplementation(libs.androidx.uiautomator)
     androidTestImplementation(libs.squareup.okhttp.mockwebserver)
+    androidTestImplementation(libs.squareup.okhttp.tls)
     androidTestUtil(libs.androidx.orchestrator)
     androidTestImplementation(libs.androidx.benchmark.junit4)
 
