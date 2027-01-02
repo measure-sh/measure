@@ -3,6 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/gesture_label_extractor.dart';
+import 'package:measure_flutter/src/screenshot/msr_mask.dart';
+
+/// Stands in for [MsrMask] in an obfuscated app, where its type name changes.
+class _ObfuscatedMask extends MsrMask {
+  const _ObfuscatedMask({required super.child});
+}
 
 void main() {
   group('extractGestureLabels', () {
@@ -115,6 +121,22 @@ void main() {
           extractGestureLabels(tester.element(find.byKey(const Key('root'))));
 
       expect(labels.semanticLabel, 'Add item to cart');
+    });
+
+    testWidgets('does not capture masked text when the mask has another type name', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Center(
+            key: Key('root'),
+            child: _ObfuscatedMask(child: Text('Account 1234567890')),
+          ),
+        ),
+      );
+
+      final labels =
+          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+
+      expect(labels.label, isNull);
     });
   });
 }

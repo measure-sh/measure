@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../screenshot/msr_mask.dart';
 import 'layout_snapshot_widget_filters.dart';
 import 'widget_recognizer.dart';
 
@@ -40,9 +41,7 @@ GestureLabels extractGestureLabels(
       return;
     }
 
-    // Respect MsrMask. Detected by type name to avoid a hard dependency until the
-    // widget lands; replace with `widget is MsrMask` once it is available.
-    if (widget.runtimeType.toString() == 'MsrMask') {
+    if (widget is MsrMask) {
       return;
     }
 
