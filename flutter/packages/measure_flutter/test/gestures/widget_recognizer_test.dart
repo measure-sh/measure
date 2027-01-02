@@ -51,6 +51,14 @@ class Card extends StatelessWidget {
   Widget build(BuildContext context) => const Text('Balance');
 }
 
+/// An app's own widget that has the name of an input field but only shows text.
+class CupertinoTextField extends StatelessWidget {
+  const CupertinoTextField({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Text('1234567890');
+}
+
 /// Stands in for a widget whose name was changed by obfuscation.
 class Xy extends StatelessWidget {
   const Xy({super.key});
@@ -139,6 +147,38 @@ void main() {
     );
 
     expect(rects, [Offset.zero & tester.getSize(find.text('Balance'))]);
+  });
+
+  testWidgets('masks text in an app widget that is named like an input field', (tester) async {
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: RepaintBoundary(key: boundaryKey, child: const CupertinoTextField()),
+    ));
+
+    final rects = ScreenshotMask().findRectsToMask(
+      boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary,
+      boundaryKey.currentContext! as Element,
+      ScreenshotMaskLevel.allTextExceptClickable,
+    );
+
+    expect(rects, [Offset.zero & tester.getSize(find.text('1234567890'))]);
+  });
+
+  testWidgets('does not mask the hint of an input field when clickable text is visible', (tester) async {
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: RepaintBoundary(key: boundaryKey, child: const TextField()),
+    ));
+
+    final rects = ScreenshotMask().findRectsToMask(
+      boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary,
+      boundaryKey.currentContext! as Element,
+      ScreenshotMaskLevel.allTextExceptClickable,
+    );
+
+    expect(rects, isEmpty);
   });
 
   testWidgets('captures widgets recognized by name next to widgets from Flutter', (tester) async {

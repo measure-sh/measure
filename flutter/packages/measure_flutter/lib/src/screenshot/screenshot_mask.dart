@@ -33,7 +33,7 @@ class ScreenshotMask {
       final widget = element.widget;
       final isClickable = clickable ||
           getClickableWidgetName(widget) != null ||
-          recognizer.isInputField(widget);
+          (recognizer.isInputField(widget) && _containsTextInput(element));
 
       if (renderObject is RenderBox &&
           renderObject.hasSize &&
@@ -58,6 +58,25 @@ class ScreenshotMask {
 
     visit(rootElement, clickable: false);
     return rects;
+  }
+
+  /// Whether there is a real input field under [element].
+  ///
+  /// An app's own widget can have the name of an input field and only show
+  /// text, which has to stay masked.
+  bool _containsTextInput(Element element) {
+    var found = false;
+    void visit(Element node) {
+      if (found) return;
+      if (node.widget is EditableText) {
+        found = true;
+        return;
+      }
+      node.visitChildElements(visit);
+    }
+
+    visit(element);
+    return found;
   }
 
   /// Whether the subtree at [renderObject] is not painted and can be skipped.
