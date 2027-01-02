@@ -209,6 +209,7 @@ dependencies {
     testImplementation(libs.androidx.compose.ui)
     testImplementation(libs.androidx.material3)
     testImplementation(libs.squareup.okhttp.mockwebserver)
+    testImplementation(libs.squareup.okhttp.tls)
     testImplementation(libs.androidx.work.runtime)
     testImplementation(libs.androidx.work.testing)
 

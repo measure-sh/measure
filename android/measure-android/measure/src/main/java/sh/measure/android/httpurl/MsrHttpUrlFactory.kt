@@ -2,10 +2,8 @@ package sh.measure.android.httpurl
 
 import sh.measure.android.Measure
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLConnection
-import javax.net.ssl.HttpsURLConnection
 
 /**
  * Public entry point that the Gradle plugin's bytecode rewrite calls into.
@@ -23,26 +21,7 @@ object MsrHttpUrlFactory {
     @JvmStatic
     fun wrap(connection: URLConnection?): URLConnection? {
         if (connection == null) return null
-        // Don't double-wrap if we somehow encounter our own wrapper.
-        if (connection is MsrHttpURLConnection || connection is MsrHttpsURLConnection) {
-            return connection
-        }
-        val collector = Measure.getHttpUrlConnectionEventCollector() ?: return connection
-        if (!collector.isEnabled()) return connection
-
-        val url = try {
-            connection.url.toString()
-        } catch (e: Throwable) {
-            return connection
-        }
-        val recorder = collector.newRecorder(url)
-        if (!recorder.isTracked()) return connection
-
-        return when (connection) {
-            is HttpsURLConnection -> MsrHttpsURLConnection(connection, recorder)
-            is HttpURLConnection -> MsrHttpURLConnection(connection, recorder)
-            else -> connection
-        }
+        return Measure.getHttpUrlConnectionEventCollector()?.wrap(connection) ?: connection
     }
 
     @JvmStatic

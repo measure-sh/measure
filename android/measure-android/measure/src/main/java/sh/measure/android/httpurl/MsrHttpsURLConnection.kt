@@ -24,97 +24,90 @@ internal class MsrHttpsURLConnection(
     private val delegate: HttpsURLConnection,
     private val recorder: HttpUrlConnectionRecorder,
 ) : HttpsURLConnection(delegate.url) {
-    @Volatile private var wrappedRequestStream: RequestOutputStream? = null
+    override fun disconnect() = recorder.disconnect()
 
-    @Volatile private var wrappedResponseStream: ResponseInputStream? = null
+    override fun usingProxy(): Boolean = delegate.usingProxy()
 
-    @Volatile private var wrappedErrorStream: ResponseInputStream? = null
+    override fun connect() = recorder.connect { delegate.connect() }
 
-    private fun startRecording() {
-        recorder.onRequestStart(delegate)
-    }
+    override fun getInputStream(): InputStream? = recorder.inputStream()
 
-    override fun getCipherSuite(): String = delegate.cipherSuite
+    override fun getErrorStream(): InputStream? = recorder.errorStream()
+
+    override fun getOutputStream(): OutputStream? = recorder.outputStream()
+
+    override fun getContent(): Any? = recorder.content { delegate.content }
+
+    override fun getContent(classes: Array<out Class<*>>?): Any? = recorder.content { delegate.getContent(classes) }
+
+    override fun getResponseCode(): Int = recorder.awaitResponse { delegate.responseCode }
+
+    override fun getResponseMessage(): String? = recorder.awaitResponse { delegate.responseMessage }
+
+    override fun getContentLength(): Int = recorder.awaitResponse { delegate.contentLength }
+
+    @RequiresApi(Build.VERSION_CODES.N)
+    override fun getContentLengthLong(): Long = recorder.awaitResponse { delegate.contentLengthLong }
+
+    override fun getContentType(): String? = recorder.awaitResponse { delegate.contentType }
+
+    override fun getContentEncoding(): String? = recorder.awaitResponse { delegate.contentEncoding }
+
+    override fun getExpiration(): Long = recorder.awaitResponse { delegate.expiration }
+
+    override fun getDate(): Long = recorder.awaitResponse { delegate.date }
+
+    override fun getLastModified(): Long = recorder.awaitResponse { delegate.lastModified }
+
+    override fun getHeaderField(name: String?): String? = recorder.awaitResponse { delegate.getHeaderField(name) }
+
+    override fun getHeaderField(n: Int): String? = recorder.awaitResponse { delegate.getHeaderField(n) }
+
+    override fun getHeaderFieldKey(n: Int): String? = recorder.awaitResponse { delegate.getHeaderFieldKey(n) }
+
+    override fun getHeaderFields(): Map<String, List<String>>? = recorder.awaitResponse { delegate.headerFields }
+
+    override fun getHeaderFieldInt(name: String?, default: Int): Int = recorder.awaitResponse { delegate.getHeaderFieldInt(name, default) }
+
+    @RequiresApi(Build.VERSION_CODES.N)
+    override fun getHeaderFieldLong(name: String?, default: Long): Long = recorder.awaitResponse { delegate.getHeaderFieldLong(name, default) }
+
+    override fun getHeaderFieldDate(name: String?, default: Long): Long = recorder.awaitResponse { delegate.getHeaderFieldDate(name, default) }
+
+    override fun getCipherSuite(): String? = delegate.cipherSuite
 
     @Throws(SSLPeerUnverifiedException::class)
-    override fun getPeerPrincipal(): Principal = delegate.peerPrincipal
+    override fun getPeerPrincipal(): Principal? = delegate.peerPrincipal
 
     override fun getLocalPrincipal(): Principal? = delegate.localPrincipal
 
     @Throws(SSLPeerUnverifiedException::class)
-    override fun getServerCertificates(): Array<Certificate> = delegate.serverCertificates
+    override fun getServerCertificates(): Array<Certificate>? = delegate.serverCertificates
 
     override fun getLocalCertificates(): Array<Certificate>? = delegate.localCertificates
 
-    override fun getHostnameVerifier(): HostnameVerifier = delegate.hostnameVerifier
+    override fun getHostnameVerifier(): HostnameVerifier? = delegate.hostnameVerifier
 
-    override fun setHostnameVerifier(v: HostnameVerifier) {
+    override fun setHostnameVerifier(v: HostnameVerifier?) {
         delegate.hostnameVerifier = v
     }
 
-    override fun getSSLSocketFactory(): SSLSocketFactory = delegate.sslSocketFactory
+    override fun getSSLSocketFactory(): SSLSocketFactory? = delegate.sslSocketFactory
 
-    override fun setSSLSocketFactory(sf: SSLSocketFactory) {
+    override fun setSSLSocketFactory(sf: SSLSocketFactory?) {
         delegate.sslSocketFactory = sf
     }
 
-    override fun disconnect() {
-        try {
-            delegate.disconnect()
-        } finally {
-            recorder.finalizeAndTrack()
-        }
-    }
-
-    override fun usingProxy(): Boolean = delegate.usingProxy()
-
-    override fun connect() {
-        startRecording()
-        try {
-            delegate.connect()
-        } catch (e: IOException) {
-            recorder.onFailure(e)
-            recorder.finalizeAndTrack()
-            throw e
-        }
-    }
-
-    override fun getResponseCode(): Int {
-        startRecording()
-        return try {
-            val code = delegate.responseCode
-            recorder.onResponseHeadersReceived(delegate)
-            code
-        } catch (e: IOException) {
-            recorder.onResponseHeadersReceived(delegate)
-            recorder.onFailure(e)
-            recorder.finalizeAndTrack()
-            throw e
-        }
-    }
-
-    override fun getResponseMessage(): String? = delegate.responseMessage
-
-    override fun setRequestMethod(method: String) {
+    override fun setRequestMethod(method: String?) {
         delegate.requestMethod = method
     }
 
-    override fun getRequestMethod(): String = delegate.requestMethod
+    override fun getRequestMethod(): String? = delegate.requestMethod
 
     override fun getInstanceFollowRedirects(): Boolean = delegate.instanceFollowRedirects
 
     override fun setInstanceFollowRedirects(followRedirects: Boolean) {
         delegate.instanceFollowRedirects = followRedirects
-    }
-
-    override fun getErrorStream(): InputStream? {
-        val raw = delegate.errorStream ?: return null
-        recorder.onResponseHeadersReceived(delegate)
-        val cached = wrappedErrorStream
-        if (cached != null) return cached
-        val wrapped = ResponseInputStream(raw, recorder)
-        wrappedErrorStream = wrapped
-        return wrapped
     }
 
     override fun setChunkedStreamingMode(chunklen: Int) {
@@ -129,82 +122,7 @@ internal class MsrHttpsURLConnection(
         delegate.setFixedLengthStreamingMode(contentLength)
     }
 
-    override fun getHeaderFieldDate(name: String, default: Long): Long = delegate.getHeaderFieldDate(name, default)
-
-    override fun getInputStream(): InputStream {
-        startRecording()
-        val cached = wrappedResponseStream
-        if (cached != null) return cached
-        return try {
-            val raw = delegate.inputStream
-            recorder.onResponseHeadersReceived(delegate)
-            val wrapped = ResponseInputStream(raw, recorder)
-            wrappedResponseStream = wrapped
-            wrapped
-        } catch (e: IOException) {
-            recorder.onResponseHeadersReceived(delegate)
-            recorder.onFailure(e)
-            throw e
-        }
-    }
-
-    override fun getOutputStream(): OutputStream {
-        startRecording()
-        val cached = wrappedRequestStream
-        if (cached != null) return cached
-        return try {
-            val raw = delegate.outputStream
-            val wrapped = RequestOutputStream(raw, recorder)
-            wrappedRequestStream = wrapped
-            wrapped
-        } catch (e: IOException) {
-            recorder.onFailure(e)
-            recorder.finalizeAndTrack()
-            throw e
-        }
-    }
-
-    override fun getURL(): URL = delegate.url
-
-    override fun getContentLength(): Int = delegate.contentLength
-
-    @RequiresApi(Build.VERSION_CODES.N)
-    override fun getContentLengthLong(): Long = delegate.contentLengthLong
-
-    override fun getContentType(): String? = delegate.contentType
-
-    override fun getContentEncoding(): String? = delegate.contentEncoding
-
-    override fun getExpiration(): Long = delegate.expiration
-
-    override fun getDate(): Long = delegate.date
-
-    override fun getLastModified(): Long = delegate.lastModified
-
-    override fun getHeaderField(name: String?): String? = delegate.getHeaderField(name)
-
-    override fun getHeaderFields(): Map<String, List<String>> = delegate.headerFields
-
-    override fun getHeaderFieldInt(name: String, default: Int): Int = delegate.getHeaderFieldInt(name, default)
-
-    @RequiresApi(Build.VERSION_CODES.N)
-    override fun getHeaderFieldLong(name: String, default: Long): Long = delegate.getHeaderFieldLong(name, default)
-
-    override fun getHeaderFieldKey(n: Int): String? = delegate.getHeaderFieldKey(n)
-
-    override fun getHeaderField(n: Int): String? = delegate.getHeaderField(n)
-
-    @Throws(IOException::class)
-    override fun getContent(): Any? {
-        startRecording()
-        return delegate.content
-    }
-
-    @Throws(IOException::class)
-    override fun getContent(classes: Array<out Class<*>>?): Any? {
-        startRecording()
-        return delegate.getContent(classes)
-    }
+    override fun getURL(): URL? = delegate.url
 
     @Throws(IOException::class)
     override fun getPermission(): Permission? = delegate.permission
@@ -245,17 +163,17 @@ internal class MsrHttpsURLConnection(
         delegate.defaultUseCaches = defaultusecaches
     }
 
-    override fun setRequestProperty(key: String, value: String?) {
+    override fun setRequestProperty(key: String?, value: String?) {
         delegate.setRequestProperty(key, value)
     }
 
-    override fun addRequestProperty(key: String, value: String?) {
+    override fun addRequestProperty(key: String?, value: String?) {
         delegate.addRequestProperty(key, value)
     }
 
-    override fun getRequestProperty(key: String): String? = delegate.getRequestProperty(key)
+    override fun getRequestProperty(key: String?): String? = delegate.getRequestProperty(key)
 
-    override fun getRequestProperties(): Map<String, List<String>> = delegate.requestProperties
+    override fun getRequestProperties(): Map<String, List<String>>? = delegate.requestProperties
 
     override fun setConnectTimeout(timeout: Int) {
         delegate.connectTimeout = timeout

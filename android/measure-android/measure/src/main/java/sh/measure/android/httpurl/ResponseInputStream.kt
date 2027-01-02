@@ -1,85 +1,59 @@
 package sh.measure.android.httpurl
 
-import okio.Buffer
-import okio.BufferedSource
-import okio.buffer
-import okio.source
+import sh.measure.android.http.BodyRecorder
+import sh.measure.android.http.HttpCallRecord
+import java.io.IOException
 import java.io.InputStream
 
 /**
- * Tees reads into an in-memory [Buffer] (capped at [MAX_BODY_SIZE_BYTES]). When the
- * stream returns EOF or is closed, reports the captured response body back to the
- * recorder and finalises the event.
+ * Passes every call straight to [stream], copies what was read, and ends the call when the body is
+ * done. [body] is null when the response body should not be recorded.
+ *
+ * `skip` is not overridden, so skipped bytes are read and recorded. Android's own stream skips the
+ * same way.
  */
 internal class ResponseInputStream(
-    delegate: InputStream,
-    private val recorder: HttpUrlConnectionRecorder,
+    private val stream: InputStream,
+    private val body: BodyRecorder?,
+    private val record: HttpCallRecord,
 ) : InputStream() {
-    private val source: BufferedSource = delegate.source().buffer()
-    private val capture = Buffer()
-    private var truncated = false
-    private var finished = false
-    private var closed = false
+    override fun read(): Int = call({ stream.read() }) { byte -> body?.write(byte) }
 
-    override fun read(): Int {
-        if (source.exhausted()) {
-            finishOnce()
-            return -1
-        }
-        val b = source.readByte().toInt() and 0xff
-        captureByte(b)
-        return b
+    override fun read(b: ByteArray): Int = read(b, 0, b.size)
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int = call({ stream.read(b, off, len) }) { count -> if (count > 0) body?.write(b, off, count) }
+
+    override fun available(): Int = stream.available()
+
+    override fun markSupported(): Boolean = stream.markSupported()
+
+    override fun mark(readlimit: Int) = stream.mark(readlimit)
+
+    override fun reset() {
+        stream.reset()
+        // The app is about to read the same bytes again, which would record them twice.
+        body?.stop()
     }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        val n = source.read(b, off, len)
-        if (n == -1) {
-            finishOnce()
-        } else if (n > 0) {
-            captureBytes(b, off, n)
-        }
-        return n
-    }
-
-    // Bytes already pulled into okio's buffer are guaranteed non-blocking;
-    // this is a legal lower bound per the InputStream contract.
-    override fun available(): Int = source.buffer.size.toInt()
 
     override fun close() {
-        if (closed) return
-        closed = true
         try {
-            source.close()
+            stream.close()
         } finally {
-            finishOnce()
+            record.onActivity()
+            record.end()
         }
     }
 
-    private fun finishOnce() {
-        if (finished) return
-        finished = true
-        recorder.onResponseBodyComplete(capture.readByteArray(), truncated)
-        recorder.finalizeAndTrack()
-    }
-
-    private fun captureByte(b: Int) {
-        if (truncated) return
-        if (capture.size >= MAX_BODY_SIZE_BYTES) {
-            truncated = true
-            return
+    private inline fun call(read: () -> Int, onRead: (Int) -> Unit): Int = record.duringCall {
+        val result = try {
+            read()
+        } catch (e: IOException) {
+            record.setFailure(e)
+            record.end()
+            throw e
         }
-        capture.writeByte(b)
-    }
-
-    private fun captureBytes(b: ByteArray, off: Int, len: Int) {
-        if (truncated) return
-        val remaining = MAX_BODY_SIZE_BYTES - capture.size
-        if (remaining <= 0) {
-            truncated = true
-            return
-        }
-        val toCopy = minOf(len.toLong(), remaining).toInt()
-        capture.write(b, off, toCopy)
-        if (toCopy < len) truncated = true
+        record.onActivity()
+        if (result == -1) record.end() else onRead(result)
+        result
     }
 }

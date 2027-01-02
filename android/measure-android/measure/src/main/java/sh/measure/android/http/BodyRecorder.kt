@@ -14,6 +14,7 @@ import java.nio.charset.CodingErrorAction
  * sends the event.
  */
 internal class BodyRecorder(private val contentType: String?) : OutputStream() {
+    private val single = ByteArray(1)
     private var bytes = EMPTY
     private var size = 0
     private var isTruncated = false
@@ -27,17 +28,25 @@ internal class BodyRecorder(private val contentType: String?) : OutputStream() {
 
     @Synchronized
     override fun write(b: Int) {
-        if (reserve(1) == 1) {
-            bytes[size++] = b.toByte()
-        }
+        single[0] = b.toByte()
+        write(single, 0, 1)
     }
 
     @Synchronized
     override fun write(b: ByteArray, off: Int, len: Int) {
-        val count = reserve(len)
-        if (count > 0) {
+        if (isStopped || isTruncated) return
+        try {
+            val count = minOf(len, MAX_BODY_SIZE_BYTES - size)
+            if (size + count > bytes.size) {
+                val capacity = maxOf(size + count, bytes.size * 2, MIN_CAPACITY)
+                bytes = bytes.copyOf(minOf(capacity, MAX_BODY_SIZE_BYTES))
+            }
             b.copyInto(bytes, size, off, off + count)
             size += count
+            isTruncated = count < len
+        } catch (_: Throwable) {
+            // This runs inside the app's own read or write, which must not fail if memory runs out.
+            stop()
         }
     }
 
@@ -68,22 +77,6 @@ internal class BodyRecorder(private val contentType: String?) : OutputStream() {
         if (size == 0) null else decode()
     } finally {
         stop()
-    }
-
-    private fun reserve(count: Int): Int {
-        if (isStopped || isTruncated) return 0
-        val accepted = minOf(count, MAX_BODY_SIZE_BYTES - size)
-        isTruncated = accepted < count
-        if (size + accepted > bytes.size) {
-            val capacity = maxOf(size + accepted, bytes.size * 2, MIN_CAPACITY)
-            try {
-                bytes = bytes.copyOf(minOf(capacity, MAX_BODY_SIZE_BYTES))
-            } catch (_: OutOfMemoryError) {
-                stop()
-                return 0
-            }
-        }
-        return accepted
     }
 
     private fun decode(): String {
