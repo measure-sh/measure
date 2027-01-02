@@ -2,12 +2,15 @@ package sh.measure.android.okhttp
 
 import okhttp3.Call
 import okhttp3.Connection
+import okhttp3.Dispatcher
 import okhttp3.EventListener
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
@@ -295,4 +298,44 @@ internal class OkHttpDataListenerTest {
     }
 
     private fun httpUrl() = HttpUrl.Builder().scheme("https").host("www.measure.sh").build()
+
+    @Test
+    fun `OkHttpEventListener delegates the callbacks added in OkHttp 5`() {
+        assumeTrue(EventListener::class.java.methods.any { it.name == "retryDecision" })
+        val callbacks = mutableListOf<String>()
+        // Tests compile against OkHttp 4, where these are new methods and not overrides.
+        val delegate = object : EventListener() {
+            @Suppress("unused")
+            fun dispatcherQueueStart(call: Call, dispatcher: Dispatcher) {
+                callbacks.add("dispatcherQueueStart")
+            }
+
+            @Suppress("unused")
+            fun dispatcherQueueEnd(call: Call, dispatcher: Dispatcher) {
+                callbacks.add("dispatcherQueueEnd")
+            }
+
+            @Suppress("unused")
+            fun retryDecision(call: Call, exception: IOException, retry: Boolean) {
+                callbacks.add("retryDecision $retry")
+            }
+
+            @Suppress("unused")
+            fun followUpDecision(call: Call, networkResponse: Response, nextRequest: Request?) {
+                callbacks.add("followUpDecision $nextRequest")
+            }
+        }
+        val listener = OkHttpEventListener(signalProcessor, delegate)
+        val call = mock<Call>()
+
+        listener.dispatcherQueueStart(call, Dispatcher())
+        listener.dispatcherQueueEnd(call, Dispatcher())
+        listener.retryDecision(call, IOException(), true)
+        listener.followUpDecision(call, mock<Response>(), null)
+
+        assertEquals(
+            listOf("dispatcherQueueStart", "dispatcherQueueEnd", "retryDecision true", "followUpDecision null"),
+            callbacks,
+        )
+    }
 }

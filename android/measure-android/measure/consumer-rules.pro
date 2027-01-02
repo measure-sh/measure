@@ -5,6 +5,7 @@
 -keepnames class okhttp3.OkHttpClient
 # OkHttp is an optional dependency; silence the classes the SDK references when the app doesn't use it.
 -dontwarn okhttp3.Call
+-dontwarn okhttp3.Dispatcher
 -dontwarn okhttp3.EventListener
 -dontwarn okhttp3.EventListener$Factory
 -dontwarn okhttp3.Headers

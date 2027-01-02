@@ -184,7 +184,9 @@ dependencies {
     compileOnly(libs.androidx.compose.ui)
     compileOnly(libs.androidx.navigation.compose)
     compileOnly(libs.androidx.navigation.fragment)
-    compileOnly(libs.squareup.okhttp)
+    // Newer than what most apps use, so that an app's own event listener gets every callback. Apps
+    // can still run OkHttp 4.7.0 and up.
+    compileOnly(libs.squareup.okhttp.compile)
 
     // Compile only, so consumers who do not need ProfilingManager uploads are not forced to
     // pull WorkManager (and its transitive Room dependency). Profiling is enabled only when the

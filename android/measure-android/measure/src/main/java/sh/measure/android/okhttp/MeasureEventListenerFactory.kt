@@ -2,6 +2,7 @@ package sh.measure.android.okhttp
 
 import okhttp3.Call
 import okhttp3.Connection
+import okhttp3.Dispatcher
 import okhttp3.EventListener
 import okhttp3.Handshake
 import okhttp3.HttpUrl
@@ -177,5 +178,23 @@ internal class OkHttpEventListener(
 
     override fun secureConnectStart(call: Call) {
         delegate?.secureConnectStart(call)
+    }
+
+    // The callbacks below were added in OkHttp 5 and are never called on older versions.
+
+    override fun dispatcherQueueStart(call: Call, dispatcher: Dispatcher) {
+        delegate?.dispatcherQueueStart(call, dispatcher)
+    }
+
+    override fun dispatcherQueueEnd(call: Call, dispatcher: Dispatcher) {
+        delegate?.dispatcherQueueEnd(call, dispatcher)
+    }
+
+    override fun retryDecision(call: Call, exception: IOException, retry: Boolean) {
+        delegate?.retryDecision(call, exception, retry)
+    }
+
+    override fun followUpDecision(call: Call, networkResponse: Response, nextRequest: Request?) {
+        delegate?.followUpDecision(call, networkResponse, nextRequest)
     }
 }
