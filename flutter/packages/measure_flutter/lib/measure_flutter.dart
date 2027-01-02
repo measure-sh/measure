@@ -933,6 +933,7 @@ class Measure implements MeasureApi {
   ///           colors: BugReportColors(
   ///             primaryColor: Color(0xFF1565C0),
   ///             backgroundColor: Color(0xFFFFFFFF),
+  ///             brightness: Brightness.light,
   ///           ),
   ///         ),
   ///         attributes: {
