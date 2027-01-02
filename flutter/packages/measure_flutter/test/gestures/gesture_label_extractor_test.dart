@@ -140,6 +140,26 @@ void main() {
       expect(labels.semanticLabel, 'Delete');
     });
 
+    testWidgets('does not capture labels of a tapped widget inside a mask', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MsrMask(
+            child: Semantics(
+              key: const Key('root'),
+              label: 'Balance',
+              child: const Text('12,500'),
+            ),
+          ),
+        ),
+      );
+
+      final labels =
+          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+
+      expect(labels.label, isNull);
+      expect(labels.semanticLabel, isNull);
+    });
+
     testWidgets('does not capture masked text when the mask has another type name', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(

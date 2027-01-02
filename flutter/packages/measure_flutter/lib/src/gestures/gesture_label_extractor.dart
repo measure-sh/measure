@@ -20,11 +20,14 @@ class GestureLabels {
 ///
 /// The first visible [Text] found in tree order is captured and truncated.
 /// Text from input fields is never captured, and `MsrMask`-wrapped subtrees are
-/// skipped to honor the same masking applied to screenshots.
+/// skipped to honor the same masking applied to screenshots. An [element] inside
+/// an `MsrMask` has no labels.
 GestureLabels extractGestureLabels(
   Element element, {
   Map<Type, String>? widgetFilter,
 }) {
+  if (_isInsideMask(element)) return GestureLabels.empty;
+
   final recognizer = WidgetRecognizer(widgetFilter);
   String? label;
   String? semanticLabel;
@@ -65,6 +68,15 @@ GestureLabels extractGestureLabels(
     label != null ? _truncate(label!) : null,
     semanticLabel != null ? _truncate(semanticLabel!) : null,
   );
+}
+
+bool _isInsideMask(Element element) {
+  var isMasked = false;
+  element.visitAncestorElements((ancestor) {
+    isMasked = ancestor.widget is MsrMask;
+    return !isMasked;
+  });
+  return isMasked;
 }
 
 String? _semanticLabelOf(Widget widget) {
