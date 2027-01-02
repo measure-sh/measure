@@ -115,13 +115,14 @@ class WidgetAnalyzerBuilder extends Builder {
     }
 
     final widgets = <InterfaceType>{};
+    final conditionalUris = <LibraryElement, Set<Uri>>{};
     for (final directory in scanDirectories) {
       try {
         await for (final input in buildStep.findAssets(Glob('$directory$_kDartFileGlob'))) {
           if (input.path.contains(_kGeneratedFilePattern) || input.path == outputPath) {
             continue;
           }
-          await _scanFile(buildStep, input, widgets);
+          await _scanFile(buildStep, input, widgets, conditionalUris);
         }
       } catch (e) {
         log.warning('Skipped the directory $directory, it could not be read: $e');
@@ -134,14 +135,19 @@ class WidgetAnalyzerBuilder extends Builder {
     await buildStep.writeAsString(outputId, _generateDartFile(widgets));
   }
 
-  Future<void> _scanFile(BuildStep buildStep, AssetId input, Set<InterfaceType> widgets) async {
+  Future<void> _scanFile(
+    BuildStep buildStep,
+    AssetId input,
+    Set<InterfaceType> widgets,
+    Map<LibraryElement, Set<Uri>> conditionalUris,
+  ) async {
     try {
       final resolver = buildStep.resolver;
       if (!await resolver.isLibrary(input)) {
         return;
       }
       final library = await resolver.libraryFor(input);
-      if (_needsUnsupportedLibrary(library)) {
+      if (_needsUnsupportedLibrary(library, conditionalUris)) {
         log.info('Skipped ${input.path}, it does not compile for Android and iOS');
         return;
       }
@@ -165,7 +171,14 @@ class WidgetAnalyzerBuilder extends Builder {
   /// Whether [library] imports a library that does not exist on Android and
   /// iOS, directly or through other files. Importing it in the generated file
   /// would then fail the app's build.
-  bool _needsUnsupportedLibrary(LibraryElement library) {
+  ///
+  /// [conditionalUris] is shared between all files of a build. Most files
+  /// import the same libraries, and parsing those again for every file takes
+  /// minutes in a large app.
+  bool _needsUnsupportedLibrary(
+    LibraryElement library,
+    Map<LibraryElement, Set<Uri>> conditionalUris,
+  ) {
     final visited = <LibraryElement>{};
     final pending = [library];
     while (pending.isNotEmpty) {
@@ -173,7 +186,7 @@ class WidgetAnalyzerBuilder extends Builder {
       final uri = current.uri.toString();
       if (_kUnsupportedLibraries.contains(uri)) return true;
       if (uri.startsWith(_kDartUriPrefix) || !visited.add(current)) continue;
-      final conditional = _conditionalUris(current);
+      final conditional = conditionalUris.putIfAbsent(current, () => _conditionalUris(current));
       pending.addAll([
         ...current.firstFragment.importedLibraries,
         ...current.exportedLibraries,
