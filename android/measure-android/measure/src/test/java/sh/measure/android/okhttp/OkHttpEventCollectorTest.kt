@@ -1,28 +1,41 @@
 package sh.measure.android.okhttp
 
+import okhttp3.Cache
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.mockito.Mockito
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import sh.measure.android.config.ConfigProvider
 import sh.measure.android.events.EventType
 import sh.measure.android.events.SignalProcessor
 import sh.measure.android.fakes.FakeConfigProvider
 import sh.measure.android.fakes.NoopLogger
 import sh.measure.android.utils.AndroidTimeProvider
 import sh.measure.android.utils.TestClock
+import java.io.IOException
 import java.net.ConnectException
+import kotlin.concurrent.thread
 
 class OkHttpEventCollectorTest {
     private val logger = NoopLogger()
@@ -36,6 +49,10 @@ class OkHttpEventCollectorTest {
         configProvider,
     )
     private val mockWebServer = MockWebServer()
+
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
     private val clientWithInterceptor: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor(MeasureOkHttpApplicationInterceptor(okHttpEventCollector))
         .eventListenerFactory { okHttpEventCollector }.build()
@@ -629,6 +646,299 @@ class OkHttpEventCollectorTest {
             isSampled = any(),
         )
         Assert.assertNull(captor.firstValue.response_body)
+    }
+
+    @Test
+    fun `tracks one event per call when calls run in parallel`() {
+        val captor = argumentCaptor<HttpData>()
+        okHttpEventCollector.register()
+        mockWebServer.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = MockResponse().setBody("ok")
+        }
+        val url = mockWebServer.url("/").toString()
+
+        // When
+        val threads = List(16) { threadIndex ->
+            thread {
+                repeat(60) { callIndex ->
+                    val request = Request.Builder().url("$url$threadIndex/$callIndex").build()
+                    clientWithInterceptor.newCall(request).execute().use { it.body!!.string() }
+                }
+            }
+        }
+        threads.forEach { it.join() }
+
+        // Then
+        verify(signalProcessor, times(960)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertEquals(960, captor.allValues.map { it.url }.toSet().size)
+    }
+
+    @Test
+    fun `does not track a failure when OkHttp retries and succeeds`() {
+        val captor = argumentCaptor<HttpData>()
+        mockWebServer.enqueue(MockResponse().setBody("first"))
+        mockWebServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        mockWebServer.enqueue(MockResponse().setBody("second"))
+        val request = Request.Builder().url(mockWebServer.url("/")).build()
+        clientWithInterceptor.newCall(request).execute().use { it.body!!.string() }
+        okHttpEventCollector.register()
+
+        // When
+        clientWithInterceptor.newCall(request).execute().use { it.body!!.string() }
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertEquals(200, captor.firstValue.status_code)
+        Assert.assertNull(captor.firstValue.failure_reason)
+        Assert.assertEquals(3, mockWebServer.requestCount)
+    }
+
+    @Test
+    fun `tracks a failure and no status when a redirect fails to connect`() {
+        val captor = argumentCaptor<HttpData>()
+        val deadServer = MockWebServer()
+        val deadUrl = deadServer.url("/").toString()
+        deadServer.shutdown()
+        mockWebServer.enqueue(MockResponse().setResponseCode(302).setHeader("Location", deadUrl))
+        okHttpEventCollector.register()
+
+        // When
+        Assert.assertThrows(ConnectException::class.java) {
+            clientWithInterceptor.newCall(Request.Builder().url(mockWebServer.url("/")).build()).execute()
+        }
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertNull(captor.firstValue.status_code)
+        Assert.assertEquals(emptyMap<String, String>(), captor.firstValue.response_headers)
+        Assert.assertEquals("java.net.ConnectException", captor.firstValue.failure_reason)
+    }
+
+    @Test
+    fun `tracks the failure when a retry fails and an interceptor returns its own response`() {
+        val captor = argumentCaptor<HttpData>()
+        val client = clientWithInterceptor.newBuilder()
+            .retryOnConnectionFailure(false)
+            .addInterceptor { chain ->
+                val denied = chain.proceed(chain.request())
+                denied.close()
+                try {
+                    chain.proceed(chain.request())
+                } catch (_: IOException) {
+                    denied.newBuilder().code(200).body("{}".toResponseBody("application/json".toMediaType())).build()
+                }
+            }
+            .build()
+        mockWebServer.enqueue(MockResponse().setResponseCode(401))
+        mockWebServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        okHttpEventCollector.register()
+
+        // When
+        client.newCall(Request.Builder().url(mockWebServer.url("/")).build()).execute().close()
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertNull(captor.firstValue.status_code)
+        Assert.assertNull(captor.firstValue.response_body)
+        Assert.assertEquals("java.io.IOException", captor.firstValue.failure_reason)
+    }
+
+    @Test
+    fun `tracks status and failure when the connection drops while reading the body`() {
+        val captor = argumentCaptor<HttpData>()
+        mockWebServer.enqueue(
+            MockResponse().setBody("a".repeat(1_000_000))
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY),
+        )
+        okHttpEventCollector.register()
+
+        // When
+        val response = clientWithInterceptor.newCall(Request.Builder().url(mockWebServer.url("/")).build()).execute()
+        Assert.assertThrows(IOException::class.java) { response.body!!.string() }
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertEquals(200, captor.firstValue.status_code)
+        Assert.assertNotNull(captor.firstValue.failure_reason)
+    }
+
+    @Test
+    fun `tracks status for a cached response`() {
+        val captor = argumentCaptor<HttpData>()
+        val cache = Cache(temporaryFolder.newFolder(), 1_000_000)
+        val client = clientWithInterceptor.newBuilder().cache(cache).build()
+        mockWebServer.enqueue(MockResponse().setBody("ok").setHeader("Cache-Control", "max-age=60"))
+        val request = Request.Builder().url(mockWebServer.url("/")).build()
+        client.newCall(request).execute().use { it.body!!.string() }
+        okHttpEventCollector.register()
+
+        // When
+        client.newCall(request).execute().use { it.body!!.string() }
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertEquals(200, captor.firstValue.status_code)
+        Assert.assertEquals(1, mockWebServer.requestCount)
+    }
+
+    @Test
+    fun `tracks one event when Measure listeners and interceptors are added twice`() {
+        val captor = argumentCaptor<HttpData>()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(MeasureOkHttpApplicationInterceptor(okHttpEventCollector))
+            .addInterceptor(MeasureOkHttpApplicationInterceptor(okHttpEventCollector))
+            .eventListenerFactory {
+                OkHttpEventListener(okHttpEventCollector, OkHttpEventListener(okHttpEventCollector, null))
+            }
+            .build()
+        okHttpEventCollector.register()
+
+        // When
+        simulateSuccessfulPostRequest(client = client, requestBody = "request", responseBody = "response")
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertEquals("request", captor.firstValue.request_body)
+        Assert.assertEquals("response", captor.firstValue.response_body)
+    }
+
+    @Test
+    fun `returns the response and tracks the event when the SDK throws`() {
+        val captor = argumentCaptor<HttpData>()
+        val configProvider = mock<ConfigProvider>()
+        whenever(configProvider.shouldTrackHttpEvent(any())).thenReturn(true)
+        whenever(configProvider.shouldTrackHttpRequestBody(any())).thenThrow(IllegalStateException())
+        whenever(configProvider.shouldTrackHttpResponseBody(any())).thenThrow(IllegalStateException())
+        val collector = OkHttpEventCollectorImpl(logger, signalProcessor, timeProvider, configProvider)
+        val client = OkHttpClient.Builder()
+            .addInterceptor(MeasureOkHttpApplicationInterceptor(collector))
+            .eventListenerFactory { collector }
+            .build()
+        collector.register()
+
+        // When
+        simulateSuccessfulPostRequest(client = client, statusCode = 201)
+
+        // Then
+        verify(signalProcessor, times(1)).track(
+            data = captor.capture(),
+            timestamp = any(),
+            type = any(),
+            attributes = any(),
+            userDefinedAttributes = any(),
+            attachments = any(),
+            threadName = anyOrNull(),
+            sessionId = anyOrNull(),
+            userTriggered = any(),
+            isSampled = any(),
+        )
+        Assert.assertEquals(201, captor.firstValue.status_code)
+    }
+
+    @Test
+    fun `does not fail the request when deciding to track or sending the event throws`() {
+        val configProvider = mock<ConfigProvider>()
+        whenever(configProvider.shouldTrackHttpEvent(any())).thenThrow(IllegalStateException()).thenReturn(true)
+        whenever(
+            signalProcessor.track(
+                data = any<HttpData>(),
+                timestamp = any(),
+                type = any(),
+                attributes = any(),
+                userDefinedAttributes = any(),
+                attachments = any(),
+                threadName = anyOrNull(),
+                sessionId = anyOrNull(),
+                userTriggered = any(),
+                isSampled = any(),
+            ),
+        ).thenThrow(IllegalStateException())
+        val collector = OkHttpEventCollectorImpl(logger, signalProcessor, timeProvider, configProvider)
+        val client = OkHttpClient.Builder()
+            .addInterceptor(MeasureOkHttpApplicationInterceptor(collector))
+            .eventListenerFactory { collector }
+            .build()
+        collector.register()
+
+        simulateSuccessfulPostRequest(client = client)
+        simulateSuccessfulPostRequest(client = client)
     }
 
     /**

@@ -138,6 +138,7 @@ internal class OkHttpEventListener(
     }
 
     override fun cacheHit(call: Call, response: Response) {
+        signalProcessor?.cacheHit(call, response)
         delegate?.cacheHit(call, response)
     }
 
@@ -166,6 +167,7 @@ internal class OkHttpEventListener(
     }
 
     override fun satisfactionFailure(call: Call, response: Response) {
+        signalProcessor?.satisfactionFailure(call, response)
         delegate?.satisfactionFailure(call, response)
     }
 

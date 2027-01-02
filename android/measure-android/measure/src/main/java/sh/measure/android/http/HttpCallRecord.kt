@@ -101,6 +101,7 @@ internal class HttpCallRecord(
     fun endAfterResponseBody() {
         var shouldEnd = false
         update {
+            dropEarlierResponse()
             isEndingAfterBody = true
             shouldEnd = !isResponseBodyOpen
         }
@@ -109,24 +110,27 @@ internal class HttpCallRecord(
 
     /**
      * Marks the response so far as belonging to an earlier attempt, for a call that is retried or
-     * redirected. It is dropped if the new attempt fails, and replaced if it succeeds.
+     * redirected. It is dropped if the new attempt gets no response, and replaced if it does.
      */
     fun onNewAttempt() = update { isResponseFromEarlierAttempt = true }
 
     fun setFailure(failure: Throwable) = logger.guard {
         val description = failure.message
         update {
-            if (isResponseFromEarlierAttempt) {
-                statusCode = null
-                responseHeaders = emptyMap()
-                responseBody?.stop()
-                responseBody = null
-                isResponseBodyOpen = false
-            }
+            dropEarlierResponse()
             failureReason = failure.javaClass.name
             failureDescription = description
             onActivity()
         }
+    }
+
+    private fun dropEarlierResponse() {
+        if (!isResponseFromEarlierAttempt) return
+        statusCode = null
+        responseHeaders = emptyMap()
+        responseBody?.stop()
+        responseBody = null
+        isResponseBodyOpen = false
     }
 
     fun onActivity() = update { lastActivityTime = timeProvider.elapsedRealtime }

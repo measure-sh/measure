@@ -2,6 +2,7 @@ package sh.measure.android.okhttp
 
 import okhttp3.Call
 import okhttp3.EventListener
+import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
 import okio.Buffer
@@ -9,10 +10,17 @@ import okio.ByteString
 import sh.measure.android.config.ConfigProvider
 import sh.measure.android.events.EventType
 import sh.measure.android.events.SignalProcessor
+import sh.measure.android.http.BodyRecorder
+import sh.measure.android.http.HttpCallRecord
+import sh.measure.android.http.guard
 import sh.measure.android.logger.LogLevel
 import sh.measure.android.logger.Logger
 import sh.measure.android.utils.TimeProvider
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.util.Collections
+import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal abstract class OkHttpEventCollector :
@@ -29,13 +37,12 @@ internal class OkHttpEventCollectorImpl(
     private val configProvider: ConfigProvider,
 ) : OkHttpEventCollector() {
     private val enabled = AtomicBoolean(false)
-    private val httpDataBuilders: MutableMap<String, HttpData.Builder> by lazy(
-        LazyThreadSafetyMode.NONE,
-    ) { mutableMapOf() }
+
+    // OkHttp never ends a call if the app doesn't close its response, so the keys are weak.
+    private val records: MutableMap<Call, HttpCallRecord> = Collections.synchronizedMap(WeakHashMap())
 
     companion object {
         private const val MAX_BODY_SIZE_BYTES = 256 * 1024L
-        private const val BODY_TRUNCATED_MESSAGE = "\n... [Body truncated - exceeded 256KB limit]"
     }
 
     override fun register() {
@@ -46,189 +53,127 @@ internal class OkHttpEventCollectorImpl(
         enabled.compareAndSet(true, false)
     }
 
-    override fun callStart(call: Call) {
-        if (!enabled.get()) return
-        val key = getIdentityHash(call)
+    override fun callStart(call: Call) = logger.guard {
+        // A client made with newBuilder() has two Measure listeners, and both report the same call.
+        if (!enabled.get() || records.containsKey(call)) return
         val request = call.request()
         val url = request.url.toString()
-        if (configProvider.shouldTrackHttpEvent(url)) {
-            httpDataBuilders[key] =
-                HttpData.Builder().url(url).startTime(timeProvider.elapsedRealtime)
-                    .method(request.method.lowercase())
-                    .client(HttpClientName.OK_HTTP)
-        }
+        if (!configProvider.shouldTrackHttpEvent(url)) return
+        val record = HttpCallRecord(
+            url = url,
+            client = HttpClientName.OK_HTTP,
+            logger = logger,
+            timeProvider = timeProvider,
+            onEnd = ::track,
+        )
+        record.start(request.method)
+        records[call] = record
     }
 
-    override fun requestHeadersEnd(call: Call, request: Request) {
-        val key = getIdentityHash(call)
+    override fun dnsStart(call: Call, domainName: String) = onNewAttempt(call)
+
+    override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) = onNewAttempt(call)
+
+    override fun requestHeadersStart(call: Call) = onNewAttempt(call)
+
+    override fun requestHeadersEnd(call: Call, request: Request) = logger.guard {
+        val record = records[call] ?: return
         if (configProvider.shouldTrackHttpRequestBody(request.url.toString())) {
-            val filteredHeaders = request.headers.names()
-                .filter { headerName ->
-                    configProvider.shouldTrackHttpHeader(headerName)
-                }
-                .associateWith { headerName ->
-                    request.headers.values(headerName).joinToString()
-                }
-
-            httpDataBuilders[key]?.requestHeaders(filteredHeaders)
+            record.setRequestHeaders(trackedHeaders(request.headers))
         }
     }
 
-    override fun requestFailed(call: Call, ioe: IOException) {
-        val key = getIdentityHash(call)
-        val builder = httpDataBuilders[key]
-        builder?.failureReason(ioe.javaClass.name)?.failureDescription(ioe.message)
-            ?.endTime(timeProvider.elapsedRealtime)
+    override fun responseHeadersEnd(call: Call, response: Response) = onResponse(call, response)
+
+    override fun cacheHit(call: Call, response: Response) = onResponse(call, response)
+
+    override fun satisfactionFailure(call: Call, response: Response) = onResponse(call, response)
+
+    // An interceptor can hide a network failure from the app and return its own response, so OkHttp
+    // reports that the call ended well. If OkHttp tries again and gets a response, that clears this.
+    override fun requestFailed(call: Call, ioe: IOException) = logger.guard {
+        // A two-way call can get its whole response even if sending the rest of the request fails.
+        if (call.request().body?.isDuplex() != true) records[call]?.setFailure(ioe)
     }
 
-    override fun responseHeadersEnd(call: Call, response: Response) {
-        val key = getIdentityHash(call)
-        if (configProvider.shouldTrackHttpResponseBody(call.request().url.toString())) {
-            val filteredHeaders = response.headers.names()
-                .filter { headerName ->
-                    configProvider.shouldTrackHttpHeader(headerName)
-                }
-                .associateWith { headerName ->
-                    response.headers.values(headerName).joinToString()
-                }
+    override fun responseFailed(call: Call, ioe: IOException) = logger.guard { records[call]?.setFailure(ioe) }
 
-            httpDataBuilders[key]?.responseHeaders(filteredHeaders)
-        }
-
-        httpDataBuilders[key]?.statusCode(response.code)
+    override fun callEnd(call: Call) = logger.guard {
+        val record = records.remove(call) ?: return
+        record.onActivity()
+        record.end()
     }
 
-    override fun responseFailed(call: Call, ioe: IOException) {
-        val key = getIdentityHash(call)
-        val builder = httpDataBuilders[key]
-        builder?.failureReason(ioe.javaClass.name)?.failureDescription(ioe.message)
-            ?.endTime(timeProvider.elapsedRealtime)
-        trackEvent(call, builder)
+    override fun callFailed(call: Call, ioe: IOException) = logger.guard {
+        val record = records.remove(call) ?: return
+        record.setFailure(ioe)
+        record.end()
     }
 
-    override fun callEnd(call: Call) {
-        val key = getIdentityHash(call)
-        val builder = httpDataBuilders[key]
-        builder?.endTime(timeProvider.elapsedRealtime)
-        trackEvent(call, builder)
-    }
-
-    override fun callFailed(call: Call, ioe: IOException) {
-        val key = getIdentityHash(call)
-        val builder = httpDataBuilders[key]
-        builder?.failureReason(ioe.javaClass.name)?.failureDescription(ioe.message)
-            ?.endTime(timeProvider.elapsedRealtime)
-        trackEvent(call, builder)
-    }
-
-    override fun request(call: Call, request: Request) {
+    override fun request(call: Call, request: Request) = logger.guard {
+        val record = records[call] ?: return
         val contentType = request.header("Content-Type") ?: request.body?.contentType()?.toString()
         if (configProvider.shouldTrackHttpRequestBody(request.url.toString()) &&
-            isJsonContentType(contentType)
+            BodyRecorder.isRecordable(contentType, request.header("Content-Encoding"))
         ) {
-            val key = getIdentityHash(call)
-            val builder = httpDataBuilders[key]
-            val requestBody = getRequestBodyByteArray(request)
-            val decodedBody = requestBody?.decodeToString(0, requestBody.size, false)
-            builder?.requestBody(decodedBody)
+            getRequestBodyByteArray(request)?.let { body ->
+                record.setRequestBody(BodyRecorder(contentType).apply { write(body) })
+            }
         }
     }
 
-    override fun response(call: Call, request: Request, response: Response) {
+    override fun response(call: Call, request: Request, response: Response) = logger.guard {
+        val record = records[call] ?: return
+        val contentType = response.header("Content-Type")
         if (configProvider.shouldTrackHttpResponseBody(request.url.toString()) &&
-            isJsonContentType(response.header("Content-Type"))
+            BodyRecorder.isRecordable(contentType, response.header("Content-Encoding"))
         ) {
-            val key = getIdentityHash(call)
-            val builder = httpDataBuilders[key]
-            val responseBody = getResponseBodyByteString(response)
-            builder?.responseBody(responseBody?.utf8())
+            getResponseBodyByteString(response)?.let { body ->
+                record.setResponseBody(BodyRecorder(contentType).apply { write(body.toByteArray()) })
+            }
         }
     }
 
-    private fun trackEvent(call: Call, builder: HttpData.Builder?) {
-        val key = getIdentityHash(call)
-        if (!httpDataBuilders.containsKey(key)) {
-            return
+    private fun onNewAttempt(call: Call) = logger.guard { records[call]?.onNewAttempt() }
+
+    private fun onResponse(call: Call, response: Response) = logger.guard {
+        val record = records[call] ?: return
+        record.setStatusCode(response.code)
+        if (configProvider.shouldTrackHttpResponseBody(call.request().url.toString())) {
+            record.setResponseHeaders(trackedHeaders(response.headers))
         }
-        if (!enabled.get()) {
-            httpDataBuilders.remove(key)
-            return
-        }
-        builder?.let {
-            val httpEvent = it.build()
-            signalProcessor.track(
-                type = EventType.HTTP,
-                timestamp = timeProvider.now(),
-                data = httpEvent,
-            )
-        }
-        httpDataBuilders.remove(key)
+    }
+
+    private fun trackedHeaders(headers: Headers): Map<String, String> = headers.names()
+        .filter { configProvider.shouldTrackHttpHeader(it) }
+        .associateWith { headers.values(it).joinToString() }
+
+    private fun track(data: HttpData) {
+        if (!enabled.get()) return
+        signalProcessor.track(
+            type = EventType.HTTP,
+            timestamp = timeProvider.now(),
+            data = data,
+        )
     }
 
     private fun getResponseBodyByteString(response: Response): ByteString? {
-        response.body?.let { responseBody ->
-            try {
-                val source = responseBody.source()
-                val contentLength = responseBody.contentLength()
-                val requestSize = if (contentLength < 0) {
-                    MAX_BODY_SIZE_BYTES
-                } else {
-                    minOf(MAX_BODY_SIZE_BYTES, contentLength)
-                }
-                source.request(requestSize)
-
-                return source.buffer.use { buffer ->
-                    val actualSize = buffer.size
-
-                    if (actualSize <= MAX_BODY_SIZE_BYTES) {
-                        buffer.snapshot()
-                    } else {
-                        val truncatedBytes = buffer.readByteString(MAX_BODY_SIZE_BYTES)
-                        Buffer().use { tempBuffer ->
-                            tempBuffer.write(truncatedBytes)
-                            tempBuffer.writeUtf8(BODY_TRUNCATED_MESSAGE)
-                            tempBuffer.readByteString()
-                        }
-                    }
-                }
-            } catch (e: IOException) {
-                logger.log(LogLevel.Debug, "Failed to read response body", e)
-            }
-        }
-        return null
-    }
-
-    private fun getRequestBodyByteArray(request: Request): ByteArray? {
-        try {
-            val requestCopy = request.newBuilder().build()
-            val requestBody = requestCopy.body
-            if (requestBody != null) {
-                val contentLength = requestBody.contentLength()
-                if (contentLength > MAX_BODY_SIZE_BYTES) {
-                    return Buffer().use { buffer ->
-                        requestBody.writeTo(buffer)
-                        val truncatedBytes = buffer.readByteArray(MAX_BODY_SIZE_BYTES)
-                        truncatedBytes + BODY_TRUNCATED_MESSAGE.toByteArray()
-                    }
-                } else {
-                    return Buffer().use { buffer ->
-                        requestBody.writeTo(buffer)
-                        val actualSize = buffer.size
-
-                        if (actualSize <= MAX_BODY_SIZE_BYTES) {
-                            buffer.readByteArray()
-                        } else {
-                            val truncatedBytes = buffer.readByteArray(MAX_BODY_SIZE_BYTES)
-                            truncatedBytes + BODY_TRUNCATED_MESSAGE.toByteArray()
-                        }
-                    }
-                }
-            }
+        val source = response.body?.source() ?: return null
+        return try {
+            source.request(MAX_BODY_SIZE_BYTES + 1)
+            source.buffer.snapshot(minOf(source.buffer.size, MAX_BODY_SIZE_BYTES + 1).toInt())
         } catch (e: IOException) {
-            logger.log(LogLevel.Debug, "Failed to read request body", e)
+            logger.log(LogLevel.Debug, "Failed to read response body", e)
+            null
         }
-        return null
     }
 
-    private fun getIdentityHash(call: Call): String = Integer.toHexString(System.identityHashCode(call))
+    private fun getRequestBodyByteArray(request: Request): ByteArray? = try {
+        val buffer = Buffer()
+        request.body?.writeTo(buffer)
+        buffer.readByteArray()
+    } catch (e: IOException) {
+        logger.log(LogLevel.Debug, "Failed to read request body", e)
+        null
+    }
 }
