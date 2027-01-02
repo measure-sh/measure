@@ -23,12 +23,6 @@ Building for Android also needs these versions or later:
 | 3.41 to 3.43 | `8.9.1` | `8.11.1` | `2.0.0`  |
 | 3.50         | `9.1.1` | `9.3.1`  | `2.4.10` |
 
-AGP 9 can compile Kotlin itself, without the Kotlin Gradle plugin. This is called built-in Kotlin. Keep it off below Flutter 3.47. On Flutter 3.50 the SDK works with it on or off, but Flutter turns it off if your app doesn't set it. To use it, set it in `android/gradle.properties`:
-
-```properties
-android.builtInKotlin=true
-```
-
 ## 1. Get the credentials
 
 Create a new app in the _Apps_ section on the dashboard and copy its `API URL` and `API Key`.
