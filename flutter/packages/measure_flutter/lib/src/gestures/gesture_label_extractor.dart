@@ -68,7 +68,9 @@ GestureLabels extractGestureLabels(
 }
 
 String? _semanticLabelOf(Widget widget) {
-  if (widget is Semantics) return _normalize(widget.properties.label);
+  if (widget is Semantics) {
+    return _normalize(widget.properties.label) ?? _normalize(widget.properties.tooltip);
+  }
   if (widget is Icon) return _normalize(widget.semanticLabel);
   if (widget is Image) return _normalize(widget.semanticLabel);
   return _normalize(getTooltipMessage(widget));

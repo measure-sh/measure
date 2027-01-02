@@ -123,6 +123,23 @@ void main() {
       expect(labels.semanticLabel, 'Add item to cart');
     });
 
+    testWidgets('uses the tooltip of a semantics widget as the semantic label', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Semantics(
+            key: const Key('root'),
+            tooltip: 'Delete',
+            child: const Icon(Icons.delete),
+          ),
+        ),
+      );
+
+      final labels =
+          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+
+      expect(labels.semanticLabel, 'Delete');
+    });
+
     testWidgets('does not capture masked text when the mask has another type name', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
