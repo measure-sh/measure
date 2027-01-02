@@ -1,6 +1,4 @@
-import 'dart:io' show Platform;
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 
 class LogScreen extends StatefulWidget {
@@ -38,7 +36,7 @@ class _LogScreenState extends State<LogScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: Platform.isIOS ? null : AppBar(title: const Text('Track Logs')),
+      appBar: AppBar(title: const Text('Track Logs')),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),

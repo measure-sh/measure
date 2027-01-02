@@ -1,6 +1,6 @@
 import 'dart:developer' as developer show log;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LayoutSnapshotPage extends StatelessWidget {
   const LayoutSnapshotPage({super.key});

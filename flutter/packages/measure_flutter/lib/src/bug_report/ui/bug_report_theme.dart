@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 
 /// Text configuration for customizing the bug report UI labels and messages.
 /// 
@@ -63,29 +63,62 @@ class BugReportText {
 }
 
 /// Color configuration for customizing the bug report UI appearance.
-/// 
-/// [BugReportColors] allows you to customize the colors used in the
-/// bug report widget to match your app's brand and design system.
-/// 
+///
+/// The screen has a light and a dark palette and follows the system setting.
+/// Set [brightness] if your app does not follow the system, and any of the
+/// colors to replace the default one.
+///
 /// **Example:**
 /// ```dart
 /// final customColors = BugReportColors(
-///   primaryColor: Colors.blue,
+///   primaryColor: Color(0xFF1565C0),
+///   brightness: Brightness.light,
 /// );
 /// ```
 @immutable
 class BugReportColors {
+  /// Color of the buttons and the text cursor. Defaults to the text color.
   final Color? primaryColor;
+
+  /// Color behind the whole screen.
+  final Color? backgroundColor;
+
+  /// Color of the title and the description.
+  final Color? textColor;
+
+  /// Color of the placeholder and of messages.
+  final Color? secondaryTextColor;
+
+  /// Color of the outlines around the gallery button and the screenshots.
+  final Color? borderColor;
+
+  /// Which palette to use. Defaults to the system setting.
+  final Brightness? brightness;
 
   const BugReportColors({
     this.primaryColor,
+    this.backgroundColor,
+    this.textColor,
+    this.secondaryTextColor,
+    this.borderColor,
+    this.brightness,
   });
 
   BugReportColors copyWith({
     Color? primaryColor,
+    Color? backgroundColor,
+    Color? textColor,
+    Color? secondaryTextColor,
+    Color? borderColor,
+    Brightness? brightness,
   }) {
     return BugReportColors(
       primaryColor: primaryColor ?? this.primaryColor,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
+      textColor: textColor ?? this.textColor,
+      secondaryTextColor: secondaryTextColor ?? this.secondaryTextColor,
+      borderColor: borderColor ?? this.borderColor,
+      brightness: brightness ?? this.brightness,
     );
   }
 
@@ -94,10 +127,22 @@ class BugReportColors {
       identical(this, other) ||
       other is BugReportColors &&
           runtimeType == other.runtimeType &&
-          primaryColor == other.primaryColor;
+          primaryColor == other.primaryColor &&
+          backgroundColor == other.backgroundColor &&
+          textColor == other.textColor &&
+          secondaryTextColor == other.secondaryTextColor &&
+          borderColor == other.borderColor &&
+          brightness == other.brightness;
 
   @override
-  int get hashCode => primaryColor.hashCode;
+  int get hashCode => Object.hash(
+        primaryColor,
+        backgroundColor,
+        textColor,
+        secondaryTextColor,
+        borderColor,
+        brightness,
+      );
 }
 
 /// Complete theme configuration for the bug report UI.
@@ -113,15 +158,17 @@ class BugReportColors {
 ///     sendButton: 'Submit Report',
 ///   ),
 ///   colors: BugReportColors(
-///     primaryColor: Theme.of(context).primaryColor,
+///     primaryColor: Color(0xFF1565C0),
 ///   ),
 /// );
 /// 
 /// // Use in bug report widget
-/// showDialog(
-///   context: context,
-///   builder: (context) => Measure.instance.createBugReportWidget(
-///     theme: customTheme,
+/// Navigator.push(
+///   context,
+///   MaterialPageRoute(
+///     builder: (context) => Measure.instance.createBugReportWidget(
+///       theme: customTheme,
+///     ),
 ///   ),
 /// );
 /// ```

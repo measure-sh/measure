@@ -1,4 +1,5 @@
 import 'package:build_test/build_test.dart';
+import 'package:logging/logging.dart';
 import 'package:measure_build/src/builders/widget_analyzer_builder.dart';
 import 'package:test/test.dart';
 
@@ -25,6 +26,16 @@ abstract class State<T extends StatefulWidget> {
 
 class Container extends StatelessWidget {
   const Container();
+  @override
+  Widget build(Object context) => this;
+}
+''';
+
+const buttonLibrary = '''
+import 'package:flutter/widgets.dart';
+
+class Button<T> extends StatelessWidget {
+  const Button();
   @override
   Widget build(Object context) => this;
 }
@@ -57,7 +68,7 @@ void main() {
           'test_pkg|lib/msr_widgets.g.dart': decodedMatches(allOf([
             contains('// GENERATED CODE - DO NOT MODIFY BY HAND'),
             contains('MyStatelessWidget'),
-            contains("MyStatelessWidget: 'MyStatelessWidget'"),
+            contains("i1.MyStatelessWidget: 'MyStatelessWidget'"),
           ])),
         },
 
@@ -121,9 +132,9 @@ void main() {
           'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
           'test_pkg3|lib/msr_widgets.g.dart': decodedMatches(allOf([
             contains('MyWidget'),
-            isNot(contains("Widget: 'Widget'")),
-            isNot(contains("StatelessWidget: 'StatelessWidget'")),
-            isNot(contains("StatefulWidget: 'StatefulWidget'")),
+            isNot(contains(".Widget: 'Widget'")),
+            isNot(contains(".StatelessWidget: 'StatelessWidget'")),
+            isNot(contains(".StatefulWidget: 'StatefulWidget'")),
           ])),
         },
 
@@ -276,7 +287,7 @@ void main() {
             contains('// GENERATED CODE - DO NOT MODIFY BY HAND'),
             contains('// ignore_for_file: unused_import, implementation_imports'),
             contains('const Map<Type, String> widgetFilter = {'),
-            contains("TestWidget: 'TestWidget',"),
+            contains("i1.TestWidget: 'TestWidget',"),
             contains('};'),
           ])),
         },
@@ -308,12 +319,206 @@ void main() {
           'flutter|lib/msr_widgets.g.dart': anything, // Flutter mock package output
           'test_pkg8|lib/msr_widgets.g.dart': decodedMatches(allOf([
             contains('const Map<Type, String> customWidgetFilter = {'),
-            contains("MyCustomWidget: 'MyCustomWidget',"),
+            contains("i1.MyCustomWidget: 'MyCustomWidget',"),
             isNot(contains('widgetFilter = {')),
           ])),
         },
 
       );
+    });
+
+    test('handles widgets with same name from different libraries', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'old_ui|lib/old_ui.dart': buttonLibrary,
+          'new_ui|lib/new_ui.dart': buttonLibrary,
+          'test_pkg9|lib/my_widget.dart': '''
+            import 'package:old_ui/old_ui.dart' as old;
+            import 'package:new_ui/new_ui.dart';
+
+            final buttons = [old.Button<int>(), Button<String?>()];
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'old_ui|lib/msr_widgets.g.dart': anything,
+          'new_ui|lib/msr_widgets.g.dart': anything,
+          'test_pkg9|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: unused_import, implementation_imports
+
+import 'package:new_ui/new_ui.dart' as i0;
+import 'package:old_ui/old_ui.dart' as i1;
+
+const Map<Type, String> widgetFilter = {
+  i0.Button<String?>: 'Button',
+  i1.Button<int>: 'Button',
+};
+'''),
+        },
+      );
+    });
+
+    test('excludes basic Flutter widgets', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/src/widgets/framework.dart': mockFlutterWidgets,
+          'flutter|lib/widgets.dart': "export 'src/widgets/framework.dart';",
+          'flutter|lib/src/material/button.dart': buttonLibrary,
+          'test_pkg14|lib/my_widget.dart': '''
+            import 'package:flutter/src/material/button.dart';
+            import 'package:flutter/widgets.dart';
+
+            class MyContainer extends Container {
+              const MyContainer();
+            }
+
+            final widgets = [Container(), MyContainer(), Button<Container>()];
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'test_pkg14|lib/msr_widgets.g.dart': decodedMatches(allOf([
+            contains("MyContainer: 'MyContainer'"),
+            contains("Button<i1.Container>: 'Button'"),
+            isNot(contains("'Container'")),
+          ])),
+        },
+      );
+    });
+
+    test('excludes types that would not compile', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'ui|lib/ui.dart': buttonLibrary,
+          'test_pkg11|lib/my_widget.dart': '''
+            import 'dart:async';
+            import 'dart:io';
+            import 'package:ui/ui.dart';
+
+            extension type Label(Button<int> button) implements Button<int> {}
+
+            final buttons = [
+              Label(Button<int>()),
+              Button<HttpClient>(),
+              Button<FutureOr<Object>>(),
+              Button<Object>(),
+            ];
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'ui|lib/msr_widgets.g.dart': anything,
+          'test_pkg11|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: unused_import, implementation_imports
+
+import 'package:ui/ui.dart' as i0;
+
+const Map<Type, String> widgetFilter = {
+  i0.Button<Object>: 'Button',
+  i0.Button<int>: 'Button',
+};
+'''),
+        },
+      );
+    });
+
+    test('skips web-only files', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg12|lib/web_helper.dart': "import 'dart:js_interop';",
+          'test_pkg12|lib/web_view.dart': '''
+            import 'package:flutter/widgets.dart';
+            import 'web_helper.dart';
+
+            class WebView extends StatelessWidget {}
+          ''',
+          'test_pkg12|lib/mobile_view.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class MobileView extends StatelessWidget {}
+          ''',
+          'test_pkg12|lib/home.dart': '''
+            import 'package:flutter/widgets.dart';
+            import 'web_view.dart' if (dart.library.io) 'mobile_view.dart';
+
+            class Home extends StatelessWidget {}
+          ''',
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'test_pkg12|lib/msr_widgets.g.dart': decodedMatches('''
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: unused_import, implementation_imports
+
+import 'package:test_pkg12/home.dart' as i0;
+import 'package:test_pkg12/mobile_view.dart' as i1;
+
+const Map<Type, String> widgetFilter = {
+  i0.Home: 'Home',
+  i1.MobileView: 'MobileView',
+};
+'''),
+        },
+      );
+    });
+
+    test('skips file with syntax errors and logs a warning', () async {
+      final builder = WidgetAnalyzerBuilder(
+        buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
+      );
+      final warnings = <String>[];
+
+      await testBuilder(
+        builder,
+        {
+          'flutter|lib/widgets.dart': mockFlutterWidgets,
+          'test_pkg10|lib/broken.dart': 'class {{{ extends',
+          'test_pkg10|lib/my_widget.dart': '''
+            import 'package:flutter/widgets.dart';
+
+            class WorkingWidget extends StatelessWidget {
+              const WorkingWidget();
+              @override
+              Widget build(Object context) => this;
+            }
+          ''',
+        },
+        onLog: (record) {
+          if (record.level >= Level.WARNING) warnings.add(record.message);
+        },
+        outputs: {
+          'flutter|lib/msr_widgets.g.dart': anything,
+          'test_pkg10|lib/msr_widgets.g.dart':
+              decodedMatches(contains("WorkingWidget: 'WorkingWidget',")),
+        },
+      );
+
+      expect(warnings, [contains('Skipped lib/broken.dart, it could not be read: ')]);
     });
   });
 }

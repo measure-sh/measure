@@ -4,6 +4,16 @@
 Flutter's base `Widget` class. This generated map is used by the Measure SDK to capture layout
 snapshots with proper widget type information.
 
+The map holds your own widgets, Material and Cupertino widgets, and widgets from other packages. It leaves out Flutter's
+basic widgets, such as `Padding`, `Semantics` and `SizedBox`, to keep snapshots readable. The SDK already includes the most
+useful ones, such as `Text`, `Image` and `ListView`.
+
+Material and Cupertino widgets can come from Flutter and from the `material_ui` and `cupertino_ui` packages, even in one
+app. Generate the map if your app uses those packages and is built with `--obfuscate`. The SDK can't recognize their
+widgets without it.
+
+`measure_build` works with `analyzer` 8 to 14.
+
 * [Usage](#usage)
 * [Configuration](#configuration)
 
@@ -27,6 +37,9 @@ dart run build_runner build
 
 This generates `lib/msr_widgets.g.dart` containing a map named `widgetFilter`.
 
+A file that can't be read is skipped with a warning, and the build carries on. Widgets used only in that file are left out
+of the map.
+
 ### 3. Use in Measure SDK initialization
 
 Import the generated file and pass the map to your Measure configuration:
@@ -49,16 +62,17 @@ targets:
   $default:
     builders:
       measure_build|widget_analyzer:
-        # Custom output path (default: 'lib/msr_widgets.g.dart')
-        output_path: lib/src/msr/msr_widgets.g.dart
+        options:
+          # Custom output path (default: 'lib/msr_widgets.g.dart')
+          output_path: lib/src/msr/msr_widgets.g.dart
 
-        # Directories to scan for widgets (default: ['lib'])
-        scan_directories:
-          - lib
-          - custom_widgets
-        
-        # Variable name for the generated map (default: 'widgetFilter')
-        variable_name: msrWidgetFilter
+          # Directories to scan for widgets (default: ['lib'])
+          scan_directories:
+            - lib
+            - custom_widgets
+
+          # Variable name for the generated map (default: 'widgetFilter')
+          variable_name: msrWidgetFilter
 ```
 
 * `output_path` — the path where the generated file will be saved. Defaults to '

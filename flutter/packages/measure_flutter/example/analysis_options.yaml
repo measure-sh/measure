@@ -26,3 +26,9 @@ linter:
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
+
+analyzer:
+  errors:
+    # Flutter's own Material widgets are deprecated. Their replacement needs
+    # Flutter 3.47, and this app must also build on 3.41.
+    deprecated_member_use: ignore

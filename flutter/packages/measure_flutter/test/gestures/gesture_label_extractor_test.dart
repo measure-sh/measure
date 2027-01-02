@@ -1,6 +1,14 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/gesture_label_extractor.dart';
+import 'package:measure_flutter/src/screenshot/msr_mask.dart';
+
+/// Stands in for [MsrMask] in an obfuscated app, where its type name changes.
+class _ObfuscatedMask extends MsrMask {
+  const _ObfuscatedMask({required super.child});
+}
 
 void main() {
   group('extractGestureLabels', () {
@@ -113,6 +121,59 @@ void main() {
           extractGestureLabels(tester.element(find.byKey(const Key('root'))));
 
       expect(labels.semanticLabel, 'Add item to cart');
+    });
+
+    testWidgets('captures the tooltip as semantic label', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Semantics(
+            key: const Key('root'),
+            tooltip: 'Delete',
+            child: const Icon(Icons.delete),
+          ),
+        ),
+      );
+
+      final labels =
+          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+
+      expect(labels.semanticLabel, 'Delete');
+    });
+
+    testWidgets('does not capture labels inside MsrMask', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MsrMask(
+            child: Semantics(
+              key: const Key('root'),
+              label: 'Balance',
+              child: const Text('12,500'),
+            ),
+          ),
+        ),
+      );
+
+      final labels =
+          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+
+      expect(labels.label, isNull);
+      expect(labels.semanticLabel, isNull);
+    });
+
+    testWidgets('does not capture text inside obfuscated MsrMask', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Center(
+            key: Key('root'),
+            child: _ObfuscatedMask(child: Text('Account 1234567890')),
+          ),
+        ),
+      );
+
+      final labels =
+          extractGestureLabels(tester.element(find.byKey(const Key('root'))));
+
+      expect(labels.label, isNull);
     });
   });
 }

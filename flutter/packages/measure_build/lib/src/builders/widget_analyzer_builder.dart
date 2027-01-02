@@ -4,6 +4,7 @@ import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:build/build.dart';
 import 'package:glob/glob.dart';
@@ -23,31 +24,39 @@ const Set<String> _kExcludedWidgets = {
   'StatefulWidget',
 };
 
-const Set<String> _kFlutterBaseWidgetTypes = {
-  'Widget',
-  'StatelessWidget',
-  'StatefulWidget',
-  'InheritedWidget',
-  'RenderObjectWidget',
-  'ProxyWidget',
-};
-
 const String kDefaultVariableName = 'widgetFilter';
 const String _kGeneratedFileHeader = '// GENERATED CODE - DO NOT MODIFY BY HAND';
 const String _kGeneratedFileIgnoreDirective = '// ignore_for_file: unused_import, implementation_imports';
 
 const String _kPackageUriPrefix = 'package:';
 const String _kDartUriPrefix = 'dart:';
-const String _kFileUriPrefix = 'file:';
-const String _kLibPathSeparator = '/lib/';
+const String _kDartInternalUriPrefix = 'dart:_';
+const String _kDartCoreUri = 'dart:core';
 const String _kFlutterLibraryIdentifier = 'flutter';
+const String _kFlutterWidgetsPrefix = 'package:flutter/src/widgets/';
+
+/// Dart libraries that do not exist on Android and iOS.
+const Set<String> _kUnsupportedLibraries = {
+  'dart:html',
+  'dart:indexed_db',
+  'dart:js',
+  'dart:js_interop',
+  'dart:js_interop_unsafe',
+  'dart:js_util',
+  'dart:mirrors',
+  'dart:svg',
+  'dart:ui_web',
+  'dart:web_audio',
+  'dart:web_gl',
+};
 
 /// Finds all Flutter widgets used in a project and writes them
 /// to a dart file as a map of widget name to class name.
 ///
 /// This builder scans all Dart files in configured directories (defaults to `lib`),
 /// analyzes classes, methods, and their instantiations to discover
-/// all widgets that extend from Flutter's base `Widget` class.
+/// all widgets that extend from Flutter's base `Widget` class. Flutter's own
+/// basic widgets, such as `Padding`, are left out.
 ///
 /// By default, the generated dart file is written to
 /// `lib/msr_widgets.g.dart` and contains a const map named
@@ -55,19 +64,22 @@ const String _kFlutterLibraryIdentifier = 'flutter';
 ///
 /// ## Configuration
 ///
-/// Configure the builder in your `pubspec.yaml`:
+/// Configure the builder in your `build.yaml`:
 ///
 /// ```yaml
-/// measure_build:
-///   widget_analyzer:
-///     # Optional: Custom output path (defaults to 'lib/msr_widgets.g.dart')
-///     output_path: lib/src/msr/msr_widgets.g.dart
-///     # Optional: Directories to scan (defaults to ['lib'])
-///     scan_directories:
-///       - lib
-///       - path/foo/bar/
-///     # Optional: Variable name for the generated map (defaults to 'widgetFilter')
-///     variable_name: customWidgetFilter
+/// targets:
+///   $default:
+///     builders:
+///       measure_build|widget_analyzer:
+///         options:
+///           # Optional: Custom output path (defaults to 'lib/msr_widgets.g.dart')
+///           output_path: lib/src/msr/msr_widgets.g.dart
+///           # Optional: Directories to scan (defaults to ['lib'])
+///           scan_directories:
+///             - lib
+///             - path/foo/bar/
+///           # Optional: Variable name for the generated map (defaults to 'widgetFilter')
+///           variable_name: customWidgetFilter
 /// ```
 ///
 /// ## Usage
@@ -102,246 +114,226 @@ class WidgetAnalyzerBuilder extends Builder {
       return;
     }
 
-    final allWidgets = <String, InterfaceElement>{};
-
-    // Scan all configured directories
+    final widgets = <InterfaceType>{};
+    final conditionalUris = <LibraryElement, Set<Uri>>{};
     for (final directory in scanDirectories) {
-      final dartFiles = Glob('$directory$_kDartFileGlob');
-      await for (final input in buildStep.findAssets(dartFiles)) {
-        if (input.path.contains(_kGeneratedFilePattern) || input.path == outputPath) {
-          continue;
-        }
-        try {
-          final resolver = buildStep.resolver;
-          if (!await resolver.isLibrary(input)) {
+      try {
+        await for (final input in buildStep.findAssets(Glob('$directory$_kDartFileGlob'))) {
+          if (input.path.contains(_kGeneratedFilePattern) || input.path == outputPath) {
             continue;
           }
-          final library = await resolver.libraryFor(input);
-          for (final classElement in library.topLevelElements.whereType<ClassElement>()) {
-            if (_isWidgetClass(classElement)) {
-              final name = classElement.name;
-              if (!_isPrivateWidget(name)) {
-                allWidgets[name] = classElement;
-              }
-            }
-          }
-          await _scanLibraryForWidgets(library, allWidgets);
-        } catch (e) {
-          log.warning('Error processing ${input.path}: $e');
+          await _scanFile(buildStep, input, widgets, conditionalUris);
         }
+      } catch (e) {
+        log.warning('Skipped the directory $directory, it could not be read: $e');
       }
     }
-    allWidgets.removeWhere((name, element) => _kExcludedWidgets.contains(name));
+
+    // The map has to be written even when nothing could be read, because the
+    // app imports it.
     final outputId = AssetId(buildStep.inputId.package, outputPath);
-    final dartCode = _generateDartFile(allWidgets, buildStep.inputId.package, variableName);
-    await buildStep.writeAsString(outputId, dartCode);
-    log.info('Generated $outputPath with ${allWidgets.length} widgets');
+    await buildStep.writeAsString(outputId, _generateDartFile(widgets));
   }
 
-  bool _isWidgetClass(ClassElement element) {
-    return _checkExtendsWidgetRecursively(element, <InterfaceElement>{});
-  }
-
-  Future<void> _scanLibraryForWidgets(LibraryElement library, Map<String, InterfaceElement> widgets) async {
-    for (final element in library.topLevelElements.whereType<ClassElement>()) {
-      final supertype = element.supertype;
-      if (supertype != null) {
-        _checkTypeForWidgets(supertype, widgets);
+  Future<void> _scanFile(
+    BuildStep buildStep,
+    AssetId input,
+    Set<InterfaceType> widgets,
+    Map<LibraryElement, Set<Uri>> conditionalUris,
+  ) async {
+    try {
+      final resolver = buildStep.resolver;
+      if (!await resolver.isLibrary(input)) {
+        return;
       }
-
-      for (final mixin in element.mixins) {
-        _checkTypeForWidgets(mixin, widgets);
+      final library = await resolver.libraryFor(input);
+      if (_needsUnsupportedLibrary(library, conditionalUris)) {
+        log.info('Skipped ${input.path}, it does not compile for Android and iOS');
+        return;
       }
-
-      for (final field in element.fields) {
-        _checkTypeForWidgets(field.type, widgets);
+      final result = await library.session.getResolvedLibraryByElement(library);
+      if (result is! ResolvedLibraryResult) {
+        log.warning('Skipped ${input.path}, it could not be read: $result');
+        return;
       }
-      for (final method in element.methods) {
-        _checkTypeForWidgets(method.returnType, widgets);
-        for (final param in method.parameters) {
-          _checkTypeForWidgets(param.type, widgets);
-        }
-
-        final session = element.library.session;
-        try {
-          final result = await session.getResolvedLibraryByElement(element.library);
-          if (result is ResolvedLibraryResult) {
-            for (final unit in result.units) {
-              for (final declaration in unit.unit.declarations) {
-                if (declaration is ClassDeclaration) {
-                  for (final member in declaration.members) {
-                    if (member is MethodDeclaration && member.name.lexeme == method.name) {
-                      final visitor = _MethodBodyVisitor();
-                      member.accept(visitor);
-                      widgets.addAll(visitor.widgets);
-                    }
-                  }
-                }
-              }
-            }
-          }
-        } catch (e) {
-          // Ignore errors getting AST
-        }
+      final visitor = _WidgetVisitor(widgets);
+      for (final element in library.classes) {
+        visitor.addType(element.thisType);
       }
+      for (final unit in result.units) {
+        unit.unit.accept(visitor);
+      }
+    } catch (e) {
+      log.warning('Skipped ${input.path}, it could not be read: $e');
     }
   }
 
-  void _checkTypeForWidgets(DartType type, Map<String, InterfaceElement> widgets) {
-    final element = type.element;
-    if (element is InterfaceElement) {
-      if (_checkExtendsWidgetRecursively(element, <InterfaceElement>{})) {
-        final name = element.name;
-        if (!_isPrivateWidget(name)) {
-          widgets[name] = element;
-        }
-      }
+  /// Whether [library] imports a library that does not exist on Android and
+  /// iOS, directly or through other files. Importing it in the generated file
+  /// would then fail the app's build.
+  ///
+  /// [conditionalUris] is shared between all files of a build. Most files
+  /// import the same libraries, and parsing those again for every file takes
+  /// minutes in a large app.
+  bool _needsUnsupportedLibrary(
+    LibraryElement library,
+    Map<LibraryElement, Set<Uri>> conditionalUris,
+  ) {
+    final visited = <LibraryElement>{};
+    final pending = [library];
+    while (pending.isNotEmpty) {
+      final current = pending.removeLast();
+      final uri = current.uri.toString();
+      if (_kUnsupportedLibraries.contains(uri)) return true;
+      if (uri.startsWith(_kDartUriPrefix) || !visited.add(current)) continue;
+      final conditional = conditionalUris.putIfAbsent(current, () => _conditionalUris(current));
+      pending.addAll([
+        ...current.firstFragment.importedLibraries,
+        ...current.exportedLibraries,
+      ].where((dependency) => !conditional.contains(dependency.uri)));
     }
-
-    // Also check generic type arguments
-    if (type is ParameterizedType) {
-      for (final typeArg in type.typeArguments) {
-        _checkTypeForWidgets(typeArg, widgets);
-      }
-    }
+    return false;
   }
 
-  String _generateDartFile(Map<String, InterfaceElement> widgets, String packageName, String variableName) {
-    final buffer = StringBuffer();
-    final imports = <String>{};
+  /// Returns the libraries that [library] imports or exports for some
+  /// platforms only, such as `import 'web.dart' if (dart.library.io) 'io.dart'`.
+  Set<Uri> _conditionalUris(LibraryElement library) {
+    final parsed = library.session.getParsedLibraryByElement(library);
+    if (parsed is! ParsedLibraryResult) return {};
+    return {
+      for (final unit in parsed.units)
+        for (final directive in unit.unit.directives.whereType<NamespaceDirective>())
+          if (directive.configurations.isNotEmpty)
+            for (final uri in [directive.uri, ...directive.configurations.map((it) => it.uri)])
+              if (uri.stringValue case final value?) library.uri.resolve(value),
+    };
+  }
 
-    for (final element in widgets.values) {
-      final libraryUri = element.source.uri.toString();
-
-      if (libraryUri.startsWith(_kPackageUriPrefix) || libraryUri.startsWith(_kDartUriPrefix)) {
-        imports.add("import '$libraryUri';");
-      } else if (libraryUri.startsWith(_kFileUriPrefix) && libraryUri.contains(_kLibPathSeparator)) {
-        final libPath = libraryUri.split(_kLibPathSeparator).last;
-        imports.add("import '$_kPackageUriPrefix$packageName/$libPath';");
-      }
+  String _generateDartFile(Set<InterfaceType> widgets) {
+    final libraries = <String>{};
+    final names = <InterfaceType, String>{};
+    for (final widget in widgets) {
+      final name = widget.element.name;
+      final typeLibraries = _librariesOf(widget);
+      if (name == null || typeLibraries == null) continue;
+      names[widget] = name;
+      libraries.addAll(typeLibraries);
     }
 
-    // Write header comment
-    buffer.writeln(_kGeneratedFileHeader);
-    buffer.writeln(_kGeneratedFileIgnoreDirective);
-    buffer.writeln();
+    final sortedLibraries = libraries.toList()..sort();
+    final prefixes = {
+      for (final (index, library) in sortedLibraries.indexed) library: 'i$index',
+    };
+    final entries = {
+      for (final MapEntry(key: type, value: name) in names.entries)
+        "  ${_codeOf(type, prefixes)}: '$name',": (name, _codeOf(type, prefixes)),
+    }.entries.toList()
+      ..sort((a, b) {
+        final byName = a.value.$1.compareTo(b.value.$1);
+        return byName != 0 ? byName : a.value.$2.compareTo(b.value.$2);
+      });
 
-    // Write imports
-    final sortedImports = imports.toList()..sort();
-    for (final import in sortedImports) {
-      buffer.writeln(import);
+    final buffer = StringBuffer()
+      ..writeln(_kGeneratedFileHeader)
+      ..writeln(_kGeneratedFileIgnoreDirective)
+      ..writeln();
+    prefixes.forEach((library, prefix) => buffer.writeln("import '$library' as $prefix;"));
+    buffer
+      ..writeln()
+      ..writeln('const Map<Type, String> $variableName = {');
+    for (final entry in entries) {
+      buffer.writeln(entry.key);
     }
-    buffer.writeln();
-
-    // Write the map
-    buffer.writeln('const Map<Type, String> $variableName = {');
-
-    final sortedWidgets = widgets.keys.toList()..sort();
-    for (final widgetName in sortedWidgets) {
-      buffer.writeln('  $widgetName: \'$widgetName\',');
-    }
-
     buffer.writeln('};');
-
     return buffer.toString();
   }
 
-  bool _checkExtendsWidgetRecursively(InterfaceElement element, Set<InterfaceElement> visited) {
-    if (!visited.add(element)) {
-      return false;
+  /// Returns the libraries to import for [type], or null if [type] cannot be
+  /// written in the generated file.
+  Set<String>? _librariesOf(DartType type) {
+    if (type is DynamicType || type is VoidType) return {};
+    if (type is! InterfaceType) return null;
+    // Dart treats FutureOr<Object> and Object as the same type, and a constant
+    // map cannot have the same key twice.
+    if (type.isDartAsyncFutureOr) return null;
+    final library = type.element.library.uri.toString();
+    final isImportable = library.startsWith(_kPackageUriPrefix) ||
+        (library.startsWith(_kDartUriPrefix) && !library.startsWith(_kDartInternalUriPrefix));
+    if (!isImportable || (type.element.name ?? '_').startsWith('_')) return null;
+    final libraries = {if (library != _kDartCoreUri) library};
+    for (final argument in type.typeArguments) {
+      final argumentLibraries = _librariesOf(argument);
+      if (argumentLibraries == null) return null;
+      libraries.addAll(argumentLibraries);
     }
-
-    final libraryElement = element.library;
-    final library = libraryElement.source.uri.toString();
-
-    if (element.name == 'Widget' && library.contains(_kFlutterLibraryIdentifier)) {
-      return true;
-    }
-
-    if (element is ClassElement) {
-      final supertype = element.supertype;
-      if (supertype != null) {
-        if (_checkExtendsWidgetRecursively(supertype.element, visited)) {
-          return true;
-        }
-      }
-
-      for (final mixin in element.mixins) {
-        if (_checkExtendsWidgetRecursively(mixin.element, visited)) {
-          return true;
-        }
-      }
-    }
-
-    return false;
+    return libraries;
   }
 
-  bool _isPrivateWidget(String name) {
-    return name.startsWith('_');
+  String _codeOf(DartType type, Map<String, String> prefixes) {
+    if (type is VoidType) return 'void';
+    if (type is! InterfaceType) return 'dynamic';
+    final arguments = type.typeArguments.map((argument) => _codeOf(argument, prefixes));
+    final generics = arguments.isEmpty ? '' : '<${arguments.join(', ')}>';
+    final nullable = type.nullabilitySuffix == NullabilitySuffix.question ? '?' : '';
+    final prefix = prefixes[type.element.library.uri.toString()];
+    return '${prefix == null ? '' : '$prefix.'}${type.element.name}$generics$nullable';
   }
 }
 
-/// AST visitor for method bodies to find widget instantiations
-class _MethodBodyVisitor extends RecursiveAstVisitor<void> {
-  final Map<String, InterfaceElement> widgets = {};
+/// Collects the widgets that are declared, created or named in a file.
+class _WidgetVisitor extends RecursiveAstVisitor<void> {
+  final Set<InterfaceType> widgets;
+
+  _WidgetVisitor(this.widgets);
+
+  void addType(DartType? staticType) {
+    // An extension type is the same type at runtime as the one it wraps.
+    final type = staticType?.extensionTypeErasure;
+    if (type is! InterfaceType) return;
+    final name = type.element.name;
+    if (name != null &&
+        !name.startsWith('_') &&
+        !_kExcludedWidgets.contains(name) &&
+        !_isBasicWidget(type) &&
+        _isWidget(type)) {
+      // A nullable type is not a different widget at runtime.
+      widgets.add(type.element.instantiate(
+        typeArguments: type.typeArguments,
+        nullabilitySuffix: NullabilitySuffix.none,
+      ));
+    }
+    type.typeArguments.forEach(addType);
+  }
+
+  /// Whether [type] is one of Flutter's basic widgets, such as `Padding` or
+  /// `Semantics`. Material and Cupertino widgets are built from many of them,
+  /// and they would crowd out the app's own widgets in a layout snapshot. The
+  /// SDK names the useful ones, such as `Text` and `Row`, without the map.
+  bool _isBasicWidget(InterfaceType type) {
+    return type.element.library.uri.toString().startsWith(_kFlutterWidgetsPrefix);
+  }
+
+  bool _isWidget(InterfaceType type) {
+    return [type, ...type.allSupertypes].any((supertype) =>
+        supertype.element.name == 'Widget' &&
+        supertype.element.library.uri.toString().contains(_kFlutterLibraryIdentifier));
+  }
+
+  @override
+  void visitNamedType(NamedType node) {
+    addType(node.type);
+    super.visitNamedType(node);
+  }
 
   @override
   void visitInstanceCreationExpression(InstanceCreationExpression node) {
-    final type = node.staticType;
-    if (type != null && _isWidget(type)) {
-      final element = type.element;
-      if (element is InterfaceElement) {
-        final name = element.name;
-        if (!name.startsWith('_')) {
-          widgets[name] = element;
-        }
-      }
-    }
+    addType(node.staticType);
     super.visitInstanceCreationExpression(node);
   }
 
-  bool _isWidget(DartType type) {
-    final element = type.element;
-    if (element is! InterfaceElement) {
-      return false;
-    }
-
-    return _extendsWidget(element, <InterfaceElement>{});
-  }
-
-  bool _extendsWidget(InterfaceElement element, Set<InterfaceElement> visited) {
-    if (!visited.add(element)) {
-      return false;
-    }
-
-    final libraryElement = element.library;
-    final library = libraryElement.source.uri.toString();
-
-    if (element.name == 'Widget' && library.contains(_kFlutterLibraryIdentifier)) {
-      return true;
-    }
-
-    if (_kFlutterBaseWidgetTypes.contains(element.name) && library.contains(_kFlutterLibraryIdentifier)) {
-      return true;
-    }
-
-    if (element is ClassElement) {
-      final supertype = element.supertype;
-      if (supertype != null) {
-        final supertypeElement = supertype.element;
-        if (_extendsWidget(supertypeElement, visited)) {
-          return true;
-        }
-      }
-
-      for (final mixin in element.mixins) {
-        final mixinElement = mixin.element;
-        if (_extendsWidget(mixinElement, visited)) {
-          return true;
-        }
-      }
-    }
-
-    return false;
+  @override
+  void visitDotShorthandConstructorInvocation(DotShorthandConstructorInvocation node) {
+    addType(node.staticType);
+    super.visitDotShorthandConstructorInvocation(node);
   }
 }

@@ -1,3 +1,7 @@
+// ignore_for_file: deprecated_member_use
+
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/src/gestures/layout_snapshot_capture.dart';
@@ -156,6 +160,72 @@ void main() {
       expect(_containsWidgetType(result.snapshot, 'Row'), isTrue);
       expect(_containsWidgetType(result.snapshot, 'ElevatedButton'), isTrue);
       expect(_containsWidgetType(result.snapshot, 'IconButton'), isTrue);
+    });
+
+    testWidgets('captures images and icons', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            children: [
+              Image.memory(
+                base64Decode(
+                  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+                ),
+                width: 40,
+                height: 40,
+              ),
+              const Icon(Icons.star),
+            ],
+          ),
+        ),
+      );
+
+      final element = tester.element(find.byType(Row));
+      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 1);
+
+      expect(
+        result!.snapshot.children.map((node) => (node.label, node.type)),
+        [('Image', 'image'), ('Icon', 'image')],
+      );
+    });
+
+    testWidgets('captures all widgets when none fills the screen', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Stack(
+            children: [
+              Align(alignment: Alignment.topLeft, child: Text('Title')),
+              Align(alignment: Alignment.bottomLeft, child: Text('Body')),
+            ],
+          ),
+        ),
+      );
+
+      final element = tester.element(find.byType(Stack));
+      final result = LayoutSnapshotCapture.capture(element, devicePixelRatio: 2);
+
+      final root = result!.snapshot;
+      expect((root.label, root.x, root.y), ('MeasureWidget', 0, 0));
+      expect((root.width, root.height), (1600, 1200));
+      expect(root.children.map((node) => node.label), ['Text', 'Text']);
+    });
+
+    testWidgets('detects obfuscated clickable widget at position', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        _RenamedGestureDetector(onTap: () {}, child: const SizedBox.expand()),
+      );
+
+      final result = LayoutSnapshotCapture.capture(
+        tester.element(find.byType(_RenamedGestureDetector)),
+        detectionPosition: const Offset(10, 10),
+        detectionMode: GestureDetectionMode.click,
+        devicePixelRatio: 1,
+      );
+
+      expect(result!.gestureElementType, 'GestureDetector');
+      expect(result.snapshot.label, 'GestureDetector');
     });
 
     testWidgets('filters by screen bounds', (WidgetTester tester) async {
@@ -532,6 +602,11 @@ void main() {
       expect(buttonSnapshot!.type, equals('button'));
     });
   });
+}
+
+// Stands in for an obfuscated build, where the type has another name.
+class _RenamedGestureDetector extends GestureDetector {
+  _RenamedGestureDetector({super.onTap, super.child});
 }
 
 // Helper function to check if a widget type exists in the tree

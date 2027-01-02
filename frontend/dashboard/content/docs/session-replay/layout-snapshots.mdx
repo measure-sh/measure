@@ -52,10 +52,15 @@ A screen can hold thousands of widgets, so snapshots include only common widget 
 | Structure       | `Scaffold`, `CupertinoPageScaffold`, `MaterialApp`, `CupertinoApp`, `Container`, `Row`, `Column`, `Card`                               |
 | Scrolling       | `ListView`, `PageView`, `SingleChildScrollView`, `ScrollView`                                                                          |
 | Text            | `Text`, `RichText`                                                                                                                     |
+| Images          | `Image`, `Icon`                                                                                                                        |
+
+The Material and Cupertino widgets in this list are included whether your app imports them from Flutter or from the `material_ui` and `cupertino_ui` packages. Widgets from the packages are matched by name, and obfuscation changes names. If you use them and build with `--obfuscate`, generate a widget map as described below, or they'll be missing from your snapshots.
 
 ### Include your own widgets
 
-If your app is built from custom widgets, the default list won't say much about your UI. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package scans your project and generates a map of every widget type your code declares or uses, including widgets from packages you depend on, so snapshots show your real widget names. Private widgets (names starting with `_`) are left out.
+Snapshots don't include your own widgets until you give the SDK a list of them. The [measure_build](https://github.com/measure-sh/measure/blob/main/flutter/packages/measure_build/README.md) package generates that list, called a widget map, from your code. It covers the widgets you write and the ones you use from other packages.
+
+The map skips private widgets (names starting with `_`) and Flutter's basic widgets, such as `Padding`, `Semantics`, and `SizedBox`. A single Material button contains several of these, and they would crowd out your own widgets in the snapshot. Leaving them out of the map doesn't affect the widgets in the table above.
 
 1. **Add the dev dependencies** in `pubspec.yaml`:
 
@@ -72,6 +77,10 @@ If your app is built from custom widgets, the default list won't say much about 
    ```
 
    This writes `lib/msr_widgets.g.dart` containing a map named `widgetFilter`. Re-run it after adding new widget types, or use `dart run build_runner watch` to regenerate on every change.
+
+   A file that can't be read is skipped with a warning, and the build carries on. Widgets used only in that file are left out of the map.
+
+   In a large app this takes about a minute. [Ente Photos](https://github.com/ente-io/ente), an open source app with about 1,180 Dart files, takes 54 seconds on an Apple M2 Pro, not counting its other code generators. Every rebuild scans the whole app, so changing one file takes about as long. If that's too slow for `watch`, run `build` after you add new widgets instead.
 
 3. **Pass the map to the SDK** during initialization:
 

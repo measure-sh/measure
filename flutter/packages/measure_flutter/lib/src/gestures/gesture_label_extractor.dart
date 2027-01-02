@@ -1,5 +1,8 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+
+import '../screenshot/msr_mask.dart';
+import 'layout_snapshot_widget_filters.dart';
+import 'widget_recognizer.dart';
 
 const int _labelMaxChars = 32;
 
@@ -16,10 +19,16 @@ class GestureLabels {
 /// Extracts the gesture [GestureLabels] from the clicked [element]'s subtree.
 ///
 /// The first visible [Text] found in tree order is captured and truncated.
-/// Text from input fields ([EditableText], [TextField], [CupertinoTextField])
-/// is never captured, and `MsrMask`-wrapped subtrees are skipped to honor the
-/// same masking applied to screenshots.
-GestureLabels extractGestureLabels(Element element) {
+/// Text from input fields is never captured, and `MsrMask`-wrapped subtrees are
+/// skipped to honor the same masking applied to screenshots. An [element] inside
+/// an `MsrMask` has no labels.
+GestureLabels extractGestureLabels(
+  Element element, {
+  Map<Type, String>? widgetFilter,
+}) {
+  if (_isInsideMask(element)) return GestureLabels.empty;
+
+  final recognizer = WidgetRecognizer(widgetFilter);
   String? label;
   String? semanticLabel;
 
@@ -31,15 +40,11 @@ GestureLabels extractGestureLabels(Element element) {
     final widget = node.widget;
 
     // Never capture text from input fields.
-    if (widget is EditableText ||
-        widget is TextField ||
-        widget is CupertinoTextField) {
+    if (widget is EditableText || recognizer.isInputField(widget)) {
       return;
     }
 
-    // Respect MsrMask. Detected by type name to avoid a hard dependency until the
-    // widget lands; replace with `widget is MsrMask` once it is available.
-    if (widget.runtimeType.toString() == 'MsrMask') {
+    if (widget is MsrMask) {
       return;
     }
 
@@ -65,12 +70,22 @@ GestureLabels extractGestureLabels(Element element) {
   );
 }
 
+bool _isInsideMask(Element element) {
+  var isMasked = false;
+  element.visitAncestorElements((ancestor) {
+    isMasked = ancestor.widget is MsrMask;
+    return !isMasked;
+  });
+  return isMasked;
+}
+
 String? _semanticLabelOf(Widget widget) {
-  if (widget is Semantics) return _normalize(widget.properties.label);
-  if (widget is Tooltip) return _normalize(widget.message);
+  if (widget is Semantics) {
+    return _normalize(widget.properties.label) ?? _normalize(widget.properties.tooltip);
+  }
   if (widget is Icon) return _normalize(widget.semanticLabel);
   if (widget is Image) return _normalize(widget.semanticLabel);
-  return null;
+  return _normalize(getTooltipMessage(widget));
 }
 
 String? _normalize(String? value) {

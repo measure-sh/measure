@@ -1,17 +1,27 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:measure_flutter/measure_flutter.dart';
+import 'package:measure_flutter/src/bug_report/ui/bug_report_palette.dart';
 import 'package:measure_flutter/src/bug_report/ui/raw_rgba_image_provider.dart';
 import 'package:measure_flutter/src/bug_report/ui/screenshot_list_item.dart';
 
 void main() {
   group('ScreenshotListItem', () {
-    Widget wrap(Widget child) => MaterialApp(
-          home: Scaffold(
-            body: SizedBox(width: 200, height: 200, child: child),
+    Widget wrap(MsrAttachment screenshot) => WidgetsApp(
+          color: const Color(0xFFFFFFFF),
+          builder: (context, _) => Center(
+            child: SizedBox(
+              width: 200,
+              height: 200,
+              child: ScreenshotListItem(
+                screenshot: screenshot,
+                palette: BugReportPalette.of(context, const BugReportColors()),
+                onDelete: () {},
+              ),
+            ),
           ),
         );
 
@@ -36,9 +46,7 @@ void main() {
         uuid: 'raw-rgba',
       );
 
-      await tester.pumpWidget(wrap(
-        ScreenshotListItem(screenshot: attachment, onDelete: () {}),
-      ));
+      await tester.pumpWidget(wrap(attachment));
       await tester.pump();
 
       expect(tester.takeException(), isNull);
@@ -53,9 +61,7 @@ void main() {
         uuid: 'encoded-png',
       );
 
-      await tester.pumpWidget(wrap(
-        ScreenshotListItem(screenshot: attachment, onDelete: () {}),
-      ));
+      await tester.pumpWidget(wrap(attachment));
       // Avoid pumpAndSettle: image decoding completes via flutter_tester's
       // fake async, but the framework also schedules a 500ms AnimatedOpacity
       // that we don't care about here.

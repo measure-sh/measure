@@ -39,6 +39,13 @@ class MeasureConfig implements IMeasureConfig {
   @override
   final bool enableDiagnosticMode;
 
+  /// Names of widget types to use in layout snapshots and gestures, in addition
+  /// to the common ones the SDK knows. Generate it with `measure_build`.
+  ///
+  /// Obfuscated apps that use `material_ui` or `cupertino_ui` need it, because
+  /// the SDK recognizes those widgets by name.
+  ///
+  /// Defaults to an empty map.
   @override
   final Map<Type, String> widgetFilter;
 

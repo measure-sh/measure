@@ -1,8 +1,7 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/src/bug_report/shake_detector.dart';
 import 'package:measure_flutter/src/bug_report/ui/image_picker.dart';
-import 'package:measure_flutter/src/bug_report/ui/platform_wrapper.dart';
 import 'package:measure_flutter/src/bug_report/ui/send_button.dart';
 import 'package:measure_flutter/src/logger/log_level.dart';
 import 'package:measure_flutter/src/logger/logger.dart';
@@ -11,7 +10,10 @@ import 'package:measure_flutter/src/utils/id_provider.dart';
 import '../../../measure_flutter.dart';
 import '../../config/config_provider.dart';
 import 'add_image_button.dart';
+import 'bug_report_button.dart';
+import 'bug_report_icon.dart';
 import 'bug_report_input.dart';
+import 'bug_report_palette.dart';
 import 'bug_report_state.dart';
 import 'screenshot_list_item.dart';
 
@@ -45,6 +47,7 @@ class _BugReportState extends State<BugReport> {
   final TextEditingController textController = TextEditingController();
   late ScreenshotsState screenshotsState;
   bool _isLoadingImages = false;
+  String? _message;
 
   @override
   void initState() {
@@ -58,61 +61,12 @@ class _BugReportState extends State<BugReport> {
   void dispose() {
     widget.shakeDetector.setBugReportFlowInactive();
     screenshotsState.dispose();
+    textController.dispose();
     super.dispose();
   }
 
   bool _shouldEnableSendButton() =>
       screenshotsState.hasScreenshots || textController.text.trim().isNotEmpty;
-
-  void _showMessage(String message) {
-    final theme = Theme.of(context);
-    final bugReportTheme = widget.theme;
-
-    if (theme.platform == TargetPlatform.iOS) {
-      showCupertinoDialog(
-        context: context,
-        builder: (context) => CupertinoAlertDialog(
-          content: Text(
-            message,
-            style: theme.textTheme.bodyMedium,
-          ),
-          actions: [
-            CupertinoDialogAction(
-              child: Text(
-                'OK',
-                style: TextStyle(
-                  color: bugReportTheme.colors.primaryColor ??
-                      theme.colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            message,
-            style: theme.snackBarTheme.contentTextStyle ??
-                theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onInverseSurface,
-                ),
-          ),
-          backgroundColor: theme.snackBarTheme.backgroundColor ??
-              theme.colorScheme.inverseSurface,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(milliseconds: 1500),
-          shape: theme.snackBarTheme.shape ??
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-        ),
-      );
-    }
-  }
 
   void _trackBugReport() {
     final description = textController.text;
@@ -136,7 +90,7 @@ class _BugReportState extends State<BugReport> {
     final remainingSlots = limit - screenshotsState.screenshots.length;
 
     if (remainingSlots == 0) {
-      _showMessage('Maximum $limit screenshots allowed');
+      setState(() => _message = 'Maximum $limit screenshots allowed');
       return;
     }
 
@@ -161,136 +115,138 @@ class _BugReportState extends State<BugReport> {
     }
   }
 
-  Widget _buildBody() {
-    return SafeArea(
-      child: LayoutBuilder(builder: (context, constraints) {
-        final shouldHideBottom = constraints.maxHeight < 240;
-        final maxBottomHeight = constraints.maxHeight * 0.3;
-        return Column(
-          children: [
-            Expanded(
-              child: BugReportInput(
-                configProvider: widget.configProvider,
-                controller: textController,
-                theme: widget.theme,
-              ),
-            ),
-            if (!shouldHideBottom) ...[
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: maxBottomHeight,
+  void _removeScreenshot(int index) {
+    screenshotsState.removeScreenshot(index);
+    setState(() => _message = null);
+  }
+
+  Widget _buildHeader(BugReportPalette palette) {
+    final canGoBack = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    return SizedBox(
+      height: 64,
+      child: NavigationToolbar(
+        leading: canGoBack
+            ? BugReportButton(
+                label: 'Back',
+                onPressed: () => Navigator.maybePop(context),
+                child: Center(
+                  widthFactor: 1,
+                  child: BugReportIcon(BugReportIconType.back, color: palette.text),
                 ),
-                child: ListenableBuilder(
-                    listenable: screenshotsState,
-                    builder: (context, _) {
-                      return ListView.builder(
-                        padding: const EdgeInsets.only(left: 8, right: 8),
-                        scrollDirection: Axis.horizontal,
-                        itemCount: screenshotsState.screenshots.length,
-                        itemBuilder: (BuildContext context, int index) {
-                          return ScreenshotListItem(
-                            screenshot: screenshotsState.screenshots[index],
-                            onDelete: () =>
-                                screenshotsState.removeScreenshot(index),
-                          );
-                        },
-                      );
-                    }),
-              ),
-              AddImageButton(
-                onPressed: _pickImageFromGallery,
-                theme: widget.theme,
-                isLoading: _isLoadingImages,
-              ),
-            ],
-          ],
-        );
-      }),
-    );
-  }
-
-  Widget _buildAndroidScaffold(Widget scaffoldBody) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final bugReportTheme = widget.theme;
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        backgroundColor: colorScheme.surface,
-        foregroundColor: colorScheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 1,
-        surfaceTintColor: colorScheme.surfaceTint,
-        title: Text(
-          bugReportTheme.text.appBarTitle,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
-        actions: [
-          ListenableBuilder(
-            listenable: Listenable.merge(
-              [screenshotsState, textController],
-            ),
-            builder: (_, __) => SendButton(
-              bugReportTheme: bugReportTheme,
-              onSend: _trackBugReport,
-              enabled: _shouldEnableSendButton(),
-            ),
-          ),
-        ],
-      ),
-      body: scaffoldBody,
-    );
-  }
-
-  Widget _buildIOSScaffold(Widget scaffoldBody) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final bugReportTheme = widget.theme;
-    return Material(
-      child: CupertinoPageScaffold(
-        backgroundColor: colorScheme.surface,
-        navigationBar: CupertinoNavigationBar(
-          backgroundColor: colorScheme.surface,
-          border: Border(
-            bottom: BorderSide(
-              // ignore: deprecated_member_use
-              color: colorScheme.outline.withOpacity(0.2),
-              width: 0.5,
-            ),
-          ),
-          middle: Text(
-            bugReportTheme.text.appBarTitle,
-            style: theme.textTheme.titleLarge?.copyWith(
-              color: colorScheme.onSurface,
+              )
+            : null,
+        middle: Semantics(
+          container: true,
+          header: true,
+          child: Text(
+            widget.theme.text.appBarTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: palette.text,
+              fontSize: 18,
               fontWeight: FontWeight.w600,
             ),
           ),
-          trailing: ListenableBuilder(
-            listenable: Listenable.merge(
-              [screenshotsState, textController],
-            ),
-            builder: (_, __) => SendButton(
-              bugReportTheme: bugReportTheme,
-              onSend: _trackBugReport,
-              enabled: _shouldEnableSendButton(),
-            ),
+        ),
+        trailing: ListenableBuilder(
+          listenable: Listenable.merge([screenshotsState, textController]),
+          builder: (context, _) => SendButton(
+            text: widget.theme.text.sendButton,
+            palette: palette,
+            onSend: _shouldEnableSendButton() ? _trackBugReport : null,
           ),
         ),
-        child: scaffoldBody,
       ),
     );
+  }
+
+  Widget _buildBody(BugReportPalette palette) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final shouldHideBottom = constraints.maxHeight < 240;
+      final maxBottomHeight = constraints.maxHeight * 0.3;
+      final message = _message;
+      return Column(
+        children: [
+          Expanded(
+            child: BugReportInput(
+              controller: textController,
+              placeholder: widget.theme.text.inputPlaceHolder,
+              maxLength: widget.configProvider.maxDescriptionLengthInBugReport,
+              palette: palette,
+            ),
+          ),
+          if (!shouldHideBottom) ...[
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxBottomHeight),
+              child: ListenableBuilder(
+                listenable: screenshotsState,
+                builder: (context, _) {
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: screenshotsState.screenshots.length,
+                    itemBuilder: (context, index) => ScreenshotListItem(
+                      screenshot: screenshotsState.screenshots[index],
+                      palette: palette,
+                      onDelete: () => _removeScreenshot(index),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: TextStyle(color: palette.secondaryText, fontSize: 14),
+                  ),
+                ),
+              ),
+            AddImageButton(
+              text: widget.theme.text.addFromGalleryButton,
+              palette: palette,
+              onPressed: _pickImageFromGallery,
+              isLoading: _isLoadingImages,
+            ),
+          ],
+        ],
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final body = _buildBody();
-    return PlatformWidget(
-      ios: _buildIOSScaffold(body),
-      android: _buildAndroidScaffold(body),
+    final palette = BugReportPalette.of(context, widget.theme.colors);
+    final isDark = palette.brightness == Brightness.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // SystemUiOverlayStyle.light and dark also turn the navigation bar black,
+      // and it stays black after this screen closes.
+      value: SystemUiOverlayStyle(
+        statusBarColor: const Color(0x00000000),
+        statusBarBrightness: palette.brightness,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: ColoredBox(
+        color: palette.background,
+        child: DefaultTextStyle(
+          style: const TextStyle(decoration: TextDecoration.none),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _buildHeader(palette),
+                  Expanded(child: _buildBody(palette)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,9 +1,8 @@
-import 'dart:io' show Platform;
 import 'dart:isolate';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:measure_dio/measure_dio.dart';
 import 'package:measure_flutter/measure_flutter.dart';
 import 'package:stack_trace/stack_trace.dart';
@@ -538,15 +537,10 @@ class _FlutterDemoScreenState extends State<FlutterDemoScreen>
     children.add(const SizedBox(height: 8));
 
     return Scaffold(
-      appBar: Platform.isIOS
-          ? null
-          : AppBar(
-              title: const Text('Flutter Demos'),
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => SystemNavigator.pop(),
-              ),
-            ),
+      appBar: AppBar(
+        title: const Text('Flutter Demos'),
+        leading: BackButton(onPressed: () => SystemNavigator.pop()),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),

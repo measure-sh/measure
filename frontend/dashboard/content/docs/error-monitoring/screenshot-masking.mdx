@@ -61,7 +61,7 @@ The SDK walks the widget tree under the `MeasureWidget` that wraps your app and 
 - `TextField` and `EditableText`
 - `Image`
 
-A `TextField` with `obscureText` or a password, email, or phone keyboard type is always masked, whatever the mask level. Text inside buttons, `InkWell`, or a `GestureDetector` with handlers counts as clickable, so the "mask text except clickable" level leaves it visible.
+A `TextField` with `obscureText` or a password, email, or phone keyboard type is always masked, whatever the mask level. Text fields from the `material_ui` and `cupertino_ui` packages follow the same rules. Text inside buttons, `InkWell`, or a `GestureDetector` with handlers counts as clickable, so the "mask text except clickable" level leaves it visible.
 
 Custom-drawn content isn't detected. Wrap it with `MsrMask` to always redact its area, regardless of the mask level.
 

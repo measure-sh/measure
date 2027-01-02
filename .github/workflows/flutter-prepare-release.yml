@@ -130,6 +130,7 @@ jobs:
         run: |
           sed -i "s/^version: .*/version: $VERSION/" flutter/packages/measure_build/pubspec.yaml
           sed -i "s/measure_build: ^.*/measure_build: ^$VERSION/" flutter/packages/measure_build/README.md
+          sed -i "s/measure_build: ^.*/measure_build: ^$VERSION/" frontend/dashboard/content/docs/session-replay/layout-snapshots.mdx
 
       # Shared steps
       - name: Generate changelog
@@ -164,7 +165,7 @@ jobs:
                 echo "- Removed dependency_overrides from pubspec.yaml"
                 ;;
               measure_build)
-                echo "- Updated version in README.md"
+                echo "- Updated version in README.md and the layout snapshots docs"
                 ;;
             esac
             echo "- Generated changelog for version $VERSION"

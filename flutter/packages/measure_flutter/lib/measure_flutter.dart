@@ -87,7 +87,7 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:measure_flutter/src/exception/exception_severity.dart';
 import 'package:measure_flutter/src/gestures/click_data.dart';
 import 'package:measure_flutter/src/gestures/long_click_data.dart';
@@ -925,18 +925,22 @@ class Measure implements MeasureApi {
   ///
   /// **Example:**
   /// ```dart
-  /// void showBugReportDialog() {
-  ///   showDialog(
-  ///     context: context,
-  ///     builder: (context) => Measure.instance.createBugReportWidget(
-  ///       theme: BugReportTheme(
-  ///         primaryColor: Colors.blue,
-  ///         backgroundColor: Colors.white,
+  /// void openBugReport(BuildContext context) {
+  ///   Navigator.of(context).push(
+  ///     MaterialPageRoute<Widget>(
+  ///       builder: (context) => Measure.instance.createBugReportWidget(
+  ///         theme: const BugReportTheme(
+  ///           colors: BugReportColors(
+  ///             primaryColor: Color(0xFF1565C0),
+  ///             backgroundColor: Color(0xFFFFFFFF),
+  ///             brightness: Brightness.light,
+  ///           ),
+  ///         ),
+  ///         attributes: {
+  ///           'screen': StringAttr('HomeScreen'),
+  ///           'user_type': StringAttr('premium'),
+  ///         },
   ///       ),
-  ///       attributes: {
-  ///         'screen': StringAttr('HomeScreen'),
-  ///         'user_type': StringAttr('premium'),
-  ///       },
   ///     ),
   ///   );
   /// }

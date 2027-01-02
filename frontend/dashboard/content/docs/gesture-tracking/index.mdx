@@ -52,6 +52,11 @@ Clicks and long clicks are detected on these widgets:
 
 Scrolls are detected on `ListView`, `ScrollView`, `PageView`, and `SingleChildScrollView`.
 
+The Material and Cupertino widgets are recognized whether your app imports them from Flutter or from the `material_ui` and `cupertino_ui` packages. Widgets from the packages differ in two ways:
+
+- **They're matched by name, and obfuscation changes names.** If you build with `--obfuscate`, [generate a widget map](/docs/session-replay/layout-snapshots#include-your-own-widgets) so that taps on them are still recognized.
+- **Some report taps while disabled.** This applies to `Slider`, `RangeSlider`, `CupertinoSlider`, and `CupertinoButton`.
+
 ## React Native
 
 Gestures are detected by the underlying native SDK, so the Android and iOS behavior above applies as is.

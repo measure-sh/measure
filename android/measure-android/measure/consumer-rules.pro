@@ -27,6 +27,9 @@
 # Required to find gesture targe for composables
 -keepnames class androidx.compose.ui.platform.AndroidComposeView
 
+# Required to leave the Flutter view out of layout snapshots
+-keepnames class io.flutter.embedding.android.FlutterView
+
 # WorkManager is an optional dependency, only present when the consumer enables ProfilingManager
 # uploads. Used to check for its presence in the runtime classpath; silence references when absent.
 -keepnames class androidx.work.WorkManager
