@@ -73,8 +73,15 @@ internal class HttpCallRecord(
 
     /**
      * Replaces any earlier recorder. Null means that the body must not be recorded.
+     *
+     * After a failure, the body is one that the app made up to hide it, so what arrived before the
+     * failure is kept instead. A real response clears the failure first.
      */
     fun setResponseBody(recorder: BodyRecorder?) = update {
+        if (failureReason != null) {
+            recorder?.stop()
+            return@update
+        }
         responseBody?.stop()
         responseBody = recorder
         isResponseBodyOpen = recorder != null
@@ -120,6 +127,7 @@ internal class HttpCallRecord(
             dropEarlierResponse()
             failureReason = failure.javaClass.name
             failureDescription = description
+            isResponseBodyOpen = false
             onActivity()
         }
     }

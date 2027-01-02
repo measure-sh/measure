@@ -1,6 +1,5 @@
 package sh.measure.android.okhttp
 
-import okhttp3.Call
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -34,12 +33,15 @@ class MeasureOkHttpApplicationInterceptor internal constructor(
         // This lazy evaluation ensures we get the collector even if it wasn't available
         // when this interceptor was constructed.
         val collector = okHttpEventCollector ?: Measure.getOkHttpEventCollector()
+            ?: return chain.proceed(request)
 
-        collector?.request(call, request)
-        val response: Response = chain.proceed(request)
-        collector?.response(call, request, response)
-        return response
+        val recordingRequest = collector.request(call, request)
+        val response = collector.response(call, request, chain.proceed(recordingRequest))
+        return if (recordingRequest !== request && response.request === recordingRequest) {
+            // The app should get back the request it sent.
+            response.newBuilder().request(request).build()
+        } else {
+            response
+        }
     }
-
-    private fun getIdentityHash(call: Call): String = Integer.toHexString(System.identityHashCode(call))
 }

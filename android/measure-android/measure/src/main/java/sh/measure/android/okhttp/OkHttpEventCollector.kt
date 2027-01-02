@@ -5,15 +5,12 @@ import okhttp3.EventListener
 import okhttp3.Headers
 import okhttp3.Request
 import okhttp3.Response
-import okio.Buffer
-import okio.ByteString
 import sh.measure.android.config.ConfigProvider
 import sh.measure.android.events.EventType
 import sh.measure.android.events.SignalProcessor
 import sh.measure.android.http.BodyRecorder
 import sh.measure.android.http.HttpCallRecord
 import sh.measure.android.http.guard
-import sh.measure.android.logger.LogLevel
 import sh.measure.android.logger.Logger
 import sh.measure.android.utils.TimeProvider
 import java.io.IOException
@@ -26,8 +23,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal abstract class OkHttpEventCollector :
     EventListener(),
     HttpEventCollector {
-    open fun request(call: Call, request: Request) {}
-    open fun response(call: Call, request: Request, response: Response) {}
+    /**
+     * Returns the request to send in place of [request].
+     */
+    abstract fun request(call: Call, request: Request): Request
+
+    /**
+     * Returns the response to give to the app in place of [response].
+     */
+    abstract fun response(call: Call, request: Request, response: Response): Response
 }
 
 internal class OkHttpEventCollectorImpl(
@@ -40,10 +44,6 @@ internal class OkHttpEventCollectorImpl(
 
     // OkHttp never ends a call if the app doesn't close its response, so the keys are weak.
     private val records: MutableMap<Call, HttpCallRecord> = Collections.synchronizedMap(WeakHashMap())
-
-    companion object {
-        private const val MAX_BODY_SIZE_BYTES = 256 * 1024L
-    }
 
     override fun register() {
         enabled.compareAndSet(false, true)
@@ -101,7 +101,7 @@ internal class OkHttpEventCollectorImpl(
     override fun callEnd(call: Call) = logger.guard {
         val record = records.remove(call) ?: return
         record.onActivity()
-        record.end()
+        record.endAfterResponseBody()
     }
 
     override fun callFailed(call: Call, ioe: IOException) = logger.guard {
@@ -110,28 +110,51 @@ internal class OkHttpEventCollectorImpl(
         record.end()
     }
 
-    override fun request(call: Call, request: Request) = logger.guard {
-        val record = records[call] ?: return
-        val contentType = request.header("Content-Type") ?: request.body?.contentType()?.toString()
-        if (configProvider.shouldTrackHttpRequestBody(request.url.toString()) &&
-            BodyRecorder.isRecordable(contentType, request.header("Content-Encoding"))
-        ) {
-            getRequestBodyByteArray(request)?.let { body ->
-                record.setRequestBody(BodyRecorder(contentType).apply { write(body) })
+    override fun request(call: Call, request: Request): Request {
+        logger.guard {
+            val record = records[call] ?: return request
+            val body = request.body
+            // A client made with newBuilder() has two Measure interceptors.
+            if (body is RecordingRequestBody && body.record === record) return request
+            val contentType = request.header("Content-Type") ?: body?.contentType()?.toString()
+            if (body == null || body.isDuplex() ||
+                !configProvider.shouldTrackHttpRequestBody(request.url.toString()) ||
+                !BodyRecorder.isRecordable(contentType, request.header("Content-Encoding"))
+            ) {
+                record.setRequestBody(null)
+                return request
             }
+            val recorder = BodyRecorder(contentType)
+            val recordingRequest = request.newBuilder()
+                .method(request.method, RecordingRequestBody(body, recorder, record))
+                .build()
+            record.setRequestBody(recorder)
+            return recordingRequest
         }
+        return request
     }
 
-    override fun response(call: Call, request: Request, response: Response) = logger.guard {
-        val record = records[call] ?: return
-        val contentType = response.header("Content-Type")
-        if (configProvider.shouldTrackHttpResponseBody(request.url.toString()) &&
-            BodyRecorder.isRecordable(contentType, response.header("Content-Encoding"))
-        ) {
-            getResponseBodyByteString(response)?.let { body ->
-                record.setResponseBody(BodyRecorder(contentType).apply { write(body.toByteArray()) })
+    override fun response(call: Call, request: Request, response: Response): Response {
+        logger.guard {
+            val record = records[call] ?: return response
+            val body = response.body
+            if (body is RecordingResponseBody && body.record === record) return response
+            val contentType = response.header("Content-Type")
+            if (body == null || body.contentLength() == 0L ||
+                !configProvider.shouldTrackHttpResponseBody(request.url.toString()) ||
+                !BodyRecorder.isRecordable(contentType, response.header("Content-Encoding"))
+            ) {
+                record.setResponseBody(null)
+                return response
             }
+            val recorder = BodyRecorder(contentType)
+            val recordingResponse = response.newBuilder()
+                .body(RecordingResponseBody(body, recorder, record))
+                .build()
+            record.setResponseBody(recorder)
+            return recordingResponse
         }
+        return response
     }
 
     private fun onNewAttempt(call: Call) = logger.guard { records[call]?.onNewAttempt() }
@@ -155,25 +178,5 @@ internal class OkHttpEventCollectorImpl(
             timestamp = timeProvider.now(),
             data = data,
         )
-    }
-
-    private fun getResponseBodyByteString(response: Response): ByteString? {
-        val source = response.body?.source() ?: return null
-        return try {
-            source.request(MAX_BODY_SIZE_BYTES + 1)
-            source.buffer.snapshot(minOf(source.buffer.size, MAX_BODY_SIZE_BYTES + 1).toInt())
-        } catch (e: IOException) {
-            logger.log(LogLevel.Debug, "Failed to read response body", e)
-            null
-        }
-    }
-
-    private fun getRequestBodyByteArray(request: Request): ByteArray? = try {
-        val buffer = Buffer()
-        request.body?.writeTo(buffer)
-        buffer.readByteArray()
-    } catch (e: IOException) {
-        logger.log(LogLevel.Debug, "Failed to read request body", e)
-        null
     }
 }

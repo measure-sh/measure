@@ -16,6 +16,7 @@
 -dontwarn okhttp3.Request$Builder
 -dontwarn okhttp3.RequestBody
 -dontwarn okhttp3.Response
+-dontwarn okhttp3.Response$Builder
 -dontwarn okhttp3.ResponseBody
 
 # Required to check if androidx-fragment is present in runtime classpath

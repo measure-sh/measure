@@ -9,7 +9,9 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.Mockito
 import org.mockito.Mockito.mock
+import org.mockito.kotlin.any
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class MeasureOkHttpApplicationInterceptorTest {
     private lateinit var mockWebServer: MockWebServer
@@ -18,6 +20,8 @@ class MeasureOkHttpApplicationInterceptorTest {
 
     @Before
     fun setUp() {
+        whenever(eventCollector.request(any(), any())).thenAnswer { it.arguments[1] }
+        whenever(eventCollector.response(any(), any(), any())).thenAnswer { it.arguments[2] }
         mockWebServer = MockWebServer().apply {
             start()
         }
