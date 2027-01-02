@@ -25,7 +25,7 @@ Add `measure_build` as a dev dependency:
 
 ```yaml
 dev_dependencies:
-  measure_build: ^0.2.0
+  measure_build: ^0.1.0
   build_runner: ^2.4.0
 ```
 

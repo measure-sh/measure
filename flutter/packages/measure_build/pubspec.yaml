@@ -3,7 +3,7 @@ repository: https://github.com/measure-sh/measure/tree/main/flutter/packages/mea
 issue_tracker: https://github.com/measure-sh/measure/issues
 documentation: https://measure.sh/docs
 description: A build package for generating code used by the measure_flutter SDK.
-version: 0.2.0
+version: 0.1.0
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

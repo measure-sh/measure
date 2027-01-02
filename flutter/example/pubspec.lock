@@ -530,7 +530,7 @@ packages:
       path: "../packages/measure_build"
       relative: true
     source: path
-    version: "0.2.0"
+    version: "0.1.0"
   measure_dio:
     dependency: "direct main"
     description:
