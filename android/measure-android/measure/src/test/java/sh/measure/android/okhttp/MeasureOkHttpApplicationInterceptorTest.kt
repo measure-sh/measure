@@ -48,8 +48,8 @@ class MeasureOkHttpApplicationInterceptorTest {
     @Test
     fun `forwards the request and not the response when request fails with an exception`() {
         // Shut down the server to simulate a failed request
+        val request = Request.Builder().url(mockWebServer.url("/")).build()
         mockWebServer.shutdown()
-        val request = Request.Builder().url("http://localhost:9999").build()
         val call = client.newCall(request)
 
         try {

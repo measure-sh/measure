@@ -129,7 +129,7 @@ class OkHttpEventCollectorTest {
 
     @Test
     fun `tracks request URL for a successful request`() {
-        val url = "http://localhost:8080/"
+        val url = mockWebServer.url("/").toString()
         val captor = argumentCaptor<HttpData>()
         val timestampCaptor = argumentCaptor<Long>()
         val typeCaptor = argumentCaptor<EventType>()
@@ -390,9 +390,11 @@ class OkHttpEventCollectorTest {
         okHttpEventCollector.register()
 
         // When
+        val url = mockWebServer.url("/")
+        mockWebServer.shutdown()
         try {
             val response = clientWithInterceptor.newCall(
-                Request.Builder().url("http://localhost:9999/")
+                Request.Builder().url(url)
                     .header("Content-Type", "application/json").get().build(),
             ).execute()
             response.body!!.source().readByteString()
@@ -513,7 +515,7 @@ class OkHttpEventCollectorTest {
         okHttpEventCollector.register()
 
         // When
-        simulateSuccessfulPostRequest(url = "http://localhost:8080/")
+        simulateSuccessfulPostRequest()
 
         // Then
         Mockito.verifyNoInteractions(signalProcessor)
@@ -644,20 +646,17 @@ class OkHttpEventCollectorTest {
         statusCode: Int = 200,
         requestHeader: Pair<String, String> = Pair("x-custom-header", "request-header"),
         responseHeader: Pair<String, String> = Pair("x-custom-header", "response-header"),
-        url: String = "http://localhost:8080/",
+        url: String = mockWebServer.url("/").toString(),
         requestBody: String = "{ \"key\": \"value\" }",
         responseBody: String = "{ \"key\": \"value\" }",
         requestContentType: String = "application/json",
         responseContentType: String = "application/json",
     ) {
-        mockWebServer.let {
-            it.enqueue(
-                MockResponse().setResponseCode(statusCode).setBody(responseBody)
-                    .setHeader("Content-Type", responseContentType)
-                    .setHeader(responseHeader.first, responseHeader.second),
-            )
-            it.start(8080)
-        }
+        mockWebServer.enqueue(
+            MockResponse().setResponseCode(statusCode).setBody(responseBody)
+                .setHeader("Content-Type", responseContentType)
+                .setHeader(responseHeader.first, responseHeader.second),
+        )
         val response = client.newCall(
             Request.Builder().url(url)
                 .header("Content-Type", requestContentType)
@@ -668,12 +667,14 @@ class OkHttpEventCollectorTest {
     }
 
     /**
-     * Creates a request to a non-existent server to simulate a connection failure.
+     * Creates a request to a server that has shut down to simulate a connection failure.
      */
     private fun simulateConnectionFailed() {
+        val url = mockWebServer.url("/")
+        mockWebServer.shutdown()
         try {
             val response = clientWithInterceptor.newCall(
-                Request.Builder().url("http://localhost:9999/")
+                Request.Builder().url(url)
                     .header("Content-Type", "application/json").get().build(),
             ).execute()
             response.body!!.source().readByteString()

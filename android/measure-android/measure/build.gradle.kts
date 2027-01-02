@@ -120,6 +120,21 @@ kotlin {
     }
 }
 
+// Runs unit tests on another OkHttp version: ./gradlew :measure:testDebugUnitTest -PokhttpTestVersion=5.5.1
+providers.gradleProperty("okhttpTestVersion").orNull?.let { version ->
+    configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "com.squareup.okhttp3") {
+                // OkHttp 5 has separate Android and JVM artifacts. Unit tests run on the JVM, and the
+                // Android one can need a newer compileSdk.
+                val isJvmArtifact = requested.name == "okhttp" && version.startsWith("5.")
+                val name = if (isJvmArtifact) "okhttp-jvm" else requested.name
+                useTarget("com.squareup.okhttp3:$name:$version")
+            }
+        }
+    }
+}
+
 composeCompiler {
     // Strong skipping makes the compiler call Composer.changedInstance, which only exists in
     // Compose runtime 1.4+. Keep it off so apps on older Compose versions don't crash.
