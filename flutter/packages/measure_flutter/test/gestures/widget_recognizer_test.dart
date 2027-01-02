@@ -68,14 +68,14 @@ class Xy extends StatelessWidget {
 }
 
 void main() {
-  test('recognizes widgets by name', () {
+  test('recognizes material_ui widgets by name', () {
     expect(WidgetRecognizer(null).tappableName(const Slider()), 'Slider');
     expect(WidgetRecognizer(null).elementType(const Slider()), 'slider');
     expect(WidgetRecognizer(null).snapshotName(const DropdownButton<String>()), 'DropdownButton');
     expect(WidgetRecognizer(null).elementType(const DropdownButton<String>()), 'dropdown');
   });
 
-  test('recognizes an obfuscated widget from the widget filter', () {
+  test('recognizes obfuscated widgets in widget filter', () {
     expect(WidgetRecognizer(null).snapshotName(const Xy()), isNull);
     expect(WidgetRecognizer(null).tappableName(const Xy()), isNull);
 
@@ -85,20 +85,20 @@ void main() {
     expect(WidgetRecognizer(filter).elementType(const Xy()), 'button');
   });
 
-  test('keeps the name of an app widget from the widget filter', () {
+  test('does not detect app widgets in widget filter as clickable', () {
     const filter = {Xy: 'CheckoutPanel'};
     expect(WidgetRecognizer(filter).snapshotName(const Xy()), 'CheckoutPanel');
     expect(WidgetRecognizer(filter).tappableName(const Xy()), isNull);
     expect(WidgetRecognizer(filter).elementType(const Xy()), 'container');
   });
 
-  test('does not report a disabled widget from Flutter as tappable', () {
+  test('does not detect disabled slider as clickable', () {
     const slider = material.Slider(value: 0, onChanged: null);
     expect(WidgetRecognizer(null).tappableName(slider), isNull);
     expect(WidgetRecognizer({material.Slider: 'Slider'}).tappableName(slider), isNull);
   });
 
-  testWidgets('does not use the hint of an input field as a label', (tester) async {
+  testWidgets('does not capture hint of a text field', (tester) async {
     await tester.pumpWidget(const Directionality(
       textDirection: TextDirection.ltr,
       child: TextField(),
@@ -108,7 +108,7 @@ void main() {
     expect(labels.label, isNull);
   });
 
-  testWidgets('masks an input field by the same rules as one from Flutter', (tester) async {
+  testWidgets('allTextAndMedia and allText mask material_ui text field', (tester) async {
     for (final (level, isMasked) in [
       (ScreenshotMaskLevel.allTextAndMedia, true),
       (ScreenshotMaskLevel.allText, true),
@@ -133,7 +133,7 @@ void main() {
     }
   });
 
-  testWidgets('masks text in an app widget that is named like a clickable one', (tester) async {
+  testWidgets('allTextExceptClickable masks text in app widget named Card', (tester) async {
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
@@ -149,7 +149,7 @@ void main() {
     expect(rects, [Offset.zero & tester.getSize(find.text('Balance'))]);
   });
 
-  testWidgets('masks text in an app widget that is named like an input field', (tester) async {
+  testWidgets('allTextExceptClickable masks text in app widget named CupertinoTextField', (tester) async {
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
@@ -165,7 +165,7 @@ void main() {
     expect(rects, [Offset.zero & tester.getSize(find.text('1234567890'))]);
   });
 
-  testWidgets('does not mask the hint of an input field when clickable text is visible', (tester) async {
+  testWidgets('allTextExceptClickable does not mask hint of a text field', (tester) async {
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(Directionality(
       textDirection: TextDirection.ltr,
@@ -181,7 +181,7 @@ void main() {
     expect(rects, isEmpty);
   });
 
-  testWidgets('captures widgets recognized by name next to widgets from Flutter', (tester) async {
+  testWidgets('captures both material_ui and Flutter widgets', (tester) async {
     await tester.pumpWidget(material.MaterialApp(
       home: material.Material(
         child: Column(children: [

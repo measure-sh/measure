@@ -123,7 +123,7 @@ void main() {
       expect(labels.semanticLabel, 'Add item to cart');
     });
 
-    testWidgets('uses the tooltip of a semantics widget as the semantic label', (tester) async {
+    testWidgets('captures the tooltip as semantic label', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Semantics(
@@ -140,7 +140,7 @@ void main() {
       expect(labels.semanticLabel, 'Delete');
     });
 
-    testWidgets('does not capture labels of a tapped widget inside a mask', (tester) async {
+    testWidgets('does not capture labels inside MsrMask', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: MsrMask(
@@ -160,7 +160,7 @@ void main() {
       expect(labels.semanticLabel, isNull);
     });
 
-    testWidgets('does not capture masked text when the mask has another type name', (tester) async {
+    testWidgets('does not capture text inside obfuscated MsrMask', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Center(

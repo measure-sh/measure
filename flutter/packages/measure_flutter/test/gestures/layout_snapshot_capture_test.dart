@@ -190,7 +190,7 @@ void main() {
       );
     });
 
-    testWidgets('keeps every widget when none of them covers the screen', (WidgetTester tester) async {
+    testWidgets('captures all widgets when none fills the screen', (WidgetTester tester) async {
       await tester.pumpWidget(
         const Directionality(
           textDirection: TextDirection.ltr,
@@ -212,7 +212,7 @@ void main() {
       expect(root.children.map((node) => node.label), ['Text', 'Text']);
     });
 
-    testWidgets('names the tapped widget like the tap event does', (WidgetTester tester) async {
+    testWidgets('detects obfuscated clickable widget at position', (WidgetTester tester) async {
       await tester.pumpWidget(
         _RenamedGestureDetector(onTap: () {}, child: const SizedBox.expand()),
       );

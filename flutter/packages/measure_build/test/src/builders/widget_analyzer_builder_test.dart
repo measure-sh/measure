@@ -327,7 +327,7 @@ void main() {
       );
     });
 
-    test('maps widgets with the same name from different libraries', () async {
+    test('handles widgets with same name from different libraries', () async {
       final builder = WidgetAnalyzerBuilder(
         buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
       );
@@ -365,7 +365,7 @@ const Map<Type, String> widgetFilter = {
       );
     });
 
-    test('leaves out the basic widgets of Flutter', () async {
+    test('excludes basic Flutter widgets', () async {
       final builder = WidgetAnalyzerBuilder(
         buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
       );
@@ -398,7 +398,7 @@ const Map<Type, String> widgetFilter = {
       );
     });
 
-    test('leaves out types that the generated file cannot name', () async {
+    test('excludes types that would not compile', () async {
       final builder = WidgetAnalyzerBuilder(
         buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
       );
@@ -441,7 +441,7 @@ const Map<Type, String> widgetFilter = {
       );
     });
 
-    test('skips files that only compile for the web', () async {
+    test('skips web-only files', () async {
       final builder = WidgetAnalyzerBuilder(
         buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
       );
@@ -487,7 +487,7 @@ const Map<Type, String> widgetFilter = {
       );
     });
 
-    test('skips a file it cannot read and warns about it', () async {
+    test('skips file with syntax errors and logs a warning', () async {
       final builder = WidgetAnalyzerBuilder(
         buildExtensions: {r'$lib$': ['msr_widgets.g.dart']},
       );

@@ -202,7 +202,7 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     });
 
-    testWidgets('follows the system brightness', (tester) async {
+    testWidgets('uses colors based on system brightness', (tester) async {
       await tester.pumpWidget(createBugReportApp(systemBrightness: Brightness.dark));
       expect(
         tester.widget<BugReportInput>(find.byType(BugReportInput)).palette.background,
@@ -216,7 +216,7 @@ void main() {
       );
     });
 
-    testWidgets('leaves the navigation bar as the app set it', (tester) async {
+    testWidgets('does not change navigation bar colors', (tester) async {
       for (final brightness in Brightness.values) {
         await tester.pumpWidget(createBugReportApp(systemBrightness: brightness));
         await tester.pump();
@@ -300,7 +300,7 @@ void main() {
       expect(find.text('Loading...'), findsNothing);
     });
 
-    testWidgets('shows a message when the screenshot limit is reached', (tester) async {
+    testWidgets('shows message when screenshot limit is reached', (tester) async {
       final screenshots = List.generate(
         configProvider.maxAttachmentsInBugReport - 1,
         (i) => MsrAttachment(
@@ -328,7 +328,7 @@ void main() {
       );
     });
 
-    testWidgets('labels the buttons and the description for screen readers', (tester) async {
+    testWidgets('sets labels for screen readers', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(createBugReportApp());
 
@@ -344,7 +344,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('opens the keyboard when a screen reader taps the description', (tester) async {
+    testWidgets('opens keyboard when screen reader taps description', (tester) async {
       final semantics = tester.ensureSemantics();
       await tester.pumpWidget(createBugReportApp());
 
@@ -357,7 +357,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('shows selection handles after a long press', (tester) async {
+    testWidgets('selects text on long press', (tester) async {
       await tester.pumpWidget(createBugReportApp());
       await tester.enterText(find.byType(EditableText), 'crash on checkout');
       await tester.pump();
@@ -381,7 +381,7 @@ void main() {
     });
 
     for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-      testWidgets('copies and pastes the description on $platform', (tester) async {
+      testWidgets('copies and pastes description on $platform', (tester) async {
         debugDefaultTargetPlatformOverride = platform;
         String? clipboard;
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

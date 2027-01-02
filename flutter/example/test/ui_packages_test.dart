@@ -18,7 +18,7 @@ import '../../packages/measure_flutter/test/utils/fake_shake_detector.dart';
 import '../../packages/measure_flutter/test/utils/noop_logger.dart';
 
 void main() {
-  testWidgets('reports taps with their target and label', (tester) async {
+  testWidgets('captures target and label of clicked widgets', (tester) async {
     final clicks = <(String, String?)>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -52,7 +52,7 @@ void main() {
     ]);
   });
 
-  testWidgets('names widgets from both libraries in one snapshot', (tester) async {
+  testWidgets('captures material_ui and Flutter widgets in one snapshot', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: old.Material(
@@ -80,7 +80,7 @@ void main() {
     ]);
   });
 
-  testWidgets('masks text fields by the level', (tester) async {
+  testWidgets('masks sensitive fields at every level', (tester) async {
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -118,7 +118,7 @@ void main() {
     }
   });
 
-  testWidgets('opens the bug report screen', (tester) async {
+  testWidgets('opens bug report screen', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Builder(
         builder: (context) => TextButton(
