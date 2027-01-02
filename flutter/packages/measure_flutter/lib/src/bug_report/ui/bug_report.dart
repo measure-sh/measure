@@ -223,7 +223,13 @@ class _BugReportState extends State<BugReport> {
     final palette = BugReportPalette.of(context, widget.theme.colors);
     final isDark = palette.brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      // SystemUiOverlayStyle.light and dark also turn the navigation bar black,
+      // and it stays black after this screen closes.
+      value: SystemUiOverlayStyle(
+        statusBarColor: const Color(0x00000000),
+        statusBarBrightness: palette.brightness,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      ),
       child: ColoredBox(
         color: palette.background,
         child: DefaultTextStyle(

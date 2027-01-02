@@ -216,6 +216,18 @@ void main() {
       );
     });
 
+    testWidgets('leaves the navigation bar as the app set it', (tester) async {
+      for (final brightness in Brightness.values) {
+        await tester.pumpWidget(createBugReportApp(systemBrightness: brightness));
+        await tester.pump();
+
+        final style = SystemChrome.latestStyle!;
+        expect(style.statusBarIconBrightness, isNot(brightness));
+        expect(style.systemNavigationBarColor, isNull);
+        expect(style.systemNavigationBarIconBrightness, isNull);
+      }
+    });
+
     testWidgets('uses custom colors and brightness if provided', (tester) async {
       const colors = BugReportColors(
         primaryColor: Color(0xFF9C27B0),
